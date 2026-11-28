@@ -1,0 +1,158 @@
+import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+
+// The full Qur'an and hadith books are static JSON built by
+// scripts/build_data.py into public/data. The web app serves them next to
+// itself. Phones read them from EXPO_PUBLIC_DATA_URL (host the same folder on
+// any static host); without it they fall back to the public fawazahmed0 CDN.
+
+export type SurahInfo = { n: number; name: string; meaning: string; ar: string; type: string; ayahs: number };
+export type SurahData = { fields: string[]; verses: string[][] };
+export type HadithSection = { id: number; name: string; count: number; first: number; last: number };
+export type HadithBook = { key: string; title: string; langs: string[]; sections: HadithSection[]; count: number };
+export type Hadith = { n: number; grades: string[]; ar?: string; en?: string; ur?: string; bn?: string };
+
+declare const window: { __KB?: string; location?: { origin: string } } | undefined;
+
+function base(): string | null {
+  if (process.env.EXPO_PUBLIC_DATA_URL) return process.env.EXPO_PUBLIC_DATA_URL.replace(/\/?$/, '/');
+  if (Platform.OS === 'web' && typeof window !== 'undefined') return `${window.__KB ?? '/'}data/`;
+  return null;
+}
+
+const cache = new Map<string, Promise<unknown>>();
+
+function getJson<T>(url: string): Promise<T> {
+  let p = cache.get(url);
+  if (!p) {
+    p = fetch(url).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    });
+    p.catch(() => cache.delete(url));
+    cache.set(url, p);
+  }
+  return p as Promise<T>;
+}
+
+// --- CDN fallback (phones without EXPO_PUBLIC_DATA_URL) ---------------------
+const QAPI = 'https://raw.githubusercontent.com/fawazahmed0/quran-api/1';
+const HAPI = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/1';
+const FIELDS = ['ar', 'translit', 'en', 'ur', 'hi', 'bn', 'ml', 'ta'];
+const EDITIONS = ['ara-quransimple', 'ara-quran-la4', 'eng-muftitaqiusmani', 'urd-muhammadtaqiusm', 'hin-muhammadfarooqk', 'ben-muhiuddinkhan', 'mal-abdulhameedmada', 'tam-janturstfoundat'];
+
+type CdnInfo = { chapters: { chapter: number; name: string; englishname: string; arabicname: string; revelation: string; verses: unknown[] }[] };
+
+async function cdnSurahs(): Promise<SurahInfo[]> {
+  const info = await getJson<CdnInfo>(`${QAPI}/info.json`);
+  return info.chapters.map((c) => ({ n: c.chapter, name: c.name, meaning: c.englishname, ar: c.arabicname, type: c.revelation, ayahs: c.verses.length }));
+}
+
+async function cdnSurah(n: number): Promise<SurahData> {
+  const eds = await Promise.all(EDITIONS.map((e) => getJson<{ chapter: { text: string }[] }>(`${QAPI}/editions/${e}/${n}.json`)));
+  const verses = eds[0].chapter.map((_, i) => eds.map((e, j) => (j === 2 ? e.chapter[i].text.replace(/ X([) ])/g, ' (AS)$1') : e.chapter[i].text).trim()));
+  return { fields: FIELDS, verses };
+}
+
+// ---------------------------------------------------------------------------
+
+/** Word by word for one surah: per ayah, [arabic, transliteration, meaning] (arabic is '' where it could not be aligned). */
+export type SurahWords = Record<string, [string, string, string][]>;
+
+/** Tafsir shown per translation language. Roman Urdu readers get the English one. */
+export const TAFSIR: Record<string, { lang: string; edition: string; name: string; author: string }> = {
+  en: { lang: 'en', edition: 'en-tafsir-al-mukhtasar', name: 'Al-Mukhtasar', author: 'Tafsir Center for Quranic Studies' },
+  'ur-Latn': { lang: 'en', edition: 'en-tafsir-al-mukhtasar', name: 'Al-Mukhtasar', author: 'Tafsir Center for Quranic Studies' },
+  hi: { lang: 'hi', edition: 'hindi-mokhtasar', name: 'Al-Mukhtasar (हिन्दी)', author: 'Tafsir Center for Quranic Studies' },
+  bn: { lang: 'bn', edition: 'bengali-mokhtasar', name: 'Al-Mukhtasar (বাংলা)', author: 'Tafsir Center for Quranic Studies' },
+  ml: { lang: 'ml', edition: 'malayalam-mokhtasar', name: 'Al-Mukhtasar (മലയാളം)', author: 'Tafsir Center for Quranic Studies' },
+  ta: { lang: 'ta', edition: 'tamil-mokhtasar', name: 'Al-Mukhtasar (தமிழ்)', author: 'Tafsir Center for Quranic Studies' },
+  ur: { lang: 'ur', edition: 'tafseer-ibn-e-kaseer-urdu', name: 'تفسیر ابن کثیر', author: 'Hafiz Ibn Kathir' },
+};
+const TAFSIR_CDN = 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir';
+
+// Word by word and tafsir come grouped (about 300 ayat per file); study/index.json maps surah -> group.
+const studyGroup = async (b: string, n: number) => (await getJson<number[]>(`${b}study/index.json`))[n];
+
+export const data = {
+  words: async (n: number) => {
+    const b = base();
+    if (!b) throw new Error('Word by word needs EXPO_PUBLIC_DATA_URL on phones');
+    const group = await getJson<Record<string, SurahWords>>(`${b}study/wbw-${await studyGroup(b, n)}.json`);
+    return group[String(n)] ?? {};
+  },
+  /** Tafsir for a surah, indexed by ayah number (index 0 unused). */
+  tafsir: async (langCode: string, n: number): Promise<string[]> => {
+    const t = TAFSIR[langCode] ?? TAFSIR.en;
+    const b = base();
+    if (b) {
+      const group = await getJson<Record<string, string[]>>(`${b}study/tafsir-${t.lang}-${await studyGroup(b, n)}.json`);
+      return group[String(n)] ?? [];
+    }
+    const rows = await getJson<{ ayah: number; text: string }[]>(`${TAFSIR_CDN}/${t.edition}/${n}.json`);
+    const out = [''];
+    rows.forEach((r) => (out[r.ayah] = r.text));
+    return out;
+  },
+  surahs: () => {
+    const b = base();
+    return b ? getJson<SurahInfo[]>(`${b}quran/index.json`) : cdnSurahs();
+  },
+  surah: (n: number) => {
+    const b = base();
+    return b ? getJson<SurahData>(`${b}quran/${n}.json`) : cdnSurah(n);
+  },
+  quranSearch: () => {
+    const b = base();
+    if (!b) return Promise.reject(new Error('Verse search needs EXPO_PUBLIC_DATA_URL on phones'));
+    return getJson<[number, number, string][]>(`${b}quran/search.json`);
+  },
+  hadithBooks: () => {
+    const b = base();
+    if (!b) return Promise.reject(new Error('Hadith books need EXPO_PUBLIC_DATA_URL on phones'));
+    return getJson<HadithBook[]>(`${b}hadith/index.json`);
+  },
+  hadithSection: (book: string, section: number) => {
+    const b = base();
+    if (!b) return Promise.reject(new Error(`See ${HAPI}`));
+    return getJson<Hadith[]>(`${b}hadith/${book}/${section}.json`);
+  },
+};
+
+/** Loads async data with loading and error state. */
+export function useData<T>(load: () => Promise<T>, deps: unknown[]) {
+  const [state, setState] = useState<{ value?: T; error?: string; loading: boolean }>({ loading: true });
+  useEffect(() => {
+    let live = true;
+    setState({ loading: true });
+    load().then(
+      (value) => live && setState({ value, loading: false }),
+      (e: Error) => live && setState({ error: e.message, loading: false }),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return state;
+}
+
+/** Recitation audio for one ayah (Mishary Alafasy, everyayah.com). */
+export function ayahAudioUrl(surah: number, ayah: number) {
+  const p = (x: number) => String(x).padStart(3, '0');
+  return `https://everyayah.com/data/Alafasy_128kbps/${p(surah)}${p(ayah)}.mp3`;
+}
+
+/** Normalised Arabic used for matching speech to verses (same rules as build_data.py). */
+export function normalizeArabic(t: string) {
+  return t
+    .replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g, '')
+    .replace(/[إأآٱا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[^ء-ي ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

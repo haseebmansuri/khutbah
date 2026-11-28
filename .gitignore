@@ -1,0 +1,46 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p8
+*.p12
+*.jks
+*secret*
+*credentials*
+
+# Dependencies and build output
+node_modules/
+.expo/
+dist/
+web-build/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Audio and video (khutbah recordings stay out of git)
+*.mp3
+*.m4a
+*.wav
+*.ogg
+*.opus
+*.flac
+*.aac
+*.webm
+*.mp4
+*.pcm
+*.raw
+
+# Benchmark output and model downloads
+scripts/bench-asr/out/
+scripts/bench-asr/audio/
+scripts/bench-asr/models/
+scripts/bench-asr/.cache/
+
+# Tooling noise
+.playwright-mcp/
+*.log
+.DS_Store
+Thumbs.db

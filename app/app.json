@@ -1,0 +1,109 @@
+{
+  "expo": {
+    "name": "Khutbah",
+    "slug": "khutbah",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "khutbah",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.exillar.khutbah",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        },
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "supportsTablet": true,
+      "buildNumber": "1"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#123D2D",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.exillar.khutbah",
+      "versionCode": 1,
+      "permissions": [
+        "RECORD_AUDIO",
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "VIBRATE",
+        "POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png",
+      "name": "Khutbah",
+      "shortName": "Khutbah",
+      "themeColor": "#123D2D",
+      "backgroundColor": "#F5EFE3",
+      "description": "Understand every Friday khutbah in your language, with the Qur’an, hadith, duas, prayer times and qibla.",
+      "lang": "en-IN"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Khutbah to scan your mosque's QR code to join a live khutbah.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Khutbah to hear the khutbah so it can translate it for you. Audio is processed while you listen and is never stored."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#123D2D",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Khutbah uses your location only on this phone, to work out prayer times and the qibla direction.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1E5A43"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Khutbah listens to the imam through the microphone to show and translate the khutbah live.",
+          "speechRecognitionPermission": "Khutbah turns the imam's words into text so it can translate them live.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "description": "Understand every Friday khutbah in your language, with the Qur’an, hadith, duas, prayer times and qibla.",
+    "primaryColor": "#1E5A43",
+    "backgroundColor": "#F5EFE3"
+  }
+}

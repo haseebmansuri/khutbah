@@ -1,0 +1,194 @@
+// Demo backend for the khutbah starter app.
+// Serves recorded khutbahs over REST, a silent placeholder audio file, and a
+// simulated live caption stream over WebSocket. In production the simulator is
+// replaced by the caption worker (STT -> Qur'an matcher -> translation).
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import QRCode from 'qrcode';
+import { WebSocketServer } from 'ws';
+
+const PORT = Number(process.env.PORT ?? 4000);
+const khutbah = JSON.parse(readFileSync(new URL('./data/demo-khutbah.json', import.meta.url)));
+const khutbahs = new Map([[khutbah.id, khutbah]]);
+const LANGUAGES = ['en', 'hi', 'ur', 'ur-Latn', 'bn', 'ml', 'ta'];
+
+// One demo live session that loops the sample khutbah.
+const sessions = new Map([
+  ['DEMO01', { code: 'DEMO01', mosque: khutbah.mosque, title: khutbah.title, languages: LANGUAGES }],
+]);
+
+function json(res, status, body) {
+  res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+  res.end(JSON.stringify(body));
+}
+
+// 8 kHz, 8-bit mono silence, long enough to cover the transcript.
+function silentWav(seconds) {
+  const rate = 8000;
+  const n = rate * seconds;
+  const buf = Buffer.alloc(44 + n, 128);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + n, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(rate, 24);
+  buf.writeUInt32LE(rate, 28);
+  buf.writeUInt16LE(1, 32);
+  buf.writeUInt16LE(8, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(n, 40);
+  return buf;
+}
+
+const listItem = ({ id, title, speaker, mosque, date, segments }) => ({
+  id, title, speaker, mosque, date, duration: segments.at(-1).end, languages: LANGUAGES,
+});
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const path = url.pathname;
+  let m;
+
+  if (path === '/api/khutbahs') return json(res, 200, [...khutbahs.values()].map(listItem));
+  if ((m = path.match(/^\/api\/khutbahs\/([\w-]+)$/))) {
+    const k = khutbahs.get(m[1]);
+    if (!k) return json(res, 404, { error: 'not found' });
+    return json(res, 200, { ...listItem(k), ...k, audioUrl: `/audio/${k.id}.wav` });
+  }
+  if ((m = path.match(/^\/audio\/([\w-]+)\.wav$/)) && khutbahs.has(m[1])) {
+    const wav = silentWav(khutbahs.get(m[1]).segments.at(-1).end + 2);
+    // Range support is required for seeking (browsers, iOS AVPlayer).
+    const range = req.headers.range?.match(/bytes=(\d*)-(\d*)/);
+    if (range) {
+      const start = range[1] ? Number(range[1]) : wav.length - Number(range[2]);
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+      res.writeHead(206, {
+        'content-type': 'audio/wav',
+        'accept-ranges': 'bytes',
+        'content-range': `bytes ${start}-${end}/${wav.length}`,
+        'content-length': end - start + 1,
+      });
+      return res.end(wav.subarray(start, end + 1));
+    }
+    res.writeHead(200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': wav.length });
+    return res.end(wav);
+  }
+  if ((m = path.match(/^\/api\/live\/(\w+)$/))) {
+    const s = sessions.get(m[1].toUpperCase());
+    return s ? json(res, 200, s) : json(res, 404, { error: 'No live khutbah with that code' });
+  }
+  if ((m = path.match(/^\/tv\/(\w+)$/)) && sessions.has(m[1].toUpperCase())) {
+    const code = m[1].toUpperCase();
+    const qr = await QRCode.toDataURL(`khutbah://live/${code}`, { margin: 1, width: 240 });
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    return res.end(tvPage(code, qr, url.searchParams.get('lang') ?? 'en'));
+  }
+  if (path === '/') {
+    res.writeHead(302, { location: '/tv/DEMO01' });
+    return res.end();
+  }
+  json(res, 404, { error: 'not found' });
+});
+
+// ---- Simulated live stream ----------------------------------------------
+// A shared clock loops the sample khutbah so every listener sees the same
+// moment, and late joiners receive the lines already spoken.
+const segs = khutbah.segments;
+const PAUSE = 12; // seconds of "ended" between loops
+const CYCLE = segs.at(-1).end + PAUSE;
+const startedAt = Date.now();
+const clients = new Map(); // ws -> session code
+let last = { cycle: -1, segIdx: -1, words: -1 };
+
+function stateAt(ms) {
+  const t = ((ms - startedAt) / 1000) % CYCLE;
+  const cycle = Math.floor((ms - startedAt) / 1000 / CYCLE);
+  const segIdx = segs.findIndex((s) => t >= s.start && t < s.end);
+  if (segIdx === -1) return { cycle, segIdx: segs.length, words: 0 };
+  const s = segs[segIdx];
+  const total = s.ar.split(' ').length;
+  // Words arrive over the first 80% of the segment, as streaming STT would.
+  const words = Math.min(total, Math.ceil(((t - s.start) / ((s.end - s.start) * 0.8)) * total));
+  return { cycle, segIdx, words };
+}
+
+function broadcast(msg) {
+  const data = JSON.stringify(msg);
+  for (const ws of clients.keys()) if (ws.readyState === ws.OPEN) ws.send(data);
+}
+
+setInterval(() => {
+  const now = stateAt(Date.now());
+  if (now.cycle !== last.cycle && last.cycle !== -1) broadcast({ type: 'reset' });
+  if (now.segIdx !== last.segIdx || now.cycle !== last.cycle) {
+    // Finalize every segment we moved past since the last tick.
+    const from = now.cycle !== last.cycle ? 0 : Math.max(last.segIdx, 0);
+    for (let i = from; i < Math.min(now.segIdx, segs.length); i++) broadcast({ type: 'final', segment: segs[i] });
+    if (now.segIdx === segs.length) broadcast({ type: 'ended' });
+  }
+  if (now.segIdx < segs.length && now.words !== last.words) {
+    const s = segs[now.segIdx];
+    broadcast({ type: 'partial', id: s.id, ar: s.ar.split(' ').slice(0, now.words).join(' ') });
+  }
+  last = now;
+}, 300);
+
+const wss = new WebSocketServer({ server });
+wss.on('connection', (ws, req) => {
+  const code = req.url.match(/^\/live\/(\w+)/)?.[1]?.toUpperCase();
+  const session = code && sessions.get(code);
+  if (!session) return ws.close(4404, 'unknown session');
+  clients.set(ws, code);
+  const now = stateAt(Date.now());
+  ws.send(JSON.stringify({
+    type: 'hello',
+    session,
+    finals: segs.slice(0, now.segIdx),
+    ended: now.segIdx === segs.length,
+  }));
+  ws.on('close', () => clients.delete(ws));
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`Demo server on http://localhost:${PORT}`);
+  console.log(`TV caption screen + QR: http://localhost:${PORT}/tv/DEMO01`);
+});
+
+function tvPage(code, qr, lang) {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${session(code).mosque} · Live khutbah</title>
+<style>
+body{margin:0;background:#0b1f1a;color:#f3efe3;font-family:system-ui,sans-serif;display:flex;min-height:100vh}
+main{flex:1;padding:40px;display:flex;flex-direction:column;justify-content:flex-end;gap:18px;overflow:hidden}
+aside{width:280px;padding:32px;background:#10302a;display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center}
+.ar{font-size:44px;direction:rtl;text-align:right;line-height:1.6;font-family:'Amiri','Noto Naskh Arabic',serif}
+.tr{font-size:30px;color:#d7c58f}.tr[dir=rtl]{text-align:right}
+.old{opacity:.35}.partial{color:#9fb7ae}
+img{border-radius:8px;background:#fff;padding:8px}h1{font-size:20px;margin:0}small{color:#9fb7ae}
+</style></head><body>
+<main id="lines"></main>
+<aside><h1>${session(code).mosque}</h1><small>Scan to follow in your language</small>
+<img src="${qr}" width="220" height="220" alt="QR code"><div>Code <b>${code}</b></div>
+<small>Automatic captions may contain errors</small></aside>
+<script>
+const lang=${JSON.stringify(lang)},rtl=['ur','ar'].includes(lang),el=document.getElementById('lines');
+let finals=[],partial='';
+function render(){const recent=finals.slice(-2);el.innerHTML=recent.map((s,i)=>
+'<div class="'+(i<recent.length-1||partial?'old':'')+'"><div class="ar">'+s.ar+'</div><div class="tr" dir="'+(rtl?'rtl':'ltr')+'">'+(s.tr[lang]||s.tr.en)+'</div></div>').join('')+
+(partial?'<div class="ar partial">'+partial+'</div>':'');}
+function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live/${code}');
+ws.onmessage=e=>{const m=JSON.parse(e.data);
+if(m.type==='hello'){finals=m.finals;partial=''}
+else if(m.type==='partial')partial=m.ar;
+else if(m.type==='final'){finals.push(m.segment);partial=''}
+else if(m.type==='reset'){finals=[];partial=''}
+render()};ws.onclose=()=>setTimeout(connect,2000);}
+connect();
+</script></body></html>`;
+}
+
+function session(code) {
+  return sessions.get(code);
+}

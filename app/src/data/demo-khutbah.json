@@ -1,0 +1,157 @@
+{
+ "id": "sincerity-of-intention",
+ "title": "Sincerity of Intention",
+ "speaker": "Demo Imam",
+ "mosque": "Demo Masjid",
+ "date": "2026-10-09",
+ "note": "Sample content for development. Translations and references must be reviewed by a qualified scholar before real use.",
+ "summary": {
+  "en": "The khutbah opens with praise of Allah and the reminder of taqwa from Surah Al-Imran. Its theme is sincerity: the Prophet ﷺ taught that deeds are judged by intentions, and Allah commands worship that is purely for Him. The imam urges the congregation to correct their intentions so that every action is done for Allah alone.",
+  "hi": "ख़ुत्बा अल्लाह की प्रशंसा और सूरह आल-इमरान से तक़वा की याद दिलाने से शुरू होता है। इसका विषय इख़लास (निष्ठा) है: नबी ﷺ ने सिखाया कि कर्मों का दारोमदार नीयतों पर है, और अल्लाह ऐसी इबादत का हुक्म देता है जो सिर्फ़ उसी के लिए हो। इमाम लोगों से आग्रह करते हैं कि अपनी नीयतें ठीक करें ताकि हर काम सिर्फ़ अल्लाह के लिए हो।",
+  "ur": "خطبہ اللہ کی حمد اور سورۂ آلِ عمران سے تقویٰ کی یاد دہانی کے ساتھ شروع ہوتا ہے۔ اس کا موضوع اخلاص ہے: نبی ﷺ نے سکھایا کہ اعمال کا دار و مدار نیتوں پر ہے، اور اللہ ایسی عبادت کا حکم دیتا ہے جو خالص اسی کے لیے ہو۔ امام لوگوں کو تلقین کرتے ہیں کہ اپنی نیتیں درست کریں تاکہ ہر عمل صرف اللہ کے لیے ہو۔",
+  "ur-Latn": "Khutba Allah ki hamd aur Surah Aal-e-Imran se taqwa ki yaad-dihani ke saath shuru hota hai. Is ka mauzu ikhlas hai: Nabi ﷺ ne sikhaya ke aamaal ka daromadar niyyaton par hai, aur Allah aisi ibadat ka hukm deta hai jo khalis usi ke liye ho. Imam logon ko talqeen karte hain ke apni niyyatein durust karein taake har amal sirf Allah ke liye ho."
+ },
+ "lessons": {
+  "en": [
+   "Deeds are weighed by the intention behind them.",
+   "Fear Allah as He deserves and hold to Islam until death.",
+   "Renew your intention before acts of worship and daily work."
+  ],
+  "hi": [
+   "कर्मों को उनके पीछे की नीयत से तौला जाता है।",
+   "अल्लाह से वैसे डरो जैसा उससे डरने का हक़ है, और मरते दम तक इस्लाम पर क़ायम रहो।",
+   "इबादत और रोज़ के कामों से पहले अपनी नीयत ताज़ा करो।"
+  ],
+  "ur": [
+   "اعمال کو ان کے پیچھے کی نیت سے تولا جاتا ہے۔",
+   "اللہ سے ویسے ڈرو جیسا اس سے ڈرنے کا حق ہے، اور مرتے دم تک اسلام پر قائم رہو۔",
+   "عبادت اور روزمرہ کے کاموں سے پہلے اپنی نیت تازہ کرو۔"
+  ],
+  "ur-Latn": [
+   "Aamaal ko un ke peechhe ki niyyat se tola jata hai.",
+   "Allah se waise daro jaisa us se darne ka haq hai, aur marte dam tak Islam par qaim raho.",
+   "Ibadat aur rozmarra ke kaamon se pehle apni niyyat taaza karo."
+  ]
+ },
+ "segments": [
+  {
+   "id": 1,
+   "start": 0,
+   "end": 10,
+   "ar": "إِنَّ الْحَمْدَ لِلَّهِ، نَحْمَدُهُ وَنَسْتَعِينُهُ وَنَسْتَغْفِرُهُ",
+   "tr": {
+    "en": "Indeed, all praise is for Allah. We praise Him, seek His help, and ask His forgiveness.",
+    "ur": "بے شک تمام تعریفیں اللہ کے لیے ہیں، ہم اسی کی تعریف کرتے ہیں، اسی سے مدد مانگتے ہیں اور اسی سے بخشش طلب کرتے ہیں۔",
+    "ur-Latn": "Beshak tamam tareefein Allah ke liye hain, hum usi ki tareef karte hain, usi se madad maangte hain aur usi se bakhshish talab karte hain.",
+    "hi": "निःसंदेह सारी प्रशंसा अल्लाह के लिए है, हम उसी की प्रशंसा करते हैं, उसी से मदद माँगते हैं और उसी से क्षमा माँगते हैं।"
+   }
+  },
+  {
+   "id": 2,
+   "start": 10,
+   "end": 19,
+   "ar": "وَنَعُوذُ بِاللَّهِ مِنْ شُرُورِ أَنْفُسِنَا وَمِنْ سَيِّئَاتِ أَعْمَالِنَا",
+   "tr": {
+    "en": "We seek refuge in Allah from the evils of our own selves and from our bad deeds.",
+    "ur": "اور ہم اپنے نفسوں کی برائیوں اور اپنے برے اعمال سے اللہ کی پناہ مانگتے ہیں۔",
+    "ur-Latn": "Aur hum apne nafson ki buraiyon aur apne bure aamaal se Allah ki panah maangte hain.",
+    "hi": "और हम अपने नफ़्सों की बुराइयों और अपने बुरे कर्मों से अल्लाह की पनाह माँगते हैं।"
+   }
+  },
+  {
+   "id": 3,
+   "start": 19,
+   "end": 29,
+   "ar": "مَنْ يَهْدِهِ اللَّهُ فَلَا مُضِلَّ لَهُ، وَمَنْ يُضْلِلْ فَلَا هَادِيَ لَهُ",
+   "tr": {
+    "en": "Whomever Allah guides, none can lead astray, and whomever He leaves astray, none can guide.",
+    "ur": "جسے اللہ ہدایت دے اسے کوئی گمراہ کرنے والا نہیں، اور جسے وہ گمراہ کر دے اسے کوئی ہدایت دینے والا نہیں۔",
+    "ur-Latn": "Jise Allah hidayat de use koi gumraah karne wala nahin, aur jise woh gumraah kar de use koi hidayat dene wala nahin.",
+    "hi": "जिसे अल्लाह हिदायत दे उसे कोई गुमराह करने वाला नहीं, और जिसे वह गुमराह कर दे उसे कोई हिदायत देने वाला नहीं।"
+   }
+  },
+  {
+   "id": 4,
+   "start": 29,
+   "end": 42,
+   "ar": "يَا أَيُّهَا الَّذِينَ آمَنُوا اتَّقُوا اللَّهَ حَقَّ تُقَاتِهِ وَلَا تَمُوتُنَّ إِلَّا وَأَنْتُمْ مُسْلِمُونَ",
+   "tr": {
+    "en": "O you who believe, fear Allah as He should be feared, and do not die except as Muslims.",
+    "ur": "اے ایمان والو! اللہ سے ڈرو جیسا کہ اس سے ڈرنے کا حق ہے، اور تمہیں موت نہ آئے مگر اس حال میں کہ تم مسلمان ہو۔",
+    "ur-Latn": "Aye imaan walo! Allah se daro jaisa ke us se darne ka haq hai, aur tumhein maut na aaye magar is haal mein ke tum Musalman ho.",
+    "hi": "ऐ ईमान वालो! अल्लाह से डरो जैसा कि उससे डरने का हक़ है, और तुम्हें मौत न आए मगर इस हाल में कि तुम मुसलमान हो।"
+   },
+   "refs": [
+    {
+     "type": "quran",
+     "label": "Qur'an 3:102 (Al-Imran)",
+     "status": "auto-suggested",
+     "key": "3:102"
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "start": 42,
+   "end": 57,
+   "ar": "عِبَادَ اللَّهِ، قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ: إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى",
+   "tr": {
+    "en": "Servants of Allah, the Messenger of Allah ﷺ said: Actions are only by intentions, and every person will have only what they intended.",
+    "ur": "اللہ کے بندو! رسول اللہ ﷺ نے فرمایا: اعمال کا دارومدار نیتوں پر ہے، اور ہر شخص کے لیے وہی ہے جس کی اس نے نیت کی۔",
+    "ur-Latn": "Allah ke bando! Rasoolullah ﷺ ne farmaya: Aamaal ka daromadar niyyaton par hai, aur har shakhs ke liye wahi hai jis ki us ne niyyat ki.",
+    "hi": "अल्लाह के बंदो! रसूलुल्लाह ﷺ ने फ़रमाया: कर्मों का दारोमदार नीयतों पर है, और हर व्यक्ति के लिए वही है जिसकी उसने नीयत की।"
+   },
+   "refs": [
+    {
+     "type": "hadith",
+     "label": "Sahih al-Bukhari 1, Sahih Muslim 1907",
+     "status": "auto-suggested"
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "start": 57,
+   "end": 68,
+   "ar": "وَمَا أُمِرُوا إِلَّا لِيَعْبُدُوا اللَّهَ مُخْلِصِينَ لَهُ الدِّينَ",
+   "tr": {
+    "en": "And they were not commanded except to worship Allah, being sincere to Him in religion.",
+    "ur": "اور انہیں اس کے سوا کوئی حکم نہیں دیا گیا کہ وہ اللہ کی عبادت کریں، دین کو اسی کے لیے خالص کرتے ہوئے۔",
+    "ur-Latn": "Aur unhein is ke siwa koi hukm nahin diya gaya ke woh Allah ki ibadat karein, deen ko usi ke liye khaalis karte hue.",
+    "hi": "और उन्हें इसके सिवा कोई हुक्म नहीं दिया गया कि वे अल्लाह की इबादत करें, दीन को उसी के लिए ख़ालिस करते हुए।"
+   },
+   "refs": [
+    {
+     "type": "quran",
+     "label": "Qur'an 98:5 (Al-Bayyinah)",
+     "status": "auto-suggested",
+     "key": "98:5"
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "start": 68,
+   "end": 79,
+   "ar": "فَأَصْلِحُوا نِيَّاتِكُمْ، وَاجْعَلُوا أَعْمَالَكُمْ خَالِصَةً لِوَجْهِ اللَّهِ",
+   "tr": {
+    "en": "So correct your intentions, and make your deeds purely for the sake of Allah.",
+    "ur": "پس اپنی نیتوں کو درست کرو، اور اپنے اعمال کو خالص اللہ کی رضا کے لیے بناؤ۔",
+    "ur-Latn": "Pas apni niyyaton ko durust karo, aur apne aamaal ko khaalis Allah ki raza ke liye banao.",
+    "hi": "तो अपनी नीयतों को सही करो, और अपने कर्मों को ख़ालिस अल्लाह की रज़ा के लिए बनाओ।"
+   }
+  },
+  {
+   "id": 8,
+   "start": 79,
+   "end": 88,
+   "ar": "أَقُولُ قَوْلِي هَذَا، وَأَسْتَغْفِرُ اللَّهَ لِي وَلَكُمْ",
+   "tr": {
+    "en": "I say these words of mine, and I ask Allah's forgiveness for myself and for you.",
+    "ur": "میں اپنی یہ بات کہتا ہوں، اور اپنے لیے اور تمہارے لیے اللہ سے مغفرت طلب کرتا ہوں۔",
+    "ur-Latn": "Main apni yeh baat kehta hoon, aur apne liye aur tumhare liye Allah se maghfirat talab karta hoon.",
+    "hi": "मैं अपनी यह बात कहता हूँ, और अपने लिए और तुम्हारे लिए अल्लाह से मग़फ़िरत माँगता हूँ।"
+   }
+  }
+ ]
+}
