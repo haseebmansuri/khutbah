@@ -1,0 +1,18 @@
+# juma.middle
+# window: 148.05 - 247.53
+# STATUS: DRAFT
+# Listen: audio/ref-clips/juma.middle.mp3
+# Draft merged from Whisper + Chrome. [check: ...] = the engines disagreed and the draft picked one; fix if wrong.
+# When the text matches what the imam said, change DRAFT to CORRECTED. Text in [brackets] is ignored when scoring.
+أعوذ بالله من الشيطان الرجيم
+وإنك لعلى خلق عظيم
+بارك الله لنا ولكم في القرآن العظيم ونفعنا وإياكم بالآيات والذكر الحكيم
+أقول قولي هذا وأستغفر الله لي ولكم ولسائر المؤمنين
+[about 164-215 s: silence, the imam sits between the two khutbahs. Whisper invented "اشتركوا في القناة" here; nothing was said]
+الحمد لله
+الحمد لله نحمده ونستعينه ونستغفره ونؤمن به ونتوكل عليه
+ونعوذ بالله من شرور أنفسنا ومن سيئات أعمالنا
+من يهده الله فلا مضل له ومن يضلل فلا هادي له
+وأشهد أن لا إله إلا الله وحده لا شريك له
+وأشهد أن سيدنا وسندنا ونبينا ومولانا محمدا عبده ورسوله
+أرسله بالحق بشيرا ونذيرا بين يدي الساعة

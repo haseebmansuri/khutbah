@@ -1,0 +1,150 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Chrome speech harness</title>
+<script>
+// Replays a khutbah into Chrome's speech recognition with the SAME line logic
+// as app/src/lib/listener.ts listenWithMic() at the baseline commit:
+// continuous + interim results, a line closes after LINE_PAUSE_MS without
+// change (rec.stop(), then restart on end) or at MAX_LINE_WORDS words.
+// Audio goes in through SpeechRecognition.start(track), so one clock covers the
+// whole file and restarts do not rewind it (a fake-mic file would).
+const LINE_PAUSE_MS = 1300;
+const MAX_LINE_WORDS = 32;
+
+const log = [];
+const T = () => performance.now();
+let t0 = 0; // performance.now() when audio second 0 starts playing
+const ev = (type, extra = {}) => {
+  const e = { type, t: +((T() - t0) / 1000).toFixed(3), ...extra };
+  log.push(e);
+  window.__event?.(e);
+};
+
+async function run({ wav, lang, pauseMs = LINE_PAUSE_MS }) {
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const buf = await (await fetch(wav)).arrayBuffer();
+  const ac = new AudioContext();
+  const audio = await ac.decodeAudioData(buf);
+  const dest = ac.createMediaStreamDestination();
+  const src = ac.createBufferSource();
+  src.buffer = audio;
+  src.connect(dest);
+  const track = dest.stream.getAudioTracks()[0];
+
+  let wanted = true, rec = null, pending = '', lastFinal = '', pauseTimer = null, restarts = 0;
+  const emitLine = (text, why) => {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean || clean === lastFinal) return;
+    lastFinal = clean;
+    ev('line', { text: clean, why });
+  };
+  const closeLine = (why) => {
+    pauseTimer = null;
+    if (!pending || !rec) return;
+    ev('close', { why });
+    try { rec.stop(); } catch {}
+  };
+  const begin = () => {
+    if (!wanted) return;
+    const r = new R();
+    rec = r;
+    r.lang = lang; r.continuous = true; r.interimResults = true;
+    ev('rec-start-call');
+    r.onstart = () => ev('onstart');
+    r.onaudiostart = () => ev('onaudiostart');
+    r.onspeechstart = () => ev('onspeechstart');
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) {
+          ev('chrome-final', { text: res[0].transcript, conf: res[0].confidence });
+          emitLine(res[0].transcript, 'chrome-final');
+          pending = '';
+        } else interim += res[0].transcript;
+      }
+      interim = interim.trim();
+      if (interim !== pending) {
+        pending = interim;
+        if (interim) ev('interim', { text: interim });
+        if (pauseTimer) clearTimeout(pauseTimer);
+        pauseTimer = interim ? setTimeout(() => closeLine('pause'), pauseMs) : null;
+        if (interim.split(/\s+/).length >= MAX_LINE_WORDS) closeLine('max-words');
+      }
+    };
+    r.onerror = (e) => ev('error', { error: e.error });
+    r.onend = () => {
+      if (rec !== r) return;
+      if (pending) emitLine(pending, 'onend-pending');
+      pending = '';
+      ev('onend');
+      if (!wanted) return;
+      restarts++;
+      try { begin(); } catch (err) { ev('restart-failed', { error: String(err) }); }
+    };
+    r.start(track);
+  };
+
+  await ac.resume();
+  t0 = T() + 50;
+  src.start(ac.currentTime + 0.05);
+  ev('audio-start', { duration: audio.duration });
+  begin();
+  await new Promise((res) => (src.onended = res));
+  ev('audio-end');
+  // Let the recogniser hand back its last words, as the listener would when tapping Stop.
+  await new Promise((r) => setTimeout(r, 4000));
+  wanted = false;
+  if (pauseTimer) clearTimeout(pauseTimer);
+  if (pending) emitLine(pending, 'stop');
+  try { rec?.stop(); } catch {}
+  ev('done', { restarts });
+  return log;
+}
+
+// Startup: the app's real path with the default microphone (a fake device here):
+// getUserMedia -> AudioContext -> new recognition -> start() -> first result.
+async function startup({ lang, searchUrl }) {
+  const marks = {};
+  const m = (k) => (marks[k] ??= +(T() - s).toFixed(1));
+  const s = T();
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+  m('getUserMedia');
+  const ac = new AudioContext();
+  await ac.resume();
+  const an = ac.createAnalyser();
+  ac.createMediaStreamSource(stream).connect(an);
+  m('audioContext+meter');
+  const R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new R();
+  r.lang = lang; r.continuous = true; r.interimResults = true;
+  await new Promise((res) => {
+    r.onstart = () => m('onstart');
+    r.onaudiostart = () => m('onaudiostart');
+    r.onspeechstart = () => m('onspeechstart');
+    r.onresult = () => { m('firstResult'); res(); };
+    r.onerror = (e) => { marks.error = e.error; res(); };
+    m('start-call');
+    r.start();
+    setTimeout(res, 15000);
+  });
+  try { r.abort(); } catch {}
+  stream.getTracks().forEach((t) => t.stop());
+  ac.close();
+  // The first closed line triggers verse matching, which loads and indexes the Qur'an.
+  if (searchUrl) {
+    const a = T();
+    const verses = await (await fetch(searchUrl, { cache: 'no-store' })).json();
+    const b = T();
+    const stem = (w) => w.replace(/^و(?=ال)/, '').replace(/^ال/, '');
+    const pairs = new Map();
+    verses.forEach(([, , text], i) => {
+      const ws = text.split(' ').map(stem);
+      for (let j = 0; j + 1 < ws.length; j++) { const p = ws[j] + ' ' + ws[j + 1]; const l = pairs.get(p); if (l) l.push(i); else pairs.set(p, [i]); }
+    });
+    marks.verseIndexFetchMs = +(b - a).toFixed(1);
+    marks.verseIndexBuildMs = +(T() - b).toFixed(1);
+  }
+  return marks;
+}
+</script>

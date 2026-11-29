@@ -1,0 +1,17 @@
+# eid.middle
+# window: 199.66 - 299.99
+# STATUS: DRAFT
+# Listen: audio/ref-clips/eid.middle.mp3
+# Draft merged from Whisper + Chrome. [check: ...] = the engines disagreed and the draft picked one; fix if wrong.
+# When the text matches what the imam said, change DRAFT to CORRECTED. Text in [brackets] is ignored when scoring.
+كان النبي صلى الله عليه وسلم يكبر بين أضعاف الخطبة
+يكثر التكبير في خطبة العيدين
+الله أكبر الله أكبر لا إله إلا الله والله أكبر الله أكبر ولله الحمد
+أعوذ بالله من الشيطان الرجيم
+قد أفلح من تزكى وذكر اسم ربه فصلى
+[about 229-263 s: silence, the imam sits between the two khutbahs]
+الحمد لله نستعينه ونستغفره [check: both engines lack نحمده; add it if the imam said it]
+ونعوذ بالله من شرور أنفسنا
+من يهد الله فلا مضل له ومن يضلل فلا هادي له
+الله أكبر الله أكبر لا إله إلا الله والله أكبر الله أكبر ولله الحمد
+وأشهد أن لا إله إلا الله وحده لا شريك له

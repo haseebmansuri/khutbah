@@ -1,0 +1,18 @@
+# eid.end
+# window: 419.72 - 511.6
+# STATUS: DRAFT
+# Listen: audio/ref-clips/eid.end.mp3
+# Draft merged from Whisper + Chrome. [check: ...] = the engines disagreed and the draft picked one; fix if wrong.
+# When the text matches what the imam said, change DRAFT to CORRECTED. Text in [brackets] is ignored when scoring.
+[check: Chrome heard "لا تغادر ذنبا" around 420-423 s, the end of a dua; Whisper placed nothing here. Add or remove.]
+لا تغادر ذنبا
+الله أكبر الله أكبر لا إله إلا الله والله أكبر الله أكبر ولله الحمد
+الله الله في أصحابي لا تتخذوهم غرضا من بعدي
+فمن أحبهم فبحبي أحبهم ومن أبغضهم فببغضي أبغضهم
+الله أكبر الله أكبر لا إله إلا الله والله أكبر الله أكبر ولله الحمد
+وخير أمتي قرني ثم الذين يلونهم ثم الذين يلونهم
+والسلطان ظل الله في الأرض من أهان سلطان الله في الأرض أهانه الله
+إن الله يأمر بالعدل والإحسان وإيتاء ذي القربى وينهى عن الفحشاء والمنكر والبغي يعظكم لعلكم تذكرون
+فاذكروني أذكركم واشكروا لي ولا تكفرون
+الله أكبر الله أكبر لا إله إلا الله والله أكبر الله أكبر ولله الحمد
+[about 508.6-511 s, Urdu, not scored: عید کا یہ اجتماع برخواست ہوا]
