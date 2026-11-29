@@ -119,6 +119,23 @@ Notes:
 - **Linting isn't set up in this project.** Running `npx expo lint` installs ESLint into `package.json` the first time.
 - **Don't start the dev server with `CI=1`.** It turns off file watching, so your edits won't show.
 
+## Share a live link (GitHub Pages)
+
+The web app is published at **https://haseebmansuri.github.io/khutbah/**. Anyone can open it on a phone or computer, with no install and no account.
+
+**To update the live app after changes,** run from `C:\dev\khutbah-app`:
+
+```bash
+node scripts/deploy-pages.mjs     # builds the web app for /khutbah/ and pushes it to the gh-pages branch
+```
+
+The site refreshes 1–2 minutes later. The first time only, GitHub must be told to serve it: in the repository, Settings → Pages → "Deploy from a branch" → `gh-pages` / `(root)` → Save.
+
+**What the hosted app does and doesn't do:**
+- There's no demo server online, so Join `DEMO01` and the recorded khutbah use the built-in demo.
+- Listen with my phone works fully. Use Chrome on Android; on iPhone, Safari needs Siri/Dictation turned on.
+- Qur'an verses and khutbah formulas are translated. The imam's own sentences stay in Arabic until a translation server with a key is hosted.
+
 ## 8. If something goes wrong
 
 - **"Incompatible versions" or a red screen after install:** run `npx expo install --fix`, then `npx expo start -c` (the `-c` clears the cache).
