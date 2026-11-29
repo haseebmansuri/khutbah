@@ -1,15 +1,17 @@
 # Khutbah app: run it on your computer
 
-Tested on 7 Nov 2026 from a clean copy: `npm ci` installs cleanly, TypeScript passes with no errors, the web build exports, the demo server answers on port 4000, and the web app opens on the onboarding screen with no console errors.
+Updated 28 Nov 2026. TypeScript passes with no errors, the web build exports, and the demo server answers on port 4000. "Listen with my phone" was tested end to end with real khutbah recordings, and every screen was checked from 360 px phones to 1530×733 desktop windows (`scripts/bench-asr/`).
+
+> **Keep the project on a plain local folder** (for example `C:\dev\khutbah-app`), **not** in OneDrive or another synced folder. In a synced folder the dev server took 3.5 minutes to build and showed a blank page; locally it takes about 7 seconds.
 
 ## 1. What you need
 
-- **Node.js 20 or newer** (LTS 22 recommended): https://nodejs.org
+- **Node.js 22.13 or newer** (LTS 22 or 24): https://nodejs.org. The demo server uses Node's built-in SQLite.
 - **For a real phone:** the **Expo Go** app from the App Store or Play Store, and the phone on the **same Wi-Fi** as your computer.
 - **Optional:** Xcode (Mac only) for the iOS simulator, Android Studio for the Android emulator.
 - **Optional:** Python 3, only if you want to rebuild the Qur'an/hadith data. The data is already built and included.
 
-There are **no API keys or secret `.env` values** to set up. Two optional settings are listed in section 6.
+Nothing needs an API key to run. One optional key, `ANTHROPIC_API_KEY`, turns on translation of the imam's own sentences and the after-khutbah notes; see section 6.
 
 ## 2. Unzip and install
 
@@ -54,7 +56,9 @@ If your phone cannot connect, the Wi-Fi may be blocking local traffic. Run `npx 
 1. Go through the 4 onboarding steps.
 2. **Join a live khutbah:** tap Join and type `DEMO01` (the camera QR scanner only works on a real phone). Captions appear word by word, then the translation.
 3. **Recorded khutbah:** open "Sincerity of Intention" from Home. The transcript highlights as it plays (the audio is silent placeholder audio).
-4. **Listen with my phone:** use **Sample khutbah** mode to see the whole flow without a microphone.
+4. **Listen with my phone:** use **Try a sample** to see the whole flow without a microphone, or **Microphone** in Chrome or Edge.
+   - While it runs there are just two paragraphs: the Arabic, with Qur'an verses in the mushaf font, and the translation.
+   - When the khutbah ends (or you tap Stop & save) you get the full text, each verse with its tafseer, and **See notes & lessons**.
 5. **Qur'an tab:** search `2:255` or a surah name, tap play for recitation.
 6. **Hadith, Duas, Learn, Calendar:** browse.
 7. **Settings** (tap the language pill on Home): switch language (English, Hindi, Urdu, Roman Urdu, Bengali, Malayalam, Tamil), text size, light/dark.
@@ -64,7 +68,12 @@ If your phone cannot connect, the Wi-Fi may be blocking local traffic. Run `npx 
 
 - **Live microphone captions do not work in Expo Go.** The speech recognition module needs a development build: `npx expo run:ios` or `npx expo run:android` (needs Xcode / Android Studio), or `npx eas-cli@latest build --profile development`. On the **web** (Chrome or Edge) the mic uses the browser's own speech recognition and works.
 - **Hadith books, verse search and word by word need the data files on phones.** The web version reads them automatically. On a phone, see `EXPO_PUBLIC_DATA_URL` below. Without it, phones still get the Qur'an from a public CDN.
-- **In "Listen with my phone", lines that are not Qur'an verses** are translated by Claude only when the app runs as a published page. Locally those lines show the Arabic with a note "Translation needs the app's translation service". Qur'an verses still show their verified translation. (The Join `DEMO01` live demo is fully translated, because the demo server sends sample translations.)
+- **In "Listen with my phone", what gets translated without any key:**
+  - Qur'an verses, with their verified translation.
+  - Known khutbah formulas (the opening, shahada, salawat, closing dhikr and du'as), translated on the device.
+  - The imam's own sentences only when `ANTHROPIC_API_KEY` is set (section 6) or the app runs as a published page. Otherwise those sentences show in Arabic with a short note.
+  - The Join `DEMO01` live demo is fully translated, because the demo server sends sample translations.
+- **Words & tafseer** read the local `study/` files when they are built (`scripts/build_study.py`). Otherwise they load from Quran.com and the tafsir CDN, which needs internet.
 - **Camera QR scanning** needs a real phone. In a simulator, type `DEMO01`.
 - Plain HTTP is for local testing only. Production needs HTTPS.
 
@@ -78,7 +87,15 @@ EXPO_PUBLIC_API_URL=http://192.168.1.20:4000
 
 # Let phones load hadith books and verse search from your computer
 EXPO_PUBLIC_DATA_URL=http://192.168.1.20:8090/data/
+
+# Translate the imam's own sentences and write the after-khutbah notes (read by the demo server only;
+# never printed or committed - .env is git-ignored). Restart `npm run server` after adding it.
+ANTHROPIC_API_KEY=...
+# Optional: another model (default claude-opus-5-5)
+# ANTHROPIC_MODEL=...
 ```
+
+With the key, the demo server translates each new sentence once and stores it in `app/server/data/khutbah.db` (a translation memory), so repeated lines are instant and free. Check what it can do at http://localhost:4000/api/capabilities.
 
 For `EXPO_PUBLIC_DATA_URL`, serve the `public` folder in a third terminal:
 
@@ -93,10 +110,14 @@ Replace `192.168.1.20` with your computer's Wi-Fi IP (Mac: `ipconfig getifaddr e
 
 ```bash
 npx tsc --noEmit          # typecheck
-npx expo lint             # lint
 npx expo-doctor           # check dependency versions if something breaks
 npx expo export -p web    # static web build into dist/ (open with: npx serve -s dist)
+node --dns-result-order=ipv4first ../scripts/fetch_uthmani.mjs   # rebuild public/data/quran-uthmani (Tanzil Uthmani text)
 ```
+
+Notes:
+- **Linting isn't set up in this project.** Running `npx expo lint` installs ESLint into `package.json` the first time.
+- **Don't start the dev server with `CI=1`.** It turns off file watching, so your edits won't show.
 
 ## 8. If something goes wrong
 

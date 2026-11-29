@@ -2,7 +2,38 @@
 
 React Native (Expo SDK 57, TypeScript, Expo Router) app for iOS and Android, plus a small demo server that stands in for the real caption pipeline. See `PLAN.md` for scope and architecture.
 
-## What's new (beige & green redesign, 24 Oct 2026)
+## What's new ("Listen with my phone", 28 Nov 2026)
+
+Measured on three real khutbah recordings. See `scripts/bench-asr/RESULTS.md` for the numbers and `scripts/bench-asr/README.md` to rerun them.
+
+- **Two paragraphs while the khutbah runs** (`src/app/listen.tsx`).
+  - One continuous Arabic paragraph, with recitation inline, and one translation paragraph. No cards and no new line per sentence.
+  - "." closes each sentence at the imam's pause, and "…" shows while waiting for his next words.
+  - Phones stack the two panels; wide screens put them side by side. Each panel follows the newest words, with "Jump to live" after scrolling up.
+- **Listening doesn't stop by itself** (`src/lib/listener.ts`).
+  - One recogniser session is used throughout. Sentences are marked at pauses without stopping recognition, so no words are repeated or lost at sentence edges.
+  - Drops and network errors are retried with back-off. Only permission or microphone errors end it.
+  - The old version stopped at 20:12 of a 26-minute khutbah and at the first network error.
+- **The end of the khutbah is detected** (`src/lib/khutbah-end.ts`).
+  - Closing markers: 16:90 plus "فاذكروا الله… يذكركم", "والله يعلم ما تصنعون", or the iqamah. After 8 s of silence, listening stops and the notes appear.
+  - The first khutbah's "أقول قولي هذا…" and the sitting are never taken as the end.
+- **Qur'an snapped to the verified text** (`src/lib/verse-detect.ts`).
+  - Recited verses are replaced by the Tanzil Uthmani text in the Amiri Quran mushaf font, with ayah markers, and their verified translation is shown once.
+  - Verses split by a pause are matched across the pause.
+  - Khutbah formulas (isti'adha, takbir, khutbat al-hajah, "بارك الله لي ولكم…") are no longer shown as verses.
+  - On the test recordings: 3/3 verses in the Juma khutbah, 21/23 in the 26-minute one, 0 wrong verses.
+- **After the khutbah:** both full paragraphs, each verse with a tafseer excerpt (Al-Mukhtasar, or Ibn Kathir for Urdu) and Words & tafseer, and the notes (summary, lessons, action).
+- **Translation where it helps:**
+  - Known khutbah formulas have ready translations on the device (`src/lib/content/phrasebook.ts`, not yet scholar-reviewed).
+  - Qur'an verses use their verified translations.
+  - Only the imam's own sentences go to the translator: the demo server's model (`server/claude.mjs`, needs `ANTHROPIC_API_KEY` in `app/.env`) behind a SQLite translation memory (`server/db.mjs`), so each sentence is translated once.
+- **Responsive:** every screen is checked at 360 px, 390 px, 768 px, 1024 px, 1440 px and a short 1530×733 window (`scripts/bench-asr/chrome/screens.mjs`).
+- **Credits:**
+  - The Uthmani Qur'an text is © Tanzil Project (https://tanzil.net), CC BY 3.0. It is fetched from the Quran.com API by `scripts/fetch_uthmani.mjs` into `public/data/quran-uthmani/`.
+  - The mushaf font is Amiri Quran (SIL Open Font License).
+  - Fallback word-by-word comes from Quran.com, and tafsir from spa5k/tafsir_api.
+
+## Earlier: beige & green redesign (24 Oct 2026)
 - **New design:** parchment beige, deep emerald and antique gold, with an eight-pointed star (girih) pattern, a mihrab arch on Home, Marcellus titles and DM Sans text. Light and dark themes.
 - **Five tabs:** Home, Khutbah, Qur'an, Duas, Learn (Settings opens from the language pill on Home).
 - **Listen with my phone** (`src/app/listen.tsx`): big Start/Stop button, live Arabic captions from the microphone (browser speech recognition, `ar-SA`), Qur'an verses detected and shown from the verified text (`src/lib/verse-match.ts`, word-pair index over all 6,236 verses), other lines translated (`src/lib/translate.ts`: Claude via the published page's `sample` capability; a server translator can plug in there). A **Sample khutbah** mode shows the whole flow without a microphone. Phones need a speech-to-text service (e.g. a dev build with a speech module or the server pipeline) before the mic works natively.
