@@ -2,8 +2,9 @@ import { Platform } from 'react-native';
 
 // Speech sources for "Listen with my phone". The microphone source hears the
 // imam through the browser's speech recognition (or the phone's own recogniser
-// in the app), and splits what it hears into lines at the imam's pauses. The
-// sample source plays a short recorded-style khutbah so the flow can be tried anywhere.
+// in the app) in ONE continuous session, and marks a sentence at each of the
+// imam's pauses without stopping recognition. The sample source plays a short
+// recorded-style khutbah so the flow can be tried anywhere.
 
 export type ListenHandlers = {
   partial: (text: string) => void;
@@ -12,6 +13,8 @@ export type ListenHandlers = {
   ended: () => void;
   /** Microphone loudness from 0 to 1, about ten times a second, where the platform allows it. */
   level?: (v: number) => void;
+  /** "reconnecting" while the recogniser is being restarted after a drop; listening carries on. */
+  status?: (s: 'listening' | 'reconnecting') => void;
 };
 export type Stop = () => void;
 
@@ -24,10 +27,12 @@ export const SPEAKER_LANGUAGES = [
 ] as const;
 export type SpeakerLanguage = (typeof SPEAKER_LANGUAGES)[number]['code'];
 
-/** A line ends when the words stop changing for this long. */
-const LINE_PAUSE_MS = 1300;
-/** A very long sentence is split so translation keeps up. */
-const MAX_LINE_WORDS = 32;
+/** A sentence ends when the words stop changing for this long (the imam paused). */
+const SENTENCE_PAUSE_MS = 1000;
+/** Very long unbroken speech is still cut so translation keeps up; recognition is not stopped. */
+const MAX_SENTENCE_WORDS = 45;
+/** A recogniser session shorter than this that heard nothing counts as a failed start (for back-off). */
+const QUICK_FAIL_MS = 2000;
 
 type Alt = { transcript: string };
 type Recognition = {
@@ -150,10 +155,17 @@ function audioContext(): AudioContext | null {
   }
 }
 
+/** Errors that no retry can fix: the listener has to act (permission, no microphone, unsupported language). */
+const FATAL_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported', 'bad-grammar']);
+
 /**
- * Listens through the microphone until stopped. Words appear as they are
- * heard; a line is closed when the imam pauses, and listening carries on
- * through long silences.
+ * Listens through the microphone until stopped, in one continuous recogniser
+ * session. Words appear as they are heard. When the imam pauses, the words
+ * since the last pause are handed over as a sentence, but recognition is NOT
+ * stopped, so no words are lost or repeated at sentence edges. If the
+ * recogniser ends on its own (a network drop, the browser's session limit) it
+ * is restarted with a short back-off; only errors the listener must fix
+ * (permission, no microphone) end listening.
  */
 export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'): Stop {
   const Ctor = recognitionCtor();
@@ -166,88 +178,104 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   let wanted = true;
   let meter: Meter | null = null;
   let rec: Recognition | null = null;
-  let pending = '';
-  let lastFinal = '';
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
-  let restarts: number[] = [];
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  // This recogniser session: final text per result index, the words heard so
+  // far, and how many of them were already handed over as sentences.
+  let finals: string[] = [];
+  let heard: string[] = [];
+  let handed = 0;
+  let startedAt = 0;
+  let gotWords = false;
+  let quickFails = 0;
 
-  const emitFinal = (text: string) => {
-    const clean = text.replace(/\s+/g, ' ').trim();
-    if (!clean || clean === lastFinal) return;
-    lastFinal = clean;
-    h.final(clean);
+  const clearPause = () => {
+    if (pauseTimer) clearTimeout(pauseTimer);
+    pauseTimer = null;
   };
 
-  // Ending the current recognition makes the browser hand over the words it
-  // holds as a finished line; onend then starts a fresh one.
-  const closeLine = () => {
-    pauseTimer = null;
-    if (!pending || !rec) return;
-    try {
-      rec.stop();
-    } catch {
-      /* already stopping */
-    }
+  /** Hands over the words since the last sentence, without touching the recogniser. */
+  const endSentence = () => {
+    clearPause();
+    const words = heard.slice(handed);
+    handed = Math.max(handed, heard.length);
+    h.partial('');
+    if (words.length) h.final(words.join(' '));
   };
 
   const finish = (message?: string) => {
     if (!wanted) return;
     wanted = false;
-    if (pauseTimer) clearTimeout(pauseTimer);
+    if (retryTimer) clearTimeout(retryTimer);
+    endSentence();
     meter?.stop();
-    if (pending) emitFinal(pending);
-    pending = '';
-    h.partial('');
     if (message) h.error(message);
     h.ended();
   };
 
   const begin = () => {
+    retryTimer = null;
     if (!wanted) return;
     const r = new Ctor();
     rec = r;
+    finals = [];
+    heard = [];
+    handed = 0;
+    startedAt = Date.now();
+    gotWords = false;
     r.lang = locale;
     r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => {
+      if (rec !== r) return;
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
-        if (res.isFinal) {
-          emitFinal(res[0].transcript);
-          pending = '';
-        } else interim += res[0].transcript;
+        if (res.isFinal) finals[i] = res[0].transcript;
+        else interim += ' ' + res[0].transcript;
       }
-      interim = interim.trim();
-      if (interim !== pending) {
-        pending = interim;
-        if (pauseTimer) clearTimeout(pauseTimer);
-        pauseTimer = interim ? setTimeout(closeLine, LINE_PAUSE_MS) : null;
-        if (interim.split(/\s+/).length >= MAX_LINE_WORDS) closeLine();
+      const words = `${finals.filter(Boolean).join(' ')} ${interim}`.split(/\s+/).filter(Boolean);
+      if (words.join(' ') === heard.join(' ')) return;
+      heard = words;
+      const fresh = heard.slice(handed);
+      if (!fresh.length) return;
+      if (!gotWords) {
+        gotWords = true;
+        quickFails = 0;
+        h.status?.('listening');
       }
-      h.partial(pending);
+      h.partial(fresh.join(' '));
+      clearPause();
+      if (fresh.length >= MAX_SENTENCE_WORDS) endSentence();
+      else pauseTimer = setTimeout(endSentence, SENTENCE_PAUSE_MS);
     };
     r.onerror = (e) => {
-      // Silence and our own restarts are normal during a khutbah.
+      if (rec !== r) return;
+      // Silence is normal during a khutbah; a dropped connection is retried in onend.
       if (e.error === 'no-speech' || e.error === 'aborted') return;
       if (e.error === 'not-allowed' && inFrame()) return finish(FRAME_BLOCKED);
-      finish(MIC_ERRORS[e.error] ?? `Speech recognition stopped (${e.error}).`);
+      if (FATAL_ERRORS.has(e.error)) return finish(MIC_ERRORS[e.error] ?? `Speech recognition stopped (${e.error}).`);
+      h.status?.('reconnecting');
     };
     r.onend = () => {
       if (rec !== r) return;
-      // Words the browser was still holding when it stopped belong to the line that just ended.
-      if (pending) emitFinal(pending);
-      pending = '';
-      h.partial('');
-      if (!wanted) return h.ended();
-      const now = Date.now();
-      restarts = restarts.filter((x) => now - x < 10000).concat(now);
-      if (restarts.length > 8) return finish('Speech recognition keeps stopping. Check your internet connection and start again.');
-      try {
-        begin();
-      } catch {
-        finish('Speech recognition stopped.');
-      }
+      // Words still waiting for a pause belong to the sentence being spoken.
+      endSentence();
+      if (!wanted) return;
+      // Restart at once after a normal session; back off only when starts keep failing.
+      const quick = !gotWords && Date.now() - startedAt < QUICK_FAIL_MS;
+      quickFails = quick ? quickFails + 1 : 0;
+      // Short and capped: every second of waiting is a second of the khutbah not heard.
+      const wait = quickFails ? Math.min(3000, 250 * 2 ** quickFails) : 0;
+      if (wait) h.status?.('reconnecting');
+      retryTimer = setTimeout(() => {
+        try {
+          begin();
+        } catch {
+          h.status?.('reconnecting');
+          retryTimer = setTimeout(begin, 2000);
+        }
+      }, wait);
     };
     r.start();
   };
@@ -266,12 +294,11 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   return () => {
     if (!wanted) return;
     wanted = false;
-    if (pauseTimer) clearTimeout(pauseTimer);
+    if (retryTimer) clearTimeout(retryTimer);
     meter?.stop();
     meter = null;
-    if (pending) emitFinal(pending);
-    pending = '';
-    h.partial('');
+    // The words heard so far end the last sentence; the recogniser's late results are ignored.
+    endSentence();
     const r = rec;
     rec = null;
     try {

@@ -38,6 +38,7 @@ function getJson<T>(url: string): Promise<T> {
 // --- CDN fallback (phones without EXPO_PUBLIC_DATA_URL) ---------------------
 const QAPI = 'https://raw.githubusercontent.com/fawazahmed0/quran-api/1';
 const HAPI = 'https://raw.githubusercontent.com/fawazahmed0/hadith-api/1';
+const QURAN_COM = 'https://api.quran.com/api/v4';
 const FIELDS = ['ar', 'translit', 'en', 'ur', 'hi', 'bn', 'ml', 'ta'];
 const EDITIONS = ['ara-quransimple', 'ara-quran-la4', 'eng-muftitaqiusmani', 'urd-muhammadtaqiusm', 'hin-muhammadfarooqk', 'ben-muhiuddinkhan', 'mal-abdulhameedmada', 'tam-janturstfoundat'];
 
@@ -71,23 +72,45 @@ export const TAFSIR: Record<string, { lang: string; edition: string; name: strin
 };
 const TAFSIR_CDN = 'https://raw.githubusercontent.com/spa5k/tafsir_api/main/tafsir';
 
+/** Word by word for a surah from the Quran.com API (Uthmani word, transliteration, English meaning). */
+async function quranComWords(n: number): Promise<SurahWords> {
+  type Page = { verses: { verse_key: string; words: { char_type_name: string; text_uthmani: string; transliteration?: { text: string | null }; translation?: { text: string | null } }[] }[]; pagination: { next_page: number | null } };
+  const out: SurahWords = {};
+  for (let page = 1; page < 10; page++) {
+    const r = await getJson<Page>(`${QURAN_COM}/verses/by_chapter/${n}?words=true&per_page=50&page=${page}&word_fields=text_uthmani`);
+    for (const v of r.verses) out[v.verse_key.split(':')[1]] = v.words.filter((w) => w.char_type_name === 'word').map((w) => [w.text_uthmani, w.transliteration?.text ?? '', w.translation?.text ?? '']);
+    if (!r.pagination.next_page) break;
+  }
+  return out;
+}
+
 // Word by word and tafsir come grouped (about 300 ayat per file); study/index.json maps surah -> group.
 const studyGroup = async (b: string, n: number) => (await getJson<number[]>(`${b}study/index.json`))[n];
 
 export const data = {
   words: async (n: number) => {
     const b = base();
-    if (!b) throw new Error('Word by word needs EXPO_PUBLIC_DATA_URL on phones');
-    const group = await getJson<Record<string, SurahWords>>(`${b}study/wbw-${await studyGroup(b, n)}.json`);
-    return group[String(n)] ?? {};
+    if (b) {
+      try {
+        const group = await getJson<Record<string, SurahWords>>(`${b}study/wbw-${await studyGroup(b, n)}.json`);
+        return group[String(n)] ?? {};
+      } catch {
+        /* the study files aren't built here (scripts/build_study.py): use Quran.com */
+      }
+    }
+    return quranComWords(n);
   },
   /** Tafsir for a surah, indexed by ayah number (index 0 unused). */
   tafsir: async (langCode: string, n: number): Promise<string[]> => {
     const t = TAFSIR[langCode] ?? TAFSIR.en;
     const b = base();
     if (b) {
-      const group = await getJson<Record<string, string[]>>(`${b}study/tafsir-${t.lang}-${await studyGroup(b, n)}.json`);
-      return group[String(n)] ?? [];
+      try {
+        const group = await getJson<Record<string, string[]>>(`${b}study/tafsir-${t.lang}-${await studyGroup(b, n)}.json`);
+        return group[String(n)] ?? [];
+      } catch {
+        /* the study files aren't built here (scripts/build_study.py): use the tafsir CDN */
+      }
     }
     const rows = await getJson<{ ayah: number; text: string }[]>(`${TAFSIR_CDN}/${t.edition}/${n}.json`);
     const out = [''];
@@ -101,6 +124,18 @@ export const data = {
   surah: (n: number) => {
     const b = base();
     return b ? getJson<SurahData>(`${b}quran/${n}.json`) : cdnSurah(n);
+  },
+  /** The verified Uthmani text of a surah (Tanzil, via scripts/fetch_uthmani.mjs), one string per ayah. */
+  uthmani: async (n: number): Promise<string[]> => {
+    const b = base();
+    if (b) return getJson<string[]>(`${b}quran-uthmani/${n}.json`);
+    const r = await getJson<{ verses: { verse_key: string; text_uthmani: string }[] }>(`${QURAN_COM}/quran/verses/uthmani?chapter_number=${n}`);
+    return r.verses.map((v) => v.text_uthmani);
+  },
+  /** Ayat whose Uthmani words line up one-to-one with the Simple text ("s:a" -> 1). */
+  uthmaniAlign: () => {
+    const b = base();
+    return b ? getJson<Record<string, 1>>(`${b}quran-uthmani/align.json`) : Promise.resolve({} as Record<string, 1>);
   },
   quranSearch: () => {
     const b = base();

@@ -10,6 +10,8 @@ const palette = {
     muted: '#5C6A5E',
     faint: '#98988A',
     accent: '#1E5A43',
+    /** Recited Qur'an inside the khutbah paragraphs (verified text and its translation). */
+    quran: '#17664A',
     accentDark: '#123D2D',
     accentSoft: '#E2E9DA',
     accentText: '#FFFCF5',
@@ -31,6 +33,7 @@ const palette = {
     muted: '#AEB9A9',
     faint: '#748376',
     accent: '#7DBE9B',
+    quran: '#8FD3AE',
     accentDark: '#A8D5BB',
     accentSoft: '#1C3428',
     accentText: '#0D1813',
@@ -55,6 +58,8 @@ export function useTheme(): Theme {
 export const fonts = {
   arabic: 'Amiri_400Regular',
   arabicBold: 'Amiri_700Bold',
+  /** Mushaf font for the verified Uthmani Qur'an text (Amiri Quran, made for the Tanzil Uthmani text). */
+  quran: 'AmiriQuran_400Regular',
   urdu: 'NotoNastaliqUrdu_400Regular',
   display: 'Marcellus_400Regular',
   body: 'DMSans_400Regular',

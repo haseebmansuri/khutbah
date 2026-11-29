@@ -5,8 +5,11 @@ import { data, normalizeArabic } from './data';
 // long run of them) appear in what was heard. Works on plain Arabic without
 // diacritics, so it tolerates speech-to-text spelling.
 
-type Index = { verses: [number, number, string][]; pairs: Map<string, number[]>; sizes: number[] };
+type Index = { verses: [number, number, string][]; pairs: Map<string, number[]>; sizes: number[]; telling: number[] };
 let built: Promise<Index> | null = null;
+
+/** A word pair found in more verses than this says little on its own (e.g. "بسم الله", "يا أيها"). */
+const COMMON = 60;
 
 const pairsOf = (words: string[]) => {
   const out = new Set<string>();
@@ -21,8 +24,8 @@ function build(): Promise<Index> {
   built ??= data.quranSearch().then((verses) => {
     const pairs = new Map<string, number[]>();
     const sizes: number[] = [];
-    verses.forEach(([, , text], i) => {
-      const ps = pairsOf(text.split(' ').map(stem));
+    const sets = verses.map(([, , text]) => pairsOf(text.split(' ').map(stem)));
+    sets.forEach((ps, i) => {
       sizes.push(ps.size);
       ps.forEach((p) => {
         const list = pairs.get(p);
@@ -30,10 +33,18 @@ function build(): Promise<Index> {
         else pairs.set(p, [i]);
       });
     });
-    return { verses, pairs, sizes };
+    // The pairs of each verse that can count as evidence (common ones are ignored when matching,
+    // so they must not count against a verse either).
+    const telling = sets.map((ps) => [...ps].filter((p) => (pairs.get(p)?.length ?? 0) <= COMMON).length);
+    return { verses, pairs, sizes, telling };
   });
   built.catch(() => (built = null));
   return built;
+}
+
+/** Loads and indexes the Qur'an ahead of time (e.g. when the Listen screen opens), so the first sentence isn't kept waiting. */
+export function warmVerses(): void {
+  build().catch(() => {});
 }
 
 export type VerseHit = { surah: number; ayah: number; score: number };
@@ -49,7 +60,7 @@ export async function matchVerses(heard: string): Promise<VerseHit[]> {
   heardPairs.forEach((p, j) => {
     const list = idx.pairs.get(p);
     // Very common pairs (e.g. "بسم الله") say little on their own.
-    if (!list || list.length > 60) return;
+    if (!list || list.length > COMMON) return;
     telling++;
     list.forEach((i) => {
       const set = covered.get(i) ?? new Set<number>();
@@ -61,7 +72,8 @@ export async function matchVerses(heard: string): Promise<VerseHit[]> {
   const hits: (VerseHit & { pairs: Set<number> })[] = [];
   covered.forEach((set, i) => {
     const n = set.size;
-    const size = idx.sizes[i];
+    // Measured against the verse's telling pairs (verses made mostly of common pairs keep their full size).
+    const size = idx.telling[i] >= 3 ? idx.telling[i] : idx.sizes[i];
     const ofVerse = n / Math.max(1, size);
     const ofHeard = n / heardPairs.length;
     if ((size <= 4 && n >= Math.max(2, size)) || (size > 4 && ofVerse >= 0.6) || (n >= 4 && ofHeard >= 0.7) || (n >= 3 && n / telling >= 0.75)) {
@@ -69,26 +81,32 @@ export async function matchVerses(heard: string): Promise<VerseHit[]> {
     }
   });
   if (!hits.length) return [];
-  // Keep the surah whose verses explain the most of what was heard.
+  // Keep the surah whose verses explain the most of what was heard, plus any other surah that
+  // explains a different part of it (the imam may finish one verse and quote another in one breath).
   const bySurah = new Map<number, typeof hits>();
   hits.forEach((h) => bySurah.set(h.surah, [...(bySurah.get(h.surah) ?? []), h]));
-  let best: typeof hits = [];
-  let bestCover = -1;
-  bySurah.forEach((list) => {
-    const cover = new Set(list.flatMap((h) => [...h.pairs])).size;
-    if (cover > bestCover) {
-      best = list;
-      bestCover = cover;
+  const groups = [...bySurah.values()]
+    .map((list) => ({ list, pairs: new Set(list.flatMap((h) => [...h.pairs])) }))
+    .sort((a, b) => b.pairs.size - a.pairs.size);
+  const used = new Set<number>();
+  const chosen: typeof hits[] = [];
+  for (const g of groups) {
+    const overlap = [...g.pairs].filter((p) => used.has(p)).length;
+    if (chosen.length && (g.pairs.size < 3 || overlap / g.pairs.size >= 0.3)) continue;
+    g.pairs.forEach((p) => used.add(p));
+    const list = [...g.list].sort((a, b) => a.ayah - b.ayah);
+    // Very short neighbouring verses (one or two words, like "والعصر") have no pairs to match; add them when heard.
+    const first = list[0];
+    const prevIdx = idx.verses.findIndex((v) => v[0] === first.surah && v[1] === first.ayah - 1);
+    if (prevIdx >= 0 && idx.sizes[prevIdx] <= 1 && norm.includes(idx.verses[prevIdx][2])) {
+      list.unshift({ surah: first.surah, ayah: first.ayah - 1, score: 1, pairs: new Set() });
     }
-  });
-  best.sort((a, b) => a.ayah - b.ayah);
-  // Very short neighbouring verses (one or two words, like "والعصر") have no pairs to match; add them when heard.
-  const first = best[0];
-  const prevIdx = idx.verses.findIndex((v) => v[0] === first.surah && v[1] === first.ayah - 1);
-  if (prevIdx >= 0 && idx.sizes[prevIdx] <= 1 && norm.includes(idx.verses[prevIdx][2])) {
-    best.unshift({ surah: first.surah, ayah: first.ayah - 1, score: 1, pairs: new Set() });
+    chosen.push(list);
   }
-  return best.slice(0, 5).map(({ surah, ayah, score }) => ({ surah, ayah, score }));
+  // In the order they were heard.
+  const firstHeard = (list: typeof hits) => Math.min(...list.flatMap((h) => [...h.pairs]), Infinity);
+  chosen.sort((a, b) => firstHeard(a) - firstHeard(b));
+  return chosen.flat().slice(0, 8).map(({ surah, ayah, score }) => ({ surah, ayah, score }));
 }
 
 /** One verse's Arabic and translations, from the surah file. */

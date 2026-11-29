@@ -1,4 +1,5 @@
 import { Amiri_400Regular, Amiri_700Bold } from '@expo-google-fonts/amiri';
+import { AmiriQuran_400Regular } from '@expo-google-fonts/amiri-quran';
 import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-google-fonts/dm-sans';
 import { Marcellus_400Regular } from '@expo-google-fonts/marcellus';
 import { NotoNastaliqUrdu_400Regular } from '@expo-google-fonts/noto-nastaliq-urdu';
@@ -91,6 +92,7 @@ export default function RootLayout() {
   const [loaded, error] = useFonts({
     Amiri_400Regular,
     Amiri_700Bold,
+    AmiriQuran_400Regular,
     NotoNastaliqUrdu_400Regular,
     Marcellus_400Regular,
     DMSans_400Regular,

@@ -1,10 +1,13 @@
 import type { Analysis, SavedKhutbah } from './sessions';
 import { JUMUAH_TOPICS } from './content/calendar';
+import { phrasebookTranslate } from './phrasebook';
+import { serverNotes } from './translate';
 
 // Turns a followed khutbah into notes: a summary, key lessons, one action for
 // the week and reflection questions. Uses Claude when the app can reach it
-// (the published web app's `sample` capability), otherwise builds simpler
-// notes on the device from the translation and the verses quoted.
+// (the published web app's `sample` capability, or the khutbah server's model),
+// otherwise builds simpler notes on the device from the translation and the
+// verses quoted.
 
 type SampleFn = { json?: (input: string, opts?: { modelTier?: string }) => Promise<unknown> } & ((input: string, opts?: { modelTier?: string }) => Promise<{ text: string }>);
 type ClaudeGlobal = { use?: (name: string) => Promise<unknown> };
@@ -41,15 +44,21 @@ export async function analyseKhutbah(k: SavedKhutbah, lang: string, languageName
       const json = JSON.parse(r.text.replace(/^```(json)?|```$/g, '').trim()) as Omit<Analysis, 'lang' | 'source'>;
       if (json.summary && Array.isArray(json.lessons)) return { ...json, lang, source: 'claude', questions: json.questions ?? [], topics: json.topics ?? [] };
     } catch {
-      /* fall through to the on-device notes */
+      /* fall through to the server, then the on-device notes */
     }
+  }
+  const lines = k.lines.map((l) => ({ ar: l.ar, tr: l.tr.en ?? Object.values(l.tr)[0], verses: l.verses?.map((v) => v.key) }));
+  const fromServer = await serverNotes(lines, lang, languageName);
+  if (fromServer?.summary && Array.isArray(fromServer.lessons)) {
+    return { title: fromServer.title, summary: fromServer.summary, lessons: fromServer.lessons, action: fromServer.action, questions: fromServer.questions ?? [], topics: fromServer.topics ?? [], lang, source: 'claude' };
   }
   return deviceNotes(k, lang);
 }
 
-/** Notes built without a network: the opening lines, the verses quoted, and a matching Jumu'ah topic. */
+/** Notes built without a network: the imam's own lines (not the fixed formulas), the verses quoted, and a matching Jumu'ah topic. */
 export function deviceNotes(k: SavedKhutbah, lang: string): Analysis {
-  const lines = textOf(k, lang);
+  const own = { ...k, lines: k.lines.filter((l) => !phrasebookTranslate(l.ar)) };
+  const lines = textOf(own, lang);
   const verses = versesOf(k);
   const all = lines.join(' ').toLowerCase();
   const COMMON = new Set(['allah', 'being', 'their', 'about', 'every', 'world']);

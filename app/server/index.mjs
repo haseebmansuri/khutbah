@@ -1,11 +1,17 @@
 // Demo backend for the khutbah starter app.
-// Serves recorded khutbahs over REST, a silent placeholder audio file, and a
-// simulated live caption stream over WebSocket. In production the simulator is
-// replaced by the caption worker (STT -> Qur'an matcher -> translation).
+// Serves recorded khutbahs over REST, a silent placeholder audio file, a
+// simulated live caption stream over WebSocket, and translation and notes for
+// "Listen with my phone" (model + translation memory; see claude.mjs, db.mjs).
+// In production the simulator is replaced by the caption worker
+// (STT -> Qur'an matcher -> translation).
+import './env.mjs';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
+import { textKey } from './arabic.mjs';
+import * as claude from './claude.mjs';
+import { notesKey, recall, recallNotes, remember, rememberNotes, stats } from './db.mjs';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const khutbah = JSON.parse(readFileSync(new URL('./data/demo-khutbah.json', import.meta.url)));
@@ -20,6 +26,79 @@ const sessions = new Map([
 function json(res, status, body) {
   res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
   res.end(JSON.stringify(body));
+}
+
+/** Reads a JSON request body (up to 1 MB). */
+function body(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 1e6) {
+        reject(new Error('too large'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
+      } catch (e) {
+        reject(e);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+// POST /api/translate {text, lang, languageName, from?, context?}
+// Translation memory first (instant, free), then the model; 503 when neither can answer.
+async function translateRoute(req, res) {
+  const b = await body(req);
+  const text = str(b.text, 2000).trim();
+  const lang = str(b.lang, 16);
+  const languageName = str(b.languageName, 60);
+  const from = str(b.from, 30) || 'Arabic';
+  if (!text || !lang || !languageName) return json(res, 400, { error: 'text, lang and languageName are needed' });
+  const key = `${from}:${textKey(text, from)}`;
+  const memo = recall(key, lang);
+  if (memo) return json(res, 200, { text: memo.text, source: 'memory' });
+  if (!claude.available()) return json(res, 503, { error: 'no translation model: add ANTHROPIC_API_KEY to app/.env' });
+  const context = Array.isArray(b.context) ? b.context.slice(-4).map((c) => str(c, 600)) : [];
+  try {
+    const out = await claude.translate({ text, languageName, from, context });
+    if (!out) return json(res, 502, { error: 'the model declined this line' });
+    remember(key, lang, out, claude.MODEL);
+    return json(res, 200, { text: out, source: 'model' });
+  } catch {
+    return json(res, 502, { error: 'translation failed' });
+  }
+}
+
+// POST /api/notes {lines: [{ar, tr?, verses?}], lang, languageName}
+async function notesRoute(req, res) {
+  const b = await body(req);
+  const lang = str(b.lang, 16);
+  const languageName = str(b.languageName, 60);
+  const lines = Array.isArray(b.lines) ? b.lines.slice(0, 600) : [];
+  if (!lines.length || !lang || !languageName) return json(res, 400, { error: 'lines, lang and languageName are needed' });
+  const transcript = lines
+    .map((l, i) => `${i + 1}. ${str(l.ar, 1500)}${Array.isArray(l.verses) && l.verses.length ? ` [Qur'an ${l.verses.map((v) => str(v, 12)).join(', ')}]` : ''}${l.tr ? `\n   ${str(l.tr, 1500)}` : ''}`)
+    .join('\n');
+  const key = notesKey(transcript, lang);
+  const memo = recallNotes(key);
+  if (memo) return json(res, 200, { ...memo, source: 'memory' });
+  if (!claude.available()) return json(res, 503, { error: 'no model: add ANTHROPIC_API_KEY to app/.env' });
+  try {
+    const out = await claude.notes({ transcript, languageName });
+    if (!out) return json(res, 502, { error: 'the model declined' });
+    rememberNotes(key, lang, out);
+    return json(res, 200, { ...out, source: 'model' });
+  } catch {
+    return json(res, 502, { error: 'notes failed' });
+  }
 }
 
 // 8 kHz, 8-bit mono silence, long enough to cover the transcript.
@@ -51,6 +130,17 @@ const server = createServer(async (req, res) => {
   const path = url.pathname;
   let m;
 
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
+    return res.end();
+  }
+  try {
+    if (path === '/api/capabilities') return json(res, 200, { translate: claude.available(), notes: claude.available(), model: claude.status(), memory: stats() });
+    if (path === '/api/translate' && req.method === 'POST') return await translateRoute(req, res);
+    if (path === '/api/notes' && req.method === 'POST') return await notesRoute(req, res);
+  } catch {
+    return json(res, 400, { error: 'bad request' });
+  }
   if (path === '/api/khutbahs') return json(res, 200, [...khutbahs.values()].map(listItem));
   if ((m = path.match(/^\/api\/khutbahs\/([\w-]+)$/))) {
     const k = khutbahs.get(m[1]);
@@ -173,11 +263,13 @@ img{border-radius:8px;background:#fff;padding:8px}h1{font-size:20px;margin:0}sma
 <img src="${qr}" width="220" height="220" alt="QR code"><div>Code <b>${code}</b></div>
 <small>Automatic captions may contain errors</small></aside>
 <script>
-const lang=${JSON.stringify(lang)},rtl=['ur','ar'].includes(lang),el=document.getElementById('lines');
+const lang=${JSON.stringify(lang).replace(/</g, '\\u003c')},rtl=['ur','ar'].includes(lang),el=document.getElementById('lines');
 let finals=[],partial='';
+// Caption text comes from speech recognition: escape it before it touches the page.
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function render(){const recent=finals.slice(-2);el.innerHTML=recent.map((s,i)=>
-'<div class="'+(i<recent.length-1||partial?'old':'')+'"><div class="ar">'+s.ar+'</div><div class="tr" dir="'+(rtl?'rtl':'ltr')+'">'+(s.tr[lang]||s.tr.en)+'</div></div>').join('')+
-(partial?'<div class="ar partial">'+partial+'</div>':'');}
+'<div class="'+(i<recent.length-1||partial?'old':'')+'"><div class="ar">'+esc(s.ar)+'</div><div class="tr" dir="'+(rtl?'rtl':'ltr')+'">'+esc(s.tr[lang]||s.tr.en)+'</div></div>').join('')+
+(partial?'<div class="ar partial">'+esc(partial)+'</div>':'');}
 function connect(){const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live/${code}');
 ws.onmessage=e=>{const m=JSON.parse(e.data);
 if(m.type==='hello'){finals=m.finals;partial=''}
