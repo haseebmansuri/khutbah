@@ -41,5 +41,12 @@ try {
   run('git', ['push', '-f', 'origin', 'gh-pages'], { cwd: tree });
 } finally {
   if (existsSync(tree)) git('worktree', 'remove', '--force', tree);
+  // The local gh-pages branch is only a vehicle for the push; left behind, the next
+  // `worktree add --orphan` refuses to run ("a branch named 'gh-pages' already exists").
+  try {
+    git('branch', '-D', 'gh-pages');
+  } catch {
+    /* not created */
+  }
 }
 console.log(`published gh-pages (${readdirSync(OUT).length} entries)`);
