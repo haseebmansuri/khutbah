@@ -165,6 +165,8 @@ const ROWS: Row[] = [
   ['Surah Al-Kahf', 'सूरह अल-कहफ़', 'سورۃ الکہف', 'Surah Al-Kahf'],
   ['Friday at 9:00 am, opens the surah', 'जुमे को सुबह 9 बजे, सूरह खोलता है', 'جمعے کو صبح 9 بجے، سورہ کھولتا ہے', 'Jumme ko subah 9 baje, surah kholta hai'],
   ['Choose city', 'शहर चुनें', 'شہر چنیں', 'Shehar chunein'],
+  ['Notifications aren’t allowed yet, so alerts won’t pop up here. Your choices are saved.', 'नोटिफ़िकेशन की अभी इजाज़त नहीं दी गई है, इसलिए यहाँ अलर्ट नहीं आएँगे। आपकी पसंद सेव है।', 'نوٹیفکیشن کی ابھی اجازت نہیں دی گئی، اس لیے یہاں الرٹ نہیں آئیں گے۔ آپ کی پسند محفوظ ہے۔', 'Notifications ki abhi ijazat nahin di gayi, is liye yahan alert nahin aayenge. Aap ki pasand save hai.'],
+  ['Allow notifications', 'नोटिफ़िकेशन की इजाज़त दें', 'نوٹیفکیشن کی اجازت دیں', 'Notifications ki ijazat dein'],
   ['This browser has blocked notifications for this page, so alerts won’t pop up here. Your choices are saved and work in the phone app.', 'इस ब्राउज़र ने इस पेज की नोटिफ़िकेशन रोक दी हैं, इसलिए यहाँ अलर्ट नहीं आएँगे। आपकी पसंद सेव है और फ़ोन ऐप में काम करेगी।', 'اس براؤزر نے اس صفحے کی نوٹیفکیشن روک دی ہیں، اس لیے یہاں الرٹ نہیں آئیں گے۔ آپ کی پسند محفوظ ہے اور فون ایپ میں کام کرے گی۔', 'Is browser ne is page ki notifications rok di hain, is liye yahan alert nahin aayenge. Aap ki pasand save hai aur phone app mein kaam karegi.'],
   ['Notifications are turned off for this app. Allow them in your phone settings, then try again.', 'इस ऐप की नोटिफ़िकेशन बंद हैं। फ़ोन की सेटिंग्स में इन्हें चालू करें, फिर दोबारा कोशिश करें।', 'اس ایپ کی نوٹیفکیشن بند ہیں۔ فون کی ترتیبات میں انہیں آن کریں، پھر دوبارہ کوشش کریں۔', 'Is app ki notifications band hain. Phone ki settings mein inhein on karein, phir dobara koshish karein.'],
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
@@ -28,6 +28,8 @@ export default function RemindersScreen() {
   const r = settings.reminders;
   const on = anyReminder(r);
   const [blocked, setBlocked] = useState(false);
+  // On the web "not allowed" is either refused ('denied') or not answered yet ('default': the prompt was closed).
+  const undecided = Platform.OS === 'web' && typeof Notification !== 'undefined' && Notification.permission === 'default';
   // The newest choices, ahead of the next render, so two taps while the permission prompt
   // is open both count instead of the second writing over the first.
   const latest = useRef(r);
@@ -85,7 +87,16 @@ export default function RemindersScreen() {
       {blocked && (on || Platform.OS !== 'web') && (
         <View style={[styles.warn, { backgroundColor: t.goldSoft }]}>
           <Icon name="alert" size={18} color={t.gold} />
+          {undecided ? (
+            <View style={{ flex: 1, gap: 8 }}>
+              <Text style={{ color: t.text, lineHeight: 20 }}>{T('Notifications aren’t allowed yet, so alerts won’t pop up here. Your choices are saved.')}</Text>
+              <Pressable accessibilityRole="button" onPress={() => void askPermission().then((ok) => setBlocked(!ok))}>
+                <Text style={{ color: t.accent, fontWeight: '700' }}>{T('Allow notifications')}</Text>
+              </Pressable>
+            </View>
+          ) : (
           <Text style={{ color: t.text, flex: 1, lineHeight: 20 }}>{T(Platform.OS === 'web' ? 'This browser has blocked notifications for this page, so alerts won’t pop up here. Your choices are saved and work in the phone app.' : 'Notifications are turned off for this app. Allow them in your phone settings, then try again.')}</Text>
+          )}
         </View>
       )}
 
