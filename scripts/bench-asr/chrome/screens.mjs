@@ -14,7 +14,7 @@ const ONLY = process.argv[3];
 const SIZES = { 'phone-360': [360, 740], 'phone-390': [390, 844], 'tablet-768': [768, 1024], 'laptop-1024': [1024, 768], 'short-1530x733': [1530, 733], 'desktop-1440': [1440, 900] };
 const ROUTES = [
   ['home', '/'],
-  ['khutbah-tab', '/khutbah'],
+  ['khutbah-tab', '/jumuah'],
   ['quran-tab', '/quran'],
   ['duas-tab', '/duas'],
   ['learn-tab', '/learn'],
@@ -28,11 +28,12 @@ const ROUTES = [
   ['quran-reader', '/quran/25'],
   ['hadith-book', '/hadith/nawawi'],
   ['hadith-section', '/hadith/nawawi/1'],
+  ['calendar', '/calendar'],
   ['calendar-day', '/calendar/ashura'],
   ['dua', '/duas/morning-evening'],
   ['learn-page', '/learn/pillars'],
   ['library', '/library/sad'],
-  ['recorded-khutbah', '/khutbah/sincerity-of-intention'],
+  ['recorded-khutbah', '/recorded/sincerity-of-intention'],
   ['live', '/live/DEMO01'],
   ['listen-idle', '/listen'],
   ['listen-live', '/listen', 'live'],

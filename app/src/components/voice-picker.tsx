@@ -46,7 +46,8 @@ export function VoicePicker() {
         [undefined, ...list].map((v, i) => {
           const on = v ? current === v.identifier : !current || !list.some((x) => x.identifier === current);
           return (
-            <Pressable key={v?.identifier ?? 'auto'} onPress={() => choose(v?.identifier)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
+            // aria-checked, not accessibilityState: react-native-web only passes the aria form to the DOM.
+            <Pressable key={v?.identifier ?? 'auto'} onPress={() => choose(v?.identifier)} accessibilityRole="radio" aria-checked={on} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }]}>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: t.text, fontWeight: '600' }}>{v ? v.name : `${T('Automatic')} · ${list[0].name}`}</Text>
                 {v ? <Text style={{ color: t.muted, fontSize: 12 }}>{v.language}</Text> : null}

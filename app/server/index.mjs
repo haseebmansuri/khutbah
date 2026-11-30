@@ -12,6 +12,7 @@ import { WebSocketServer } from 'ws';
 import { textKey } from './arabic.mjs';
 import * as claude from './claude.mjs';
 import { notesKey, recall, recallNotes, remember, rememberNotes, stats } from './db.mjs';
+import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const khutbah = JSON.parse(readFileSync(new URL('./data/demo-khutbah.json', import.meta.url)));
@@ -133,6 +134,32 @@ const server = createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
     return res.end();
+  }
+  // Diagnostics from apps (sent as text/plain or JSON; navigator.sendBeacon can't set headers).
+  if (path === '/api/telemetry' && req.method === 'POST') {
+    try {
+      return json(res, 202, { kept: record(await body(req)) });
+    } catch {
+      return json(res, 400, { error: 'bad batch' });
+    }
+  }
+  // The private dashboard: only with ADMIN_TOKEN (app/.env), via ?token= once, then a cookie.
+  if (path === '/admin' || path === '/admin/data.json') {
+    if (!process.env.ADMIN_TOKEN) {
+      res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('The dashboard is off. Set ADMIN_TOKEN in app/.env and restart the server.');
+    }
+    if (!adminAllowed(req, url)) {
+      res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('Not allowed. Open /admin?token=YOUR_ADMIN_TOKEN');
+    }
+    const cookie = `admin=${encodeURIComponent(process.env.ADMIN_TOKEN)}; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=2592000`;
+    if (path === '/admin/data.json') {
+      res.writeHead(200, { 'content-type': 'application/json', 'set-cookie': cookie, 'cache-control': 'no-store' });
+      return res.end(JSON.stringify(overview()));
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': cookie, 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+    return res.end(adminPage());
   }
   try {
     if (path === '/api/capabilities') return json(res, 200, { translate: claude.available(), notes: claude.available(), model: claude.status(), memory: stats() });

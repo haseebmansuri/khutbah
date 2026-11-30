@@ -22,6 +22,11 @@ export async function ensurePermission() {
   }
 }
 
+/** Whether alerts can show here now, without asking. */
+export async function canNotify() {
+  return supported() && Notification.permission === 'granted';
+}
+
 export async function applyReminders(plan: Planned[]) {
   timers.forEach(clearTimeout);
   timers = [];

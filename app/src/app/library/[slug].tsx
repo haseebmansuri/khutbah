@@ -7,12 +7,14 @@ import { Icon } from '@/components/icon';
 import { KhutbahCard } from '@/components/khutbah-card';
 import { DuaRow, PassageRows, VerseList } from '@/components/passage';
 import { Text } from '@/components/text';
-import { Card, column, Empty, ExternalLink, Segmented } from '@/components/ui';
+import { Card, column, ExternalLink, Segmented } from '@/components/ui';
 import { api } from '@/lib/api';
 import { BAYAN_TOPICS, topicSearchUrl } from '@/lib/content/bayans';
+import { useT } from '@/lib/i18n';
 import { quran, topicBySlug } from '@/lib/library';
 import { useTheme } from '@/lib/theme';
 import type { KhutbahSummary } from '@/lib/types';
+import { NotFound } from '../+not-found';
 
 type Tab = 'ayat' | 'duas' | 'bayans';
 
@@ -26,6 +28,7 @@ const BAYAN_FOR: Record<string, string> = {
 export default function TopicScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const t = useTheme();
+  const T = useT();
   const topic = topicBySlug(slug);
   const [tab, setTab] = useState<Tab>('ayat');
   const [bayans, setBayans] = useState<KhutbahSummary[]>([]);
@@ -35,7 +38,7 @@ export default function TopicScreen() {
     api.khutbahs().then((all) => setBayans(all.filter((k) => topic.bayans.includes(k.id))), () => {});
   }, [topic]);
 
-  if (!topic) return <Empty>This topic doesn’t exist.</Empty>;
+  if (!topic) return <NotFound title={T('This topic doesn’t exist')} to={{ label: T('See all duas'), href: '/duas' }} />;
   const bt = BAYAN_TOPICS.find((b) => b.slug === BAYAN_FOR[topic.slug]);
 
   return (
@@ -76,10 +79,13 @@ export default function TopicScreen() {
               </View>
             </Card>
           )}
-          <View style={[styles.empty, { borderColor: t.border }]}>
-            <Text style={{ color: t.text, fontWeight: '700' }}>More bayans from your mosques</Text>
-            <Text style={{ color: t.muted, lineHeight: 20 }}>Imams tag their khutbahs and bayans by topic when they publish them, so they show up here for people who need them.</Text>
-          </View>
+          {/* Topics are linked to recorded khutbahs in the app's own content; there is no publishing flow to promise. */}
+          {bayans.length === 0 && (
+            <View style={[styles.empty, { borderColor: t.border }]}>
+              <Text style={{ color: t.text, fontWeight: '700' }}>No recorded khutbah on this yet</Text>
+              <Text style={{ color: t.muted, lineHeight: 20 }}>Recorded khutbahs in the app that cover this topic show up here.</Text>
+            </View>
+          )}
         </View>
       )}
 

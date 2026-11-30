@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import { Text } from './text';
+import { toggleState } from './ui';
 
 import { LANGUAGES, useSettings } from '@/lib/languages';
 import { useTheme } from '@/lib/theme';
@@ -18,7 +19,7 @@ export function LanguagePicker({ available }: { available?: string[] }) {
           <Pressable
             key={l.code}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
+            {...toggleState(selected)}
             accessibilityLabel={l.label}
             onPress={() => setLanguage(l.code)}
             style={[styles.chip, { borderColor: selected ? t.accent : t.border, backgroundColor: selected ? t.accent : t.card }]}>

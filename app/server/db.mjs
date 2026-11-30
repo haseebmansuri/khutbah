@@ -13,7 +13,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 const dir = new URL('./data/', import.meta.url);
 mkdirSync(dir, { recursive: true });
-const db = new DatabaseSync(new URL('khutbah.db', dir).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+// KHUTBAH_DB lets a host put the database on a persistent disk.
+export const db = new DatabaseSync(process.env.KHUTBAH_DB || new URL('khutbah.db', dir).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 db.exec(`
   create table if not exists translations (
     src text not null, lang text not null, text text not null,

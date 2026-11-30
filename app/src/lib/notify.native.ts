@@ -26,6 +26,11 @@ export async function ensurePermission() {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+/** Whether notifications are allowed now, without asking (they can be turned off in the phone's settings). */
+export async function canNotify() {
+  return (await Notifications.getPermissionsAsync()).granted;
+}
+
 export async function applyReminders(plan: Planned[]) {
   await Notifications.cancelAllScheduledNotificationsAsync();
   if (!plan.length) return;

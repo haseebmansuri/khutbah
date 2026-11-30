@@ -12,16 +12,73 @@ import { TOPICS, type Topic } from '@/lib/library';
 import { useT } from '@/lib/i18n';
 import { fonts, radius, shadow, useTheme } from '@/lib/theme';
 
+/**
+ * Everyday words for each topic and dua category in Hindi, Urdu and Roman Urdu.
+ * The titles are English only, and the search box suggests these words in the
+ * app language (udaas, imtehaan, safar, neend), so they have to find something.
+ */
+const WORDS: Record<string, string> = {
+  // Feelings
+  sad: 'उदास ग़म दुख اداس غم دکھ udaas gham dukh',
+  anxious: 'परेशान फ़िक्र चिंता घबराहट پریشان فکر گھبراہٹ pareshan fikr chinta ghabrahat tension worry',
+  angry: 'ग़ुस्सा غصہ ghussa gussa',
+  grateful: 'शुक्र शुक्रगुज़ार شکر شکرگزار shukr shukar shukarguzar',
+  lonely: 'अकेला अकेलापन तन्हा اکیلا اکیلاپن تنہا akela akelapan tanha',
+  lost: 'भटका रास्ता हिदायत بھٹکا راستہ ہدایت bhatka raasta hidayat',
+  guilty: 'गुनाह शर्मिंदा तौबा گناہ شرمندہ توبہ gunah sharminda tauba tawbah',
+  impatient: 'इंतज़ार सब्र انتظار صبر intezaar intezar sabr',
+  // Life moments
+  exams: 'इम्तिहान परीक्षा पढ़ाई امتحان پڑھائی imtehaan imtihan padhai exam',
+  marriage: 'शादी निकाह شادی نکاح shaadi nikah',
+  parenthood: 'बच्चा औलाद माँ बाप بچہ اولاد والدین bachcha bacha aulaad walidain',
+  illness: 'बीमारी बीमार शिफ़ा بیماری بیمار شفا beemari bimari beemar shifa',
+  grief: 'ग़म मौत इंतक़ाल غم موت انتقال gham maut intiqaal',
+  work: 'काम नौकरी रोज़ी रिज़्क़ کام نوکری روزی رزق kaam naukri rozi rizq job',
+  travel: 'सफ़र यात्रा سفر safar',
+  'new-start': 'नई शुरुआत نئی شروعات آغاز nayi shuruaat shuru',
+  ramadan: 'रमज़ान रोज़ा رمضان روزہ ramzan roza',
+  // Dua categories
+  'morning-evening': 'सुबह शाम صبح شام subah shaam',
+  sleep: 'नींद सोना सोने نیند سونا سونے neend sona sone',
+  food: 'खाना पीना کھانا پینا khana peena',
+  'home-mosque': 'घर मस्जिद گھر مسجد ghar masjid',
+  hardship: 'मुसीबत परेशानी तकलीफ़ डर مصیبت پریشانی تکلیف ڈر musibat pareshani takleef darr',
+  forgiveness: 'माफ़ी तौबा इस्तिग़फ़ार معافی توبہ استغفار maafi tauba istighfar',
+  family: 'परिवार माँ बाप वालिदैन बच्चे خاندان والدین بچے parivaar khandaan walidain bachche',
+  knowledge: 'इल्म पढ़ाई हिदायत علم پڑھائی ہدایت ilm padhai hidayat',
+  health: 'बीमारी शिफ़ा सेहत بیماری شفا صحت beemari bimari shifa sehat',
+  loss: 'ग़म नुक़सान मौत غم نقصان موت gham nuqsaan nuksan maut',
+  rizq: 'रिज़्क़ रोज़ी नौकरी कारोबार رزق روزی نوکری کاروبار rizq rozi naukri karobar',
+  rabbana: 'रब्बना क़ुरआन ربنا قرآن rabbana quran',
+  salawat: 'दुरूद सलवात درود صلوات durood darood salawat',
+};
+
+/**
+ * Folds spellings that people type differently: Hindi with or without the nukta
+ * (two spellings of safar; NFD splits the one-character nukta letters), Arabic or
+ * Urdu letters for ye, kaf and he, vowel marks, and doubled Roman vowels (udaas, udas).
+ */
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\u093C/g, '')
+    .replace(/\u064A/g, '\u06CC')
+    .replace(/\u0643/g, '\u06A9')
+    .replace(/\u0647/g, '\u06C1')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
+    .replace(/([aeiou])\1+/g, '$1');
+
 export default function Duas() {
   const t = useTheme();
   const T = useT();
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
-  const has = (...s: string[]) => !q || s.some((x) => x.toLowerCase().includes(q));
-  const feelings = TOPICS.filter((x) => x.kind === 'feeling' && has(x.title, x.intro));
-  const moments = TOPICS.filter((x) => x.kind === 'moment' && has(x.title, x.intro));
-  const cats = DUA_CATEGORIES.filter((c) => has(c.title, c.intro));
+  const q = fold(query.trim());
+  const has = (slug: string, ...s: string[]) => !q || [...s, WORDS[slug] ?? ''].some((x) => fold(x).includes(q));
+  const feelings = TOPICS.filter((x) => x.kind === 'feeling' && has(x.slug, x.title, x.intro));
+  const moments = TOPICS.filter((x) => x.kind === 'moment' && has(x.slug, x.title, x.intro));
+  const cats = DUA_CATEGORIES.filter((c) => has(c.slug, c.title, c.intro));
 
   return (
     <Page contentStyle={{ paddingTop: insets.top + 20 }}>
@@ -51,14 +108,16 @@ export default function Duas() {
       {cats.length > 0 && (
         <Card style={{ padding: 0 }}>
           {cats.map((c, i) => (
-            <ListRow key={c.slug} emoji={c.icon} title={c.title} subtitle={`${c.duas.length} duas · ${c.intro}`} last={i === cats.length - 1} onPress={() => router.push({ pathname: '/duas/[slug]', params: { slug: c.slug } })} />
+            <ListRow key={c.slug} emoji={c.icon} title={c.title} subtitle={`${duaCount(c.duas.length)} · ${c.intro}`} last={i === cats.length - 1} onPress={() => router.push({ pathname: '/duas/[slug]', params: { slug: c.slug } })} />
           ))}
         </Card>
       )}
-      {!feelings.length && !moments.length && !cats.length && <Text style={{ color: t.muted, marginTop: 20 }}>Nothing matches “{query}”.</Text>}
+      {!feelings.length && !moments.length && !cats.length && <Text style={{ color: t.muted, marginTop: 20 }}>{T('Nothing matches “{q}”.', { q: query.trim() })}</Text>}
     </Page>
   );
 }
+
+const duaCount = (n: number) => (n === 1 ? '1 dua' : `${n} duas`);
 
 function TopicTile({ topic, wide }: { topic: Topic; wide?: boolean }) {
   const t = useTheme();
@@ -70,7 +129,7 @@ function TopicTile({ topic, wide }: { topic: Topic; wide?: boolean }) {
       <Glyph e={topic.emoji} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: t.text, fontWeight: '700', fontSize: 15 }} numberOfLines={2}>{topic.title}</Text>
-        <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={wide ? 1 : 2}>{wide ? topic.intro : `${topic.ayat.length} ayat · ${topic.duas.length} duas`}</Text>
+        <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={wide ? 1 : 2}>{wide ? topic.intro : `${topic.ayat.length === 1 ? '1 ayah' : `${topic.ayat.length} ayat`} · ${duaCount(topic.duas.length)}`}</Text>
       </View>
     </Pressable>
   );

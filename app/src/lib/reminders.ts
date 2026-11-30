@@ -55,7 +55,7 @@ export function planReminders(s: Pick<Settings, 'place' | 'madhab' | 'jumuahTime
         at,
         title: `Jumu‘ah at ${formatHHMM(s.jumuahTime)}`,
         body: 'Ghusl, your best clothes, and arrive before the khutbah begins. Open the app to follow it in your language.',
-        url: '/khutbah',
+        url: '/jumuah',
       });
     }
     if (friday && r.kahf) {

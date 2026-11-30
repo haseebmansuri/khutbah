@@ -21,7 +21,7 @@ import { useLiveCaptions } from '@/lib/use-live-captions';
 import { useTheme } from '@/lib/theme';
 import type { Segment } from '@/lib/types';
 
-const STATUS_TEXT = { connecting: 'Connecting…', live: 'LIVE', ended: 'Ended', reconnecting: 'Reconnecting…', error: 'Unavailable' };
+const STATUS_TEXT = { connecting: 'Connecting…', waiting: 'Waiting', live: 'LIVE', ended: 'Ended', reconnecting: 'Reconnecting…', error: 'Unavailable' };
 
 export default function Live() {
   useEffect(() => {
@@ -45,15 +45,25 @@ export default function Live() {
   const [readAloud, setReadAloud] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const started = useRef(Date.now());
+  const wentLive = useRef(false);
   const pausedFor = useRef({ total: 0, since: 0 });
   const [now, setNow] = useState(Date.now());
   const spoken = useRef(new Set<number>());
 
+  // The clock starts when the khutbah does for this listener, not while waiting for the next one.
   useEffect(() => {
-    if (live.status === 'ended' || savedId) return;
+    if (live.status !== 'live' || wentLive.current) return;
+    wentLive.current = true;
+    started.current = Date.now();
+    setNow(started.current);
+  }, [live.status]);
+
+  const ticking = live.status === 'live' || live.status === 'reconnecting';
+  useEffect(() => {
+    if (!ticking) return;
     const timer = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(timer);
-  }, [live.status, savedId]);
+  }, [ticking]);
 
   // Read each new line aloud in the listener's language.
   useEffect(() => {
@@ -68,12 +78,15 @@ export default function Live() {
 
   const save = async (finals: Segment[]) => {
     if (savedId || !finals.length) return savedId;
+    const end = Date.now();
+    // The saved length leaves out pauses, like the clock on screen.
+    const pauses = pausedFor.current.total + (live.paused ? end - pausedFor.current.since : 0);
     const id = await saveKhutbah({
       title: live.session?.title ?? 'Khutbah',
       mosque: live.session?.mosque,
       source: 'live',
-      startedAt: started.current,
-      endedAt: Date.now(),
+      startedAt: started.current + pauses,
+      endedAt: end,
       lines: finals.map((s) => ({
         ar: s.ar,
         tr: s.tr,
@@ -131,6 +144,7 @@ export default function Live() {
     </View>
   );
   const ended = live.status === 'ended';
+  const waiting = live.status === 'waiting';
 
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
@@ -187,7 +201,14 @@ export default function Live() {
             setShowJump(!bottom);
           }}
           onContentSizeChange={() => atBottom.current && scroll.current?.scrollToEnd({ animated: true })}>
-          {live.finals.length === 0 && !live.partial && !ended && <Text style={{ color: t.muted, textAlign: 'center', padding: 32 }}>Waiting for the imam to begin…</Text>}
+          {live.finals.length === 0 && !live.partial && !ended && !waiting && <Text style={{ color: t.muted, textAlign: 'center', padding: 32 }}>Waiting for the imam to begin…</Text>}
+          {waiting && (
+            <View style={[styles.done, { backgroundColor: t.card, borderColor: t.border }]}>
+              <Icon name="info" size={22} color={t.muted} />
+              <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>{T(isDemo ? 'The sample has just finished' : 'This khutbah has ended')}</Text>
+              <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>{T(isDemo ? 'It starts again here in a few seconds.' : 'The next one will show here when it starts.')}</Text>
+            </View>
+          )}
           {live.finals.map((s, i) => (
             <View key={s.id}>
               <VerseRow number={i + 1} ar={s.ar} tr={s.tr} shaded={i % 2 === 1} active={i === live.finals.length - 1 && !live.partial} footer={s.refs?.length ? <ReferenceChips refs={s.refs} /> : undefined} />
@@ -224,7 +245,7 @@ export default function Live() {
           <Text style={{ color: t.accentText, fontWeight: '700' }}>Jump to live</Text>
         </Pressable>
       )}
-      {!ended && !live.error && (
+      {!ended && !waiting && !live.error && (
         <ListenControls
           mode={isDemo ? 'play' : 'listen'}
           elapsed={elapsed}

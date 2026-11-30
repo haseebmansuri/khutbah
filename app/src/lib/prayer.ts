@@ -74,6 +74,18 @@ export function formatIn(ms: number) {
   return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
 }
 
+type Translate = (s: string, vars?: Record<string, string | number>) => string;
+
+/** "in 1 h 5 min" as one sentence in the app language (`T` from useT). */
+export function countdown(ms: number, T: Translate) {
+  const m = Math.max(0, Math.round(ms / 60000));
+  const span = m >= 60 ? `${Math.floor(m / 60)} ${T('h')} ${m % 60} ${T('min')}` : `${m} ${T('min')}`;
+  // T keeps {t} left to right, which is right for a time like "1:30 pm" but
+  // reverses "58 منٹ" inside Urdu. These words already follow the sentence's
+  // own direction, so drop that isolate and let the sentence order them.
+  return T('in {t}', { t: span }).replace(/[⁦⁩]/g, '');
+}
+
 /** Direction of the Ka'bah in degrees clockwise from true north. */
 export const qiblaBearing = (place: Place) => Qibla(new Coordinates(place.lat, place.lng));
 

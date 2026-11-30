@@ -15,11 +15,12 @@ export function LanguageList() {
   const t = useTheme();
   const { language, update } = useSettings();
   return (
-    <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>
+    <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]} accessibilityRole="radiogroup">
       {LANGUAGES.map((l, i) => {
         const on = l.code === language.code;
         return (
-          <Pressable key={l.code} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => update({ language: l.code })} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, on && { backgroundColor: t.accentSoft }]}>
+          // aria-checked, not accessibilityState: react-native-web only passes the aria form to the DOM.
+          <Pressable key={l.code} accessibilityRole="radio" aria-checked={on} onPress={() => update({ language: l.code })} style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.border }, on && { backgroundColor: t.accentSoft }]}>
             <View style={{ flex: 1 }}>
               <Text style={{ color: t.text, fontSize: 16, fontWeight: '700', textAlign: 'left', writingDirection: 'ltr' }}>{l.native}</Text>
               {l.native !== l.label && <Text style={{ color: t.muted, fontSize: 13 }}>{l.label}</Text>}
@@ -46,13 +47,17 @@ export function PlacePicker() {
     setMsg(null);
     try {
       const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted) throw new Error('Location permission was not given. Pick your city below instead.');
+      if (!granted) {
+        setMsg(T('Location permission was not given. Pick your city below instead.'));
+        return;
+      }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const { latitude: lat, longitude: lng } = pos.coords;
       const { city, near } = nearestCity(lat, lng);
       update({ place: { name: near ? city.name : 'My location', lat, lng, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } });
-    } catch (e) {
-      setMsg((e as Error).message || 'Couldn’t get your location. Pick your city below.');
+    } catch {
+      // The system's own error is English and technical; say what to do instead.
+      setMsg(T('Couldn’t get your location. Pick your city below.'));
     } finally {
       setBusy(false);
     }
@@ -72,11 +77,13 @@ export function PlacePicker() {
       {msg && <Text style={{ color: t.warn, fontSize: 13 }}>{msg}</Text>}
       <View style={[styles.search, { backgroundColor: t.card, borderColor: t.border }]}>
         <Icon name="search" size={16} color={t.faint} />
-        <TextInput value={q} onChangeText={setQ} placeholder={T('Search city')} placeholderTextColor={t.faint} style={{ flex: 1, color: t.text, fontFamily: fonts.body, fontSize: 15, paddingVertical: 8 }} accessibilityLabel="Search city" />
+        <TextInput value={q} onChangeText={setQ} placeholder={T('Search city')} placeholderTextColor={t.faint} style={{ flex: 1, color: t.text, fontFamily: fonts.body, fontSize: 15, paddingVertical: 8 }} accessibilityLabel={T('Search city')} />
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {list.map((c) => <Chip key={c.name} label={c.name} on={settings.place?.name === c.name} onPress={() => update({ place: c })} />)}
       </View>
+      {/* Without this an unknown city just empties the list. It points at the location button just above. */}
+      {list.length === 0 && <Text style={{ color: t.muted, lineHeight: 20 }}>{T('No city found. Use my location instead.')}</Text>}
       <Text style={{ color: t.faint, fontSize: 12 }}>{T('Your location stays on this phone. It is only used to work out prayer times and the qibla.')}</Text>
     </View>
   );

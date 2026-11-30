@@ -76,9 +76,11 @@ function pick(lang: string) {
   return list.find((v) => v.identifier === chosen[lang]) ?? list[0];
 }
 
-function say(text: string, lang: string, rate: number) {
+type EndEvents = Pick<Speech.SpeechOptions, 'onDone' | 'onStopped' | 'onError'>;
+
+function say(text: string, lang: string, rate: number, events?: EndEvents) {
   const voice = pick(lang);
-  Speech.speak(text, { language: voice?.language ?? LOCALES[lang]?.[0] ?? lang, voice: voice?.identifier, rate });
+  Speech.speak(text, { language: voice?.language ?? LOCALES[lang]?.[0] ?? lang, voice: voice?.identifier, rate, ...events });
 }
 
 /** Which language's text and voice will be used to read a translation aloud. */
@@ -91,22 +93,70 @@ export function readingLanguage(lang: string, available: (code: string) => boole
  * Reads one translated line aloud. Pass all its translations: for Roman Urdu
  * we read the Urdu or Hindi version, which a native voice can pronounce.
  */
+/** Counts stopSpeaking() calls, so reading queued while the voices were still loading is dropped after a Stop. */
+let generation = 0;
+
 export async function speakTranslation(tr: Record<string, string> | undefined, lang: string, rate = defaultRate) {
   if (!tr) return;
+  const asked = generation;
   await loadVoices();
+  if (asked !== generation) return;
+  const part = textToRead(tr, lang);
+  if (part) say(part.text, part.voice, rate);
+}
+
+/** The text of a translated line to read, and the language of the voice to read it with. */
+function textToRead(tr: Record<string, string>, lang: string) {
   const use = readingLanguage(lang, (code) => !!tr[code]);
   const text = tr[use] || tr[lang] || tr.en;
-  if (text) say(text, tr[use] ? use : 'en', rate);
+  return text ? { text, voice: tr[use] ? use : 'en' } : null;
+}
+
+/**
+ * Reads several translated lines one after another, then calls `onEnd` once:
+ * when the last line has been read, or reading was stopped. Screens use it to
+ * turn their "Stop reading" button back.
+ */
+export async function speakTranslations(lines: (Record<string, string> | undefined)[], lang: string, onEnd?: () => void, rate = defaultRate) {
+  const asked = generation;
+  await loadVoices();
+  // Stopped (or the screen closed) while the voices loaded: read nothing.
+  if (asked !== generation) return onEnd?.();
+  const parts = lines.flatMap((tr) => {
+    const p = tr && textToRead(tr, lang);
+    return p ? [p] : [];
+  });
+  let ended = false;
+  let quiet = 0;
+  // Some browsers drop the end event of a long queue, so also check every 2 s
+  // whether anything is still being read (twice, to ride over the gap between lines).
+  const check = setInterval(() => {
+    Speech.isSpeakingAsync().then((on) => {
+      quiet = on ? 0 : quiet + 1;
+      if (quiet >= 2) end();
+    }, end);
+  }, 2000);
+  function end() {
+    if (ended) return;
+    ended = true;
+    clearInterval(check);
+    onEnd?.();
+  }
+  if (!parts.length) return end();
+  parts.forEach((p, i) => say(p.text, p.voice, rate, i === parts.length - 1 ? { onDone: end, onStopped: end, onError: end } : undefined));
 }
 
 /** Reads text that only exists in one language. */
 export async function speakLine(text: string, lang: string, rate = defaultRate) {
   if (!text) return;
+  const asked = generation;
   await loadVoices();
+  if (asked !== generation) return;
   say(text, lang === 'ur-Latn' ? 'en' : lang, rate);
 }
 
 export function stopSpeaking() {
+  generation += 1;
   Speech.stop().catch(() => {});
 }
 

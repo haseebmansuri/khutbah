@@ -1,0 +1,7 @@
+# Downloaded model files (catt_eo*.onnx, from huggingface.co/TigreGotico/catt-diacritizer) and its reference code
+models/
+# SadeedDiac-25 (CC BY-NC-SA 4.0), fetched by eval.mjs
+data/
+# Results
+out/
+node_modules/

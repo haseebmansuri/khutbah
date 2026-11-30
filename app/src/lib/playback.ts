@@ -13,14 +13,25 @@ export type Playback = {
   setRate: (rate: number) => void;
 };
 
-export function useAudioPlayback(url: string, fallbackDuration: number): Playback {
+/** The khutbah's stated length (the end of its last line, as its card shows) unless the file is shorter. */
+function khutbahLength(file: number, stated: number) {
+  return file > 0 && stated > 0 ? Math.min(file, stated) : file || stated || 0;
+}
+
+export function useAudioPlayback(url: string, statedDuration: number): Playback {
   const player = useAudioPlayer(url, { updateInterval: 250 });
   const status = useAudioPlayerStatus(player);
   const [rate, setRateState] = useState(1);
-  const duration = status.duration || fallbackDuration;
+  // The file can run on past the last line (trailing silence), so the player ends where the card says.
+  const duration = khutbahLength(status.duration, statedDuration);
+
+  useEffect(() => {
+    if (status.playing && duration > 0 && status.currentTime >= duration) player.pause();
+  }, [status.playing, status.currentTime, duration, player]);
+
   return {
     playing: status.playing,
-    currentTime: status.currentTime,
+    currentTime: Math.min(status.currentTime, duration),
     duration,
     rate,
     play: () => {
@@ -28,8 +39,9 @@ export function useAudioPlayback(url: string, fallbackDuration: number): Playbac
       player.play();
     },
     pause: () => player.pause(),
+    // A seek with no real position (NaN) throws on web, so it is ignored.
     seekTo: (s) => {
-      player.seekTo(s);
+      if (Number.isFinite(s)) player.seekTo(Math.max(0, Math.min(duration, s)));
     },
     setRate: (r) => {
       player.setPlaybackRate(r);
@@ -74,7 +86,9 @@ export function useClockPlayback(duration: number): Playback {
       setPlaying(true);
     },
     pause: () => setPlaying(false),
-    seekTo: (s) => setCurrentTime(Math.max(0, Math.min(duration, s))),
+    seekTo: (s) => {
+      if (Number.isFinite(s)) setCurrentTime(Math.max(0, Math.min(duration, s)));
+    },
     setRate,
   };
 }

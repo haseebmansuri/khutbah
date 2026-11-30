@@ -5,9 +5,20 @@ import { ScreenHero } from '@/components/hero';
 import { Icon } from '@/components/icon';
 import { PassageRows, VerseList } from '@/components/passage';
 import { Text } from '@/components/text';
-import { column, Empty, SectionTitle } from '@/components/ui';
-import { HIJRI_MONTHS, JUMUAH_TOPICS, MOON_NOTE, SPECIAL_DAYS, upcomingDays } from '@/lib/content/calendar';
+import { column, SectionTitle } from '@/components/ui';
+import { HIJRI_MONTHS, JUMUAH_TOPICS, MOON_NOTE, SPECIAL_DAYS, upcomingDays, type Upcoming } from '@/lib/content/calendar';
+import { useT } from '@/lib/i18n';
 import { radius, useTheme } from '@/lib/theme';
+import { NotFound } from '../+not-found';
+
+/**
+ * Same rule as Home: "Now" only inside a period of several days, so a one-day
+ * Eid reads "Today", and tomorrow is never "In 1 days". English like the rest of this page.
+ */
+function whenLabel(u: Upcoming) {
+  if (u.ongoing && (u.day.days ?? 1) > 1) return 'Now';
+  return u.inDays === 0 ? 'Today' : u.inDays === 1 ? 'Tomorrow' : `In ${u.inDays} days`;
+}
 
 function Bullets({ items, icon = 'check' }: { items: string[]; icon?: 'check' | 'mic' }) {
   const t = useTheme();
@@ -28,6 +39,7 @@ function Bullets({ items, icon = 'check' }: { items: string[]; icon?: 'check' | 
 export default function CalendarDayScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const t = useTheme();
+  const T = useT();
   const day = SPECIAL_DAYS.find((d) => d.slug === slug);
   const topic = JUMUAH_TOPICS.find((d) => d.slug === slug);
 
@@ -47,7 +59,7 @@ export default function CalendarDayScreen() {
       </ScrollView>
     );
   }
-  if (!day) return <Empty>This day isn’t in the calendar.</Empty>;
+  if (!day) return <NotFound title={T('This day isn’t in the calendar')} to={{ label: T('Open the calendar'), href: '/calendar' }} />;
 
   const next = upcomingDays().find((u) => u.day.slug === day.slug);
   const month = HIJRI_MONTHS[day.month - 1];
@@ -56,7 +68,7 @@ export default function CalendarDayScreen() {
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: 48 }}>
       <Stack.Screen options={{ title: day.title }} />
-      <ScreenHero dark kicker={when} title={day.title} intro={next ? `${next.ongoing ? 'Now' : next.inDays === 0 ? 'Today' : `In ${next.inDays} days`} · around ${next.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : undefined} />
+      <ScreenHero dark kicker={when} title={day.title} intro={next ? `${whenLabel(next)} · around ${next.date.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : undefined} />
       <View style={[column, { paddingHorizontal: 16, gap: 10 }]}>
         <SectionTitle>Why it matters</SectionTitle>
         <Text style={{ color: t.text, fontSize: 16, lineHeight: 25 }}>{day.why}</Text>

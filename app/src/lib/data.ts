@@ -84,18 +84,35 @@ async function quranComWords(n: number): Promise<SurahWords> {
   return out;
 }
 
-// Word by word and tafsir come grouped (about 300 ayat per file); study/index.json maps surah -> group.
-const studyGroup = async (b: string, n: number) => (await getJson<number[]>(`${b}study/index.json`))[n];
+// Word by word and tafsir come grouped (about 320 ayat per file), built by scripts/fetch_study.mjs.
+// study/index.json maps surah -> group and lists the tafsir languages bundled; the older
+// scripts/build_study.py writes just the surah -> group array, with every language.
+type StudyIndex = { groups: number[]; tafsir: string[] };
+let studyIndex: Promise<StudyIndex | null> | undefined;
+
+/** The study index, or null where the files aren't built. Asked once, so a missing index costs one request, not one per verse. */
+function study(b: string): Promise<StudyIndex | null> {
+  studyIndex ??= getJson<StudyIndex | number[]>(`${b}study/index.json`).then(
+    (i) => (Array.isArray(i) ? { groups: i, tafsir: Object.values(TAFSIR).map((t) => t.lang) } : i),
+    () => {
+      // A failed request (a weak connection) is asked again next time, not remembered as "not built".
+      studyIndex = undefined;
+      return null;
+    },
+  );
+  return studyIndex;
+}
 
 export const data = {
   words: async (n: number) => {
     const b = base();
-    if (b) {
+    const s = b ? await study(b) : null;
+    if (s) {
       try {
-        const group = await getJson<Record<string, SurahWords>>(`${b}study/wbw-${await studyGroup(b, n)}.json`);
+        const group = await getJson<Record<string, SurahWords>>(`${b}study/wbw-${s.groups[n]}.json`);
         return group[String(n)] ?? {};
       } catch {
-        /* the study files aren't built here (scripts/build_study.py): use Quran.com */
+        /* this file didn't load: use Quran.com */
       }
     }
     return quranComWords(n);
@@ -104,12 +121,13 @@ export const data = {
   tafsir: async (langCode: string, n: number): Promise<string[]> => {
     const t = TAFSIR[langCode] ?? TAFSIR.en;
     const b = base();
-    if (b) {
+    const s = b ? await study(b) : null;
+    if (s?.tafsir.includes(t.lang)) {
       try {
-        const group = await getJson<Record<string, string[]>>(`${b}study/tafsir-${t.lang}-${await studyGroup(b, n)}.json`);
+        const group = await getJson<Record<string, string[]>>(`${b}study/tafsir-${t.lang}-${s.groups[n]}.json`);
         return group[String(n)] ?? [];
       } catch {
-        /* the study files aren't built here (scripts/build_study.py): use the tafsir CDN */
+        /* this file didn't load: use the tafsir CDN */
       }
     }
     const rows = await getJson<{ ayah: number; text: string }[]>(`${TAFSIR_CDN}/${t.edition}/${n}.json`);

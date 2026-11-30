@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -7,7 +7,7 @@ import { Text } from '@/components/text';
 import { Button, Page, SectionTitle, Segmented } from '@/components/ui';
 import { useT, useUiLocale } from '@/lib/i18n';
 import { useSettings } from '@/lib/languages';
-import { ensurePermission, REMINDER_NOTE } from '@/lib/notify';
+import { canNotify, ensurePermission, REMINDER_NOTE } from '@/lib/notify';
 import { formatHHMM, formatTime } from '@/lib/prayer';
 import { anyReminder, planReminders, type ReminderKey, type Reminders } from '@/lib/reminders';
 import { radius, shadow, useTheme } from '@/lib/theme';
@@ -26,19 +26,50 @@ export default function RemindersScreen() {
   const T = useT();
   const locale = useUiLocale();
   const r = settings.reminders;
+  const on = anyReminder(r);
   const [blocked, setBlocked] = useState(false);
+  // The newest choices, ahead of the next render, so two taps while the permission prompt
+  // is open both count instead of the second writing over the first.
+  const latest = useRef(r);
+  useEffect(() => {
+    latest.current = r;
+  }, [r]);
+  // One permission prompt at a time: a tap while it is open waits for the same answer.
+  const asking = useRef<Promise<boolean> | null>(null);
+
+  // Coming back must not hide that alerts are blocked: check what is allowed now.
+  useEffect(() => {
+    if (!on || asking.current) return;
+    let live = true;
+    canNotify().then((ok) => live && setBlocked(!ok));
+    return () => {
+      live = false;
+    };
+  }, [on]);
+
+  const save = (patch: Partial<Reminders>) => {
+    latest.current = { ...latest.current, ...patch };
+    update({ reminders: latest.current });
+  };
+
+  const askPermission = () => {
+    asking.current ??= ensurePermission().finally(() => {
+      asking.current = null;
+    });
+    return asking.current;
+  };
 
   const set = async (patch: Partial<Reminders>) => {
-    const next = { ...r, ...patch };
     const turningOn = Object.entries(patch).some(([k, v]) => k !== 'before' && v === true);
-    if (turningOn && !anyReminder(r)) {
-      const ok = await ensurePermission();
-      setBlocked(!ok);
-      // On a phone a reminder that can't be delivered stays off. In a browser we keep the choice,
-      // so it works in the installed app, and say why alerts won't show here.
-      if (!ok && Platform.OS !== 'web') return;
-    }
-    update({ reminders: next });
+    const ask = turningOn && (!anyReminder(latest.current) || asking.current !== null);
+    const web = Platform.OS === 'web';
+    // A browser keeps the choice whatever the answer (it works in the installed app), so it shows at once.
+    if (!ask || web) save(patch);
+    if (!ask) return;
+    const ok = await askPermission();
+    setBlocked(!ok);
+    // On a phone a reminder that can't be delivered stays off.
+    if (ok && !web) save(patch);
   };
 
   const allPrayers = PRAYER_ROWS.every((p) => r[p.key]);
@@ -50,10 +81,11 @@ export default function RemindersScreen() {
         {T('A gentle alert for each salah, a nudge before Jumu‘ah, and Surah Al-Kahf on Friday morning. Choose what you want.')}
       </Text>
 
-      {blocked && (
+      {/* A phone keeps a refused reminder off, so its warning stays; a browser's matters only while one is on. */}
+      {blocked && (on || Platform.OS !== 'web') && (
         <View style={[styles.warn, { backgroundColor: t.goldSoft }]}>
           <Icon name="alert" size={18} color={t.gold} />
-          <Text style={{ color: t.text, flex: 1, lineHeight: 20 }}>{Platform.OS === 'web' ? 'This browser has blocked notifications for this page, so alerts won’t pop up here. Your choices are saved and work in the phone app.' : 'Notifications are turned off for this app. Allow them in your phone settings, then try again.'}</Text>
+          <Text style={{ color: t.text, flex: 1, lineHeight: 20 }}>{T(Platform.OS === 'web' ? 'This browser has blocked notifications for this page, so alerts won’t pop up here. Your choices are saved and work in the phone app.' : 'Notifications are turned off for this app. Allow them in your phone settings, then try again.')}</Text>
         </View>
       )}
 

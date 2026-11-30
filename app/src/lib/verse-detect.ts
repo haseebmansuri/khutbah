@@ -139,6 +139,21 @@ function alignWords(heard: string[], verse: string[]): [number, number][] {
 }
 
 /**
+ * Words the imam added inside the stretch that matches the verse (a paraphrase, not a quotation):
+ * the heard stretch is longer than the verse stretch it lines up with. A misheard word (one heard
+ * word in place of one verse word) keeps both the same length, so it still counts as the verse.
+ */
+function insertions(heardAr: string, v: Verse) {
+  const pairs = alignWords(
+    tokens(heardAr).map((w) => stem(normalizeArabic(w))),
+    tokens(v.ar).map((w) => stem(normalizeArabic(w))),
+  );
+  if (!pairs.length) return 0;
+  const [first, last] = [pairs[0], pairs[pairs.length - 1]];
+  return Math.max(0, last[0] - first[0] - (last[1] - first[1]));
+}
+
+/**
  * The Arabic paragraph's pieces for a sentence: the imam's own words before
  * and after stay as heard; the recited part is replaced by the verified text
  * (Uthmani when its words line up with what was heard, else the verified Simple
@@ -218,7 +233,9 @@ export async function detectVerses(ar: string, prev: Prior): Promise<Detection> 
   }
   if (ownShare >= 0.75) return { kind: 'recited', verses, fresh, pieces: piecesFor(ar, verses) };
   const quoted = fresh.length ? fresh : verses;
-  // Snap the quotation inside the imam's sentence when most of each verse was said.
-  const snap = quoted.filter((v) => verseCoverage(own, v) >= 0.5);
+  // Snap the quotation inside the imam's sentence when most of each verse was said, word for word.
+  // A paraphrase ("يوم لا ينفع فيه مال" for "يوم لا ينفع مال") stays as he said it: the verse is
+  // still shown in the translation and after the khutbah, but his words aren't changed.
+  const snap = quoted.filter((v) => verseCoverage(own, v) >= 0.5 && insertions(ar, v) === 0);
   return { kind: 'quoted', verses: quoted, pieces: snap.length ? piecesFor(ar, snap) : undefined };
 }

@@ -79,7 +79,9 @@ export default function Tasbih() {
 
   const inRound = count % d.target;
   const rounds = Math.floor(count / d.target);
-  const progress = count > 0 && inRound === 0 ? 1 : inRound / d.target;
+  // A finished round stays on "33 of 33" (not 0) until the next tap, on screen and for screen readers alike.
+  const shown = count > 0 && inRound === 0 ? d.target : inRound;
+  const progress = shown / d.target;
   const R = 120;
   const C = 2 * Math.PI * R;
 
@@ -97,13 +99,13 @@ export default function Tasbih() {
       <Pressable
         onPress={press}
         accessibilityRole="button"
-        accessibilityLabel={`Count ${d.name}. ${inRound} of ${d.target}`}
+        accessibilityLabel={`Count ${d.name}. ${shown} of ${d.target}`}
         style={({ pressed }) => [styles.ring, { transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
         <Svg width={280} height={280} viewBox="0 0 280 280" style={StyleSheet.absoluteFill}>
           <Circle cx={140} cy={140} r={R} stroke={t.border} strokeWidth={12} fill={t.card} />
           <Circle cx={140} cy={140} r={R} stroke={t.gold} strokeWidth={12} fill="none" strokeLinecap="round" strokeDasharray={`${C}`} strokeDashoffset={C * (1 - progress)} rotation={-90} origin="140,140" />
         </Svg>
-        <Display style={{ color: t.text, fontSize: 72, lineHeight: 84 }}>{count > 0 && inRound === 0 ? d.target : inRound}</Display>
+        <Display style={{ color: t.text, fontSize: 72, lineHeight: 84 }}>{shown}</Display>
         <Text style={{ color: t.muted, fontWeight: '700' }}>{T('of {n}', { n: d.target })}</Text>
         <Text style={{ color: t.faint, fontSize: 12, marginTop: 6 }}>{T('Tap anywhere on the circle')}</Text>
       </Pressable>

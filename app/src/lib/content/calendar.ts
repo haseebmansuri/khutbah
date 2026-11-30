@@ -32,7 +32,7 @@ export type HijriMonth = {
 };
 
 export const HIJRI_MONTHS: HijriMonth[] = [
-  { n: 1, name: 'Muharram', ar: 'مُحَرَّم', meaning: 'Sacred', sacred: true,
+  { n: 1, name: 'Muharram', ar: 'مُحَرَّم', meaning: 'Forbidden', sacred: true,
     about: 'The first month of the Islamic year and one of the four sacred months. The Prophet ﷺ called it “the month of Allah” and said the best fasting after Ramadan is in it.',
     topics: ['A new year: taking account of ourselves', 'The Hijrah: leaving the comfortable for the right', 'Musa (AS) and Pharaoh: trust in Allah against the odds'] },
   { n: 2, name: 'Safar', ar: 'صَفَر', meaning: 'Empty / void',
@@ -271,32 +271,43 @@ export type Upcoming = { day: SpecialDay; date: Date; inDays: number; ongoing: b
 
 /** Special days from today over the next year, nearest first; a period in progress counts as today. */
 export function upcomingDays(from = new Date(), horizon = 370): Upcoming[] {
-  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const today = toHijri(from);
   const found = new Map<string, Upcoming>();
   // Look back up to 30 days so a period that has already started (Ramadan) shows as ongoing.
   for (let i = -30; i <= horizon; i++) {
-    const date = new Date(start.getTime() + i * DAY);
+    // Step by calendar day, not 24 hours, so a clock change can't skip or repeat a date.
+    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
     const h = toHijri(date);
     for (const sd of SPECIAL_DAYS) {
       if (found.has(sd.slug) || sd.month !== h.m || sd.day !== h.d) continue;
-      const end = i + (sd.days ?? 1) - 1;
-      if (end < 0) continue;
-      found.set(sd.slug, { day: sd, date, inDays: Math.max(0, i), ongoing: i <= 0 && end >= 0 });
+      // A started period counts only while today's Hijri date is still inside it.
+      // Counting `days` from the start would not do: Ramadan can have 29 days, so
+      // its "30th day" is Eid. No period runs past the end of its month.
+      const ongoing = i <= 0 && today.m === sd.month && today.d < sd.day + (sd.days ?? 1);
+      if (i < 0 && !ongoing) continue;
+      found.set(sd.slug, { day: sd, date, inDays: Math.max(0, i), ongoing });
     }
   }
   return [...found.values()].sort((a, b) => a.inDays - b.inDays);
 }
 
-/** Next Friday (today if it is Friday). */
-export function nextFriday(from = new Date()) {
+/**
+ * The coming Jumu‘ah. On Friday it is today until about an hour after the
+ * jama‘at (`jumuahTime`, "HH:MM"; 15:00 if it can't be read), then next week.
+ */
+export function nextFriday(from = new Date(), jumuahTime = '13:30') {
   const d = new Date(from.getFullYear(), from.getMonth(), from.getDate());
-  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7));
+  // '' or a typo is not midnight: only a real "HH:MM" counts.
+  const t = /^(\d{1,2}):(\d{2})$/.exec((jumuahTime ?? '').trim());
+  const over = t ? Number(t[1]) * 60 + Number(t[2]) + 60 : 15 * 60;
+  const passed = from.getHours() * 60 + from.getMinutes() >= over;
+  d.setDate(d.getDate() + ((5 - d.getDay() + 7) % 7 || (passed ? 7 : 0)));
   return d;
 }
 
 /** A suggested topic for the coming Jumu‘ah: the season if one is near, else a rotating general topic. */
-export function fridayTopic(from = new Date()): { title: string; why: string; season?: SpecialDay; topic?: KhutbahTopic } {
-  const friday = nextFriday(from);
+export function fridayTopic(from = new Date(), jumuahTime?: string): { title: string; why: string; season?: SpecialDay; topic?: KhutbahTopic } {
+  const friday = nextFriday(from, jumuahTime);
   const season = upcomingDays(friday, 7)[0];
   if (season) return { title: season.day.topics[0], why: season.day.why, season: season.day };
   const week = Math.floor(friday.getTime() / (7 * DAY));

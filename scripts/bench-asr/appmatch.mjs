@@ -45,5 +45,5 @@ writeFileSync(join(CACHE, 'khutbah-end.mjs'), js('khutbah-end.ts').replace(/from
 export const { matchVerses, verseText } = await import(pathToFileURL(join(CACHE, 'verse-match.mjs')).href);
 export const { normalizeArabic, data } = await import(pathToFileURL(join(CACHE, 'data.mjs')).href);
 export const { detectVerses, formulaMask, piecesFor } = await import(pathToFileURL(join(CACHE, 'verse-detect.mjs')).href);
-export const { phrasebookTranslate } = await import(pathToFileURL(join(CACHE, 'phrasebook.mjs')).href);
+export const { phrasebookTranslate, phrasebookMatch } = await import(pathToFileURL(join(CACHE, 'phrasebook.mjs')).href);
 export const { endSignal, END_SILENCE_MS, MIN_KHUTBAH_MS } = await import(pathToFileURL(join(CACHE, 'khutbah-end.mjs')).href);

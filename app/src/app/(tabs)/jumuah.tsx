@@ -9,22 +9,32 @@ import { Pattern } from '@/components/pattern';
 import { Display, Text } from '@/components/text';
 import { Button, Card, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatHijri, fridayTopic, HIJRI_MONTHS, JUMUAH_SUNNAHS, JUMUAH_TOPICS, MOON_NOTE, toHijri, upcomingDays } from '@/lib/content/calendar';
-import { useT } from '@/lib/i18n';
+import { formatHijri, fridayTopic, HIJRI_MONTHS, JUMUAH_SUNNAHS, JUMUAH_TOPICS, MOON_NOTE, toHijri, upcomingDays, type Upcoming } from '@/lib/content/calendar';
+import { useT, useUiLocale } from '@/lib/i18n';
+import { useSettings } from '@/lib/languages';
 import { radius, useTheme } from '@/lib/theme';
 import { formatClock, useSavedKhutbahs } from '@/lib/sessions';
 import type { KhutbahSummary } from '@/lib/types';
 
 const go = (slug: string) => router.push({ pathname: '/calendar/[slug]', params: { slug } });
 
+/** Same words as Home: "Now" only inside a period of several days, so a one-day Eid reads "Today". */
+function upcomingWhen(T: ReturnType<typeof useT>, u: Upcoming) {
+  if (u.ongoing && (u.day.days ?? 1) > 1) return T('Now');
+  return u.inDays === 0 ? T('Today') : u.inDays === 1 ? T('Tomorrow') : T('In {n} days', { n: u.inDays });
+}
+
 export default function KhutbahTab() {
   const t = useTheme();
   const T = useT();
+  const locale = useUiLocale();
+  const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const [items, setItems] = useState<KhutbahSummary[] | null>(null);
   const [openMonth, setOpenMonth] = useState<number | null>(null);
   const today = toHijri(new Date());
-  const topic = fridayTopic();
+  // The jama'at time decides when "this Friday" moves on to next week, as on Home.
+  const topic = fridayTopic(new Date(), settings.jumuahTime);
   const upcoming = upcomingDays().slice(0, 6);
   const saved = useSavedKhutbahs();
 
@@ -98,7 +108,7 @@ export default function KhutbahTab() {
           <ListRow
             key={u.day.slug}
             title={u.day.title}
-            subtitle={`${u.ongoing ? 'Now' : u.inDays === 0 ? 'Today' : `In ${u.inDays} days`} · ${u.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · ${u.day.day} ${HIJRI_MONTHS[u.day.month - 1].name}`}
+            subtitle={`${upcomingWhen(T, u)} · ${u.date.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })} · ${u.day.day} ${HIJRI_MONTHS[u.day.month - 1].name}`}
             right={<View style={[styles.dot, { backgroundColor: u.inDays < 30 ? t.gold : t.border }]} />}
             last={i === upcoming.length - 1}
             onPress={() => go(u.day.slug)}
@@ -112,7 +122,7 @@ export default function KhutbahTab() {
           const open = openMonth === m.n;
           return (
             <View key={m.n} style={i < 11 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
-              <Pressable onPress={() => setOpenMonth(open ? null : m.n)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={[styles.month, m.n === today.m && { backgroundColor: t.accentSoft }]}>
+              <Pressable onPress={() => setOpenMonth(open ? null : m.n)} accessibilityRole="button" aria-expanded={open} style={[styles.month, m.n === today.m && { backgroundColor: t.accentSoft }]}>
                 <Text style={{ color: t.gold, fontWeight: '700', width: 24 }}>{m.n}</Text>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{m.name}{m.n === today.m ? ' · now' : ''}</Text>

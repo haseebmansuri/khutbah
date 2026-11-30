@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/text';
-import { Card, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
+import { Button, Card, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
 import { SCHOLARS } from '@/lib/content/bayans';
 import { KNOWLEDGE } from '@/lib/content/knowledge';
 import { data, useData } from '@/lib/data';
@@ -23,7 +24,8 @@ export default function Learn() {
   const t = useTheme();
   const T = useT();
   const insets = useSafeAreaInsets();
-  const books = useData(() => data.hadithBooks(), []);
+  const [tries, setTries] = useState(0);
+  const books = useData(() => data.hadithBooks(), [tries]);
   const order = ['nawawi', 'qudsi', 'dehlawi', 'bukhari', 'muslim'];
   const sorted = [...(books.value ?? [])].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
@@ -34,7 +36,12 @@ export default function Learn() {
       <SectionTitle>{T('Hadith books')}</SectionTitle>
       <Card style={{ padding: 0 }}>
         {books.loading && <ActivityIndicator color={t.accent} style={{ margin: 24 }} />}
-        {books.error && <Text style={{ color: t.muted, padding: 16 }}>Hadith books need the data folder. {books.error}</Text>}
+        {books.error && (
+          <View style={{ padding: 16, gap: 10, alignItems: 'flex-start' }}>
+            <Text style={{ color: t.muted }}>{T('Couldn’t load the hadith books. Check your internet connection and try again.')}</Text>
+            <Button kind="secondary" label={T('Try again')} onPress={() => setTries((x) => x + 1)} />
+          </View>
+        )}
         {sorted.map((b, i) => (
           <ListRow
             key={b.key}

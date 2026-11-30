@@ -15,6 +15,8 @@ export type ListenHandlers = {
   level?: (v: number) => void;
   /** "reconnecting" while the recogniser is being restarted after a drop; listening carries on. */
   status?: (s: 'listening' | 'reconnecting') => void;
+  /** Every recogniser error code (also the harmless ones), for diagnostics. */
+  issue?: (code: string) => void;
 };
 export type Stop = () => void;
 
@@ -29,6 +31,15 @@ export type SpeakerLanguage = (typeof SPEAKER_LANGUAGES)[number]['code'];
 
 /** A sentence ends when the words stop changing for this long (the imam paused). */
 const SENTENCE_PAUSE_MS = 1000;
+/** A pause after only a few words is usually a breath inside the sentence: wait longer before ending it. */
+const SHORT_SENTENCE_WORDS = 4;
+const SHORT_SENTENCE_PAUSE_MS = 2500;
+/** No results for this long while the microphone still hears speech: the recogniser has stalled. Restart it. */
+const STALL_MS = 6000;
+/** Phones have no loudness meter (see phoneBrowser): restart a session that heard words, then nothing for this long. */
+const PHONE_STALL_MS = 20000;
+/** A repeated final only counts as a duplicate when it is this long (short formulas like "الله اكبر" are really repeated). */
+const DUPLICATE_MIN_WORDS = 4;
 /** Very long unbroken speech is still cut so translation keeps up; recognition is not stopped. */
 const MAX_SENTENCE_WORDS = 45;
 /** A recogniser session shorter than this that heard nothing counts as a failed start (for back-off). */
@@ -64,6 +75,19 @@ function recognitionCtor(): RecognitionCtor | null {
 }
 
 export const micSupported = () => recognitionCtor() !== null;
+
+/**
+ * A phone or tablet browser. There the recogniser must have the microphone to itself: on Android
+ * it runs in another process and is silenced while a second stream records (Chromium change
+ * 8760252), so no loudness meter is kept open there.
+ */
+export function phoneBrowser() {
+  if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent ?? '';
+  return /Android|iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
+}
+
+const pageHidden = () => Platform.OS === 'web' && typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 /** True when the app runs inside another page's frame, such as a preview window. */
 export function inFrame() {
@@ -115,6 +139,11 @@ async function openMicrophone(level?: (v: number) => void, ctx: AudioContext | n
     stream.getTracks().forEach((tr) => tr.stop());
     ctx?.close().catch(() => {});
   };
+  // Phones: the stream was only to ask for permission. Holding it open would mute the recogniser.
+  if (phoneBrowser()) {
+    release();
+    return { meter: null };
+  }
   if (!level || !ctx) return { meter: { stop: release } };
   try {
     await ctx.resume().catch(() => {});
@@ -180,14 +209,29 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   let rec: Recognition | null = null;
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
-  // This recogniser session: final text per result index, the words heard so
-  // far, and how many of them were already handed over as sentences.
+  let watchdog: ReturnType<typeof setInterval> | null = null;
+  // This recogniser session: final text per result index (and as received, to spot repeats),
+  // the words heard so far, and how many of them were already handed over as sentences.
   let finals: string[] = [];
+  let raw: string[] = [];
   let heard: string[] = [];
   let handed = 0;
   let startedAt = 0;
+  let lastResultAt = 0;
   let gotWords = false;
   let quickFails = 0;
+  // Loudness over the last 6 seconds (desktop only), to tell a stalled recogniser from a quiet hall.
+  const loud: boolean[] = [];
+  const level = h.level
+    ? (v: number) => {
+        loud.push(v > 0.08);
+        if (loud.length > 60) loud.shift();
+        h.level?.(v);
+      }
+    : undefined;
+  // The page went to the background and the browser stopped the recogniser: start again on return.
+  let hiddenStop = false;
+  let offVisible: (() => void) | null = null;
 
   const clearPause = () => {
     if (pauseTimer) clearTimeout(pauseTimer);
@@ -203,14 +247,61 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
     if (words.length) h.final(words.join(' '));
   };
 
+  const cleanup = () => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = null;
+    if (watchdog) clearInterval(watchdog);
+    watchdog = null;
+    offVisible?.();
+    offVisible = null;
+  };
+
   const finish = (message?: string) => {
     if (!wanted) return;
     wanted = false;
-    if (retryTimer) clearTimeout(retryTimer);
+    cleanup();
     endSentence();
     meter?.stop();
     if (message) h.error(message);
     h.ended();
+  };
+
+  /** Ends a stuck recogniser and starts a fresh one (onend restarts it; if even onend never comes, start anyway). */
+  const restart = (r: Recognition, why: string) => {
+    h.issue?.(why);
+    endSentence();
+    try {
+      (r.abort ?? r.stop).call(r);
+    } catch {
+      /* already ended */
+    }
+    setTimeout(() => {
+      if (wanted && rec === r && !retryTimer) {
+        rec = null;
+        begin();
+      }
+    }, 1500);
+  };
+
+  /** In the background the browser stopped listening: start again when the page is back. */
+  const whenVisible = () => {
+    if (offVisible || typeof document === 'undefined') return;
+    h.status?.('reconnecting');
+    const on = () => {
+      if (pageHidden()) return;
+      offVisible?.();
+      offVisible = null;
+      hiddenStop = false;
+      if (wanted && !retryTimer) begin();
+    };
+    // The end can arrive after the listener is already back: start again at once.
+    if (!pageHidden()) {
+      hiddenStop = false;
+      retryTimer = setTimeout(begin, 0);
+      return;
+    }
+    document.addEventListener('visibilitychange', on);
+    offVisible = () => document.removeEventListener('visibilitychange', on);
   };
 
   const begin = () => {
@@ -219,21 +310,38 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
     const r = new Ctor();
     rec = r;
     finals = [];
+    raw = [];
     heard = [];
     handed = 0;
     startedAt = Date.now();
+    lastResultAt = startedAt;
     gotWords = false;
     r.lang = locale;
     r.continuous = true;
     r.interimResults = true;
     r.onresult = (e) => {
       if (rec !== r) return;
+      lastResultAt = Date.now();
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const res = e.results[i];
-        if (res.isFinal) finals[i] = res[0].transcript;
-        else interim += ' ' + res[0].transcript;
+        if (!res.isFinal) {
+          interim += ' ' + res[0].transcript;
+          continue;
+        }
+        // Some recognisers repeat the previous final, or send it again with new words on the end.
+        const text = res[0].transcript.trim();
+        raw[i] = text;
+        let prev = '';
+        for (let j = i - 1; j >= 0 && !prev; j--) prev = raw[j] ?? '';
+        const long = prev.split(/\s+/).length >= DUPLICATE_MIN_WORDS;
+        finals[i] = long && text === prev ? '' : long && text.startsWith(prev + ' ') ? text.slice(prev.length).trim() : text;
       }
+      // An interim can also start with the last final again: keep only its new words.
+      interim = interim.trim();
+      const lastRaw = raw.filter(Boolean).at(-1) ?? '';
+      if (lastRaw.split(/\s+/).length >= DUPLICATE_MIN_WORDS && interim.startsWith(lastRaw + ' ')) interim = interim.slice(lastRaw.length);
+      else if (lastRaw.split(/\s+/).length >= DUPLICATE_MIN_WORDS && interim === lastRaw) interim = '';
       const words = `${finals.filter(Boolean).join(' ')} ${interim}`.split(/\s+/).filter(Boolean);
       if (words.join(' ') === heard.join(' ')) return;
       heard = words;
@@ -247,12 +355,18 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       h.partial(fresh.join(' '));
       clearPause();
       if (fresh.length >= MAX_SENTENCE_WORDS) endSentence();
-      else pauseTimer = setTimeout(endSentence, SENTENCE_PAUSE_MS);
+      else pauseTimer = setTimeout(endSentence, fresh.length >= SHORT_SENTENCE_WORDS ? SENTENCE_PAUSE_MS : SHORT_SENTENCE_PAUSE_MS);
     };
     r.onerror = (e) => {
       if (rec !== r) return;
+      h.issue?.(e.error);
       // Silence is normal during a khutbah; a dropped connection is retried in onend.
       if (e.error === 'no-speech' || e.error === 'aborted') return;
+      // In the background the browser may refuse the microphone: that is not the listener's doing.
+      if (pageHidden()) {
+        hiddenStop = true;
+        return;
+      }
       if (e.error === 'not-allowed' && inFrame()) return finish(FRAME_BLOCKED);
       if (FATAL_ERRORS.has(e.error)) return finish(MIC_ERRORS[e.error] ?? `Speech recognition stopped (${e.error}).`);
       h.status?.('reconnecting');
@@ -262,6 +376,7 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       // Words still waiting for a pause belong to the sentence being spoken.
       endSentence();
       if (!wanted) return;
+      if (hiddenStop) return whenVisible();
       // Restart at once after a normal session; back off only when starts keep failing.
       const quick = !gotWords && Date.now() - startedAt < QUICK_FAIL_MS;
       quickFails = quick ? quickFails + 1 : 0;
@@ -280,12 +395,32 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
     r.start();
   };
 
-  openMicrophone(h.level, h.level ? audioContext() : null).then((m) => {
+  // Watchdog: a recogniser that silently stops sending results while the imam is still speaking.
+  let stalled: Recognition | null = null;
+  const check = () => {
+    const r = rec;
+    // A recogniser already being restarted is left to end (abort can take a moment).
+    if (!wanted || !r || r === stalled || retryTimer || offVisible || pageHidden()) return;
+    const quiet = Date.now() - lastResultAt;
+    // Desktop: the meter hears speech (at least 2.5 s of the last 6 s), yet no words for STALL_MS.
+    if (meter && level) {
+      if (quiet > STALL_MS && loud.filter(Boolean).length >= 25) {
+        stalled = r;
+        restart(r, 'stall');
+      }
+    } else if (gotWords && quiet > PHONE_STALL_MS) {
+      stalled = r;
+      restart(r, 'stall');
+    }
+  };
+
+  openMicrophone(level, level ? audioContext() : null).then((m) => {
     if ('error' in m) return finish(m.error);
     meter = m.meter;
     if (!wanted) return meter?.stop();
     try {
       begin();
+      watchdog = setInterval(check, 1000);
     } catch (e) {
       finish((e as Error).message);
     }
@@ -294,7 +429,7 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   return () => {
     if (!wanted) return;
     wanted = false;
-    if (retryTimer) clearTimeout(retryTimer);
+    cleanup();
     meter?.stop();
     meter = null;
     // The words heard so far end the last sentence; the recogniser's late results are ignored.

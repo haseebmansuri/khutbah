@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import app from '../../app.json';
 import { Icon, type IconName } from '@/components/icon';
 import { LanguageList, PlacePicker } from '@/components/setup';
 import { VoicePicker } from '@/components/voice-picker';
-import { ArabicText, Chip, ExternalLink, Page, SectionTitle, Segmented, TranslationText } from '@/components/ui';
+import { ArabicText, Chip, confirmDestructive, ExternalLink, Page, SectionTitle, Segmented, TranslationText } from '@/components/ui';
 import { UI_LANGUAGES, useT } from '@/lib/i18n';
 import { useSettings, type TextSize } from '@/lib/languages';
 import { quran } from '@/lib/library';
@@ -22,18 +22,6 @@ const RATES = [
   { value: '0.95', label: 'Normal' },
   { value: '1.1', label: 'Fast' },
 ];
-
-/** Asks before something that can't be undone. */
-function confirm(title: string, message: string, onYes: () => void) {
-  if (Platform.OS === 'web') {
-    if (typeof window === 'undefined' || window.confirm(`${title}\n\n${message}`)) onYes();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    { text: 'Delete', style: 'destructive', onPress: onYes },
-  ]);
-}
 
 export default function SettingsScreen() {
   const t = useTheme();
@@ -103,6 +91,7 @@ export default function SettingsScreen() {
               { value: 'M', label: T('Normal') },
               { value: 'L', label: T('Large') },
               { value: 'XL', label: T('Extra large') },
+              { value: 'XXL', label: T('Huge') },
             ]}
           />
         </View>
@@ -152,10 +141,18 @@ export default function SettingsScreen() {
           icon="trash"
           title={T('Delete saved khutbahs')}
           sub={saved.length ? `${saved.length} saved on this phone` : 'Nothing saved yet'}
-          onPress={() => saved.length && confirm('Delete saved khutbahs?', 'Every saved khutbah and its notes will be removed from this phone.', () => clearSaved())}
+          onPress={() => saved.length && confirmDestructive('Delete saved khutbahs?', 'Every saved khutbah and its notes will be removed from this phone.', () => clearSaved())}
         />
-        <Row icon="bookmark" title={T('Clear Qur’an bookmarks and last read')} onPress={() => confirm('Clear Qur’an progress?', 'Your bookmarks and last-read place will be removed.', clearProgress)} />
+        <Row icon="bookmark" title={T('Clear Qur’an bookmarks and last read')} onPress={() => confirmDestructive('Clear Qur’an progress?', 'Your bookmarks and last-read place will be removed.', clearProgress, 'Clear')} />
         <Row icon="reset" title={T('Show the welcome again')} sub="Pick language and city from the start" onPress={() => { update({ onboarded: false }); router.replace('/welcome'); }} last />
+      </View>
+
+      <SectionTitle>{T('Privacy')}</SectionTitle>
+      <View style={[styles.card, shadow, { backgroundColor: t.card, padding: 16, gap: 12 }]}>
+        <Toggle label={T('Send anonymous diagnostics')} value={settings.diagnostics} onChange={(v) => update({ diagnostics: v, ...(v ? {} : { shareText: false }) })} />
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: -6 }}>{T('Errors and how the app is used (never audio, your name or an account), so problems can be fixed. On unless you turn it off.')}</Text>
+        <Toggle label={T('Help improve accuracy')} value={settings.diagnostics && settings.shareText} onChange={(v) => update({ shareText: v, ...(v ? { diagnostics: true } : {}) })} />
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19, marginTop: -6 }}>{T('Also send the khutbah text the app heard (not the audio), so recognition and translation can be checked and improved. Off unless you turn it on.')}</Text>
       </View>
 
       <SectionTitle>{T('Our promise')}</SectionTitle>
@@ -196,10 +193,13 @@ function to12h(hhmm: string) {
 // Roman Urdu has no published Qur'an translation yet, so its preview line is ours.
 const ROMAN_URDU_PREVIEW = 'To yaqeenan mushkil ke saath aasani bhi hai.';
 
+// The same promises the welcome shows (welcome.tsx), plus the opt-in khutbah text line.
 const PROMISES = [
   'No account and no ads.',
   'Your location and saved khutbahs stay on this phone.',
   'Khutbah audio is never stored, sold or used to train AI.',
+  'Anonymous diagnostics (errors and how the app is used, never audio or your name) help us fix problems. Turn them off in Settings, under Privacy.',
+  'The khutbah text is sent only if you turn on “Help improve accuracy”.',
   'Qur’an is shown from established translations, never machine-translated.',
 ];
 
@@ -239,7 +239,8 @@ function Toggle({ label, value, onChange }: { label: string; value: boolean; onC
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <Text style={{ color: t.text, fontWeight: '600', flex: 1 }}>{label}</Text>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.border }} thumbColor="#fff" />
+      {/* Named by its label, or a screen reader only says "switch, on". */}
+      <Switch accessibilityLabel={label} value={value} onValueChange={onChange} trackColor={{ true: t.accent, false: t.border }} thumbColor="#fff" />
     </View>
   );
 }

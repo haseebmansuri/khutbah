@@ -26,14 +26,19 @@ export function pickTranslation(tr: Record<string, string> | undefined, code: st
   return { text: tr?.en ?? '', fallback: code !== 'en' };
 }
 
-export type TextSize = 'S' | 'M' | 'L' | 'XL';
-export const TEXT_SCALE: Record<TextSize, number> = { S: 0.88, M: 1, L: 1.18, XL: 1.4 };
+export type TextSize = 'S' | 'M' | 'L' | 'XL' | 'XXL';
+export const TEXT_SCALE: Record<TextSize, number> = { S: 0.88, M: 1, L: 1.18, XL: 1.4, XXL: 1.7 };
+export const TEXT_SIZES = Object.keys(TEXT_SCALE) as TextSize[];
 
 export type Settings = {
   language: string;
   textSize: TextSize;
   /** "lines": Arabic with translation under each line. "full": the whole translation as running text. */
   view: 'lines' | 'full';
+  /** Listen with my phone: both paragraphs, or only the Arabic, or only the translation. */
+  listenView: 'both' | 'spoken' | 'translation';
+  /** Listen: add harakat to the imam's own Arabic words on the device (automatic, so off unless chosen). */
+  harakat: boolean;
   showArabic: boolean;
   showTranslit: boolean;
   /** First-run welcome finished. */
@@ -50,6 +55,10 @@ export type Settings = {
   appLanguage: 'auto' | 'en';
   /** Read-aloud voice chosen per language (voice identifier); missing means the best one installed. */
   voices: Record<string, string>;
+  /** Send anonymous diagnostics (errors, listening quality; never audio). */
+  diagnostics: boolean;
+  /** Also send the khutbah text heard, to improve accuracy (off unless the listener turns it on). */
+  shareText: boolean;
 };
 
 export type Place = { name: string; lat: number; lng: number; tz?: string };
@@ -58,6 +67,8 @@ const DEFAULTS: Settings = {
   language: deviceLanguage(),
   textSize: 'M',
   view: 'lines',
+  listenView: 'both',
+  harakat: false,
   showArabic: true,
   showTranslit: true,
   onboarded: false,
@@ -68,6 +79,8 @@ const DEFAULTS: Settings = {
   reminders: NO_REMINDERS,
   appLanguage: 'auto',
   voices: {},
+  diagnostics: true,
+  shareText: false,
 };
 const KEY = 'khutbah.settings.v1';
 

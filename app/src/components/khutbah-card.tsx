@@ -21,7 +21,7 @@ export function KhutbahCard({ k }: { k: KhutbahSummary }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => router.push({ pathname: '/khutbah/[id]', params: { id: k.id } })}
+      onPress={() => router.push({ pathname: '/recorded/[id]', params: { id: k.id } })}
       style={({ pressed }) => [styles.card, shadow, { backgroundColor: t.card, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.play, { backgroundColor: t.accentSoft }]}>
         <Icon name="play" size={18} color={t.accent} />

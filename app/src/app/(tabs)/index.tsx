@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glyph } from '@/components/glyph';
@@ -11,7 +11,7 @@ import { PrayerCard } from '@/components/prayer-card';
 import { Display, Text } from '@/components/text';
 import { ArabicText, Button, Card, column, SectionTitle, TranslationText } from '@/components/ui';
 import { api } from '@/lib/api';
-import { formatHijri, HIJRI_MONTHS, fridayTopic, nextFriday, toHijri, upcomingDays } from '@/lib/content/calendar';
+import { formatHijri, HIJRI_MONTHS, fridayTopic, nextFriday, toHijri, upcomingDays, type Upcoming } from '@/lib/content/calendar';
 import { useT, useUiLocale } from '@/lib/i18n';
 import { pickTranslation, useSettings } from '@/lib/languages';
 import { quran, TOPICS } from '@/lib/library';
@@ -20,10 +20,33 @@ import type { KhutbahSummary } from '@/lib/types';
 
 const DAY = 86400000;
 
-function jumuahLabel(T: ReturnType<typeof useT>, locale: string, now = new Date()) {
-  const friday = nextFriday(now);
+function jumuahLabel(T: ReturnType<typeof useT>, locale: string, jumuahTime: string, now = new Date()) {
+  const friday = nextFriday(now, jumuahTime);
   const days = Math.round((friday.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / DAY);
   return { when: days === 0 ? T('Today') : days === 1 ? T('Tomorrow') : T('In {n} days', { n: days }), date: friday.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' }) };
+}
+
+/** "Now" only for a period under way (Ramadan); a single day that is today says "Today". */
+function upcomingWhen(T: ReturnType<typeof useT>, u: Upcoming) {
+  if (u.ongoing && (u.day.days ?? 1) > 1) return T('Now');
+  return u.inDays === 0 ? T('Today') : u.inDays === 1 ? T('Tomorrow') : T('In {n} days', { n: u.inDays });
+}
+
+/** Share sheet on phones and browsers that have one; elsewhere copy, and say so. */
+async function shareText(message: string, say: (note: string) => void) {
+  if (Platform.OS !== 'web') return void Share.share({ message }).catch(() => {});
+  const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
+  try {
+    if (nav.share) return void (await nav.share({ text: message }));
+  } catch (e) {
+    if ((e as Error)?.name === 'AbortError') return; // they closed the share sheet
+  }
+  try {
+    await nav.clipboard.writeText(message);
+    say('Copied');
+  } catch {
+    say('Couldn’t copy');
+  }
 }
 
 // Verses of hope and remembrance, one per day.
@@ -37,11 +60,11 @@ function ayahOfTheDay() {
 
 const EXPLORE: { title: string; sub: string; icon: IconName; go: () => void }[] = [
   { title: 'Qur’an', sub: '114 surahs · 7 languages', icon: 'book', go: () => router.push('/quran') },
-  { title: 'Hadith', sub: 'Bukhari, Muslim, 40 Nawawi', icon: 'library', go: () => router.push('/learn') },
+  { title: 'Hadith', sub: 'Bukhari, Muslim, Nawawi', icon: 'library', go: () => router.push('/learn') },
   { title: 'Duas', sub: 'For every moment', icon: 'hands', go: () => router.push('/duas') },
   { title: 'Bayans', sub: 'Scholars by topic', icon: 'video', go: () => router.push('/bayans') },
   { title: '99 Names', sub: 'Asma ul-Husna', icon: 'heart', go: () => router.push({ pathname: '/learn/[slug]', params: { slug: 'names' } }) },
-  { title: 'Calendar', sub: 'Islamic days & why', icon: 'calendar', go: () => router.push('/khutbah') },
+  { title: 'Calendar', sub: 'Islamic days & why', icon: 'calendar', go: () => router.push('/calendar') },
   { title: 'Tasbih', sub: 'Count your dhikr', icon: 'sparkle', go: () => router.push('/tasbih') },
   { title: 'Qibla', sub: 'Direction of the Ka‘bah', icon: 'compass', go: () => router.push('/qibla') },
 ];
@@ -49,12 +72,13 @@ const EXPLORE: { title: string; sub: string; icon: IconName; go: () => void }[] 
 export default function Home() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { language } = useSettings();
+  const { language, settings } = useSettings();
   const T = useT();
   const [items, setItems] = useState<KhutbahSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const jumuah = jumuahLabel(T, useUiLocale());
-  const topic = fridayTopic();
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const jumuah = jumuahLabel(T, useUiLocale(), settings.jumuahTime);
+  const topic = fridayTopic(new Date(), settings.jumuahTime);
   const hijri = formatHijri(toHijri(new Date()));
   const upcoming = upcomingDays().slice(0, 3);
   const { key, v } = ayahOfTheDay();
@@ -63,6 +87,12 @@ export default function Home() {
   useEffect(() => {
     api.khutbahs().then(setItems, (e: Error) => setError(e.message));
   }, []);
+
+  useEffect(() => {
+    if (!shareNote) return;
+    const timer = setTimeout(() => setShareNote(null), 2500);
+    return () => clearTimeout(timer);
+  }, [shareNote]);
 
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: 48 }}>
@@ -96,7 +126,14 @@ export default function Home() {
               <Text style={{ color: t.muted, fontSize: 13 }}>{jumuah.date}</Text>
             </View>
             <Display style={{ color: t.text, fontSize: 30 }}>{jumuah.when}</Display>
-            <Pressable onPress={() => router.push('/khutbah')} accessibilityRole="link" style={[styles.topic, { backgroundColor: t.accentSoft }]}>
+            <Pressable
+              onPress={() => {
+                const slug = topic.season?.slug ?? topic.topic?.slug;
+                if (slug) router.push({ pathname: '/calendar/[slug]', params: { slug } });
+                else router.push('/calendar');
+              }}
+              accessibilityRole="link"
+              style={[styles.topic, { backgroundColor: t.accentSoft }]}>
               <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700' }}>{T('A FITTING TOPIC THIS WEEK')}</Text>
               <Text style={{ color: t.accentDark, fontSize: 16, fontWeight: '700' }}>{topic.title}</Text>
             </Pressable>
@@ -129,10 +166,16 @@ export default function Home() {
               <Pressable onPress={() => router.push({ pathname: '/quran/[n]', params: { n: String(v.surah), ayah: String(v.ayah) } })} accessibilityRole="link">
                 <Text style={{ color: t.accent, fontWeight: '700' }}>{T('Read surah')}</Text>
               </Pressable>
-              <Pressable onPress={() => Share.share({ message: `${v.ar}\n\n${ayahTr.text}\n\n(Qur’an ${key})` }).catch(() => {})} accessibilityRole="button" accessibilityLabel="Share">
+              <Pressable onPress={() => shareText(`${v.ar}\n\n${ayahTr.text}\n\n(Qur’an ${key})`, (note) => setShareNote(T(note)))} accessibilityRole="button" accessibilityLabel="Share">
                 <Icon name="share" size={18} color={t.muted} />
               </Pressable>
             </View>
+            {/* Floats above the share icon so the card doesn't jump. */}
+            {shareNote ? (
+              <Text accessibilityLiveRegion="polite" style={[styles.note, { backgroundColor: t.text, color: t.background }]}>
+                {shareNote}
+              </Text>
+            ) : null}
           </View>
         </Card>
 
@@ -150,21 +193,30 @@ export default function Home() {
           ))}
         </ScrollView>
 
-        <SectionTitle action={T('Calendar')} onAction={() => router.push('/khutbah')}>{T('Coming up')}</SectionTitle>
+        <SectionTitle action={T('Calendar')} onAction={() => router.push('/calendar')}>{T('Coming up')}</SectionTitle>
         <Card style={{ padding: 0 }}>
-          {upcoming.map((u, i) => (
-            <Pressable key={u.day.slug} onPress={() => router.push({ pathname: '/calendar/[slug]', params: { slug: u.day.slug } })} style={[styles.upRow, i < upcoming.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }]}>
-              <View style={[styles.upDate, { backgroundColor: t.goldSoft }]}>
-                <Text style={{ color: t.gold, fontWeight: '700', fontSize: 18 }}>{u.date.getDate()}</Text>
-                <Text style={{ color: t.gold, fontSize: 11, fontWeight: '700' }}>{u.date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase()}</Text>
-              </View>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{u.day.title}</Text>
-                <Text style={{ color: t.muted, fontSize: 13 }}>{u.ongoing ? T('Now') : u.inDays === 1 ? T('Tomorrow') : T('In {n} days', { n: u.inDays })} · {u.day.day} {HIJRI_MONTHS[u.day.month - 1].name}</Text>
-              </View>
-              <Icon name="chevron" size={18} color={t.faint} />
-            </Pressable>
-          ))}
+          {upcoming.map((u, i) => {
+            const when = upcomingWhen(T, u);
+            const hijriDay = `${u.day.day} ${HIJRI_MONTHS[u.day.month - 1].name}`;
+            return (
+              <Pressable
+                key={u.day.slug}
+                onPress={() => router.push({ pathname: '/calendar/[slug]', params: { slug: u.day.slug } })}
+                accessibilityRole="link"
+                accessibilityLabel={`${u.day.title}, ${when}, ${u.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}, ${hijriDay}`}
+                style={[styles.upRow, i < upcoming.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }]}>
+                <View style={[styles.upDate, { backgroundColor: t.goldSoft }]}>
+                  <Text style={{ color: t.gold, fontWeight: '700', fontSize: 18 }}>{u.date.getDate()}</Text>
+                  <Text style={{ color: t.gold, fontSize: 11, fontWeight: '700' }}>{u.date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase()}</Text>
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{u.day.title}</Text>
+                  <Text style={{ color: t.muted, fontSize: 13 }}>{when} · {hijriDay}</Text>
+                </View>
+                <Icon name="chevron" size={18} color={t.faint} />
+              </Pressable>
+            );
+          })}
         </Card>
 
         <SectionTitle>{T('Explore')}</SectionTitle>
@@ -175,12 +227,13 @@ export default function Home() {
                 <Icon name={e.icon} size={22} color={t.accent} />
               </View>
               <Display style={{ color: t.text, fontSize: 18 }}>{T(e.title)}</Display>
-              <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={1}>{T(e.sub)}</Text>
+              {/* Two lines, so longer Hindi and Urdu words aren't cut; tiles in a row stay the same height. */}
+              <Text style={{ color: t.muted, fontSize: 12 }} numberOfLines={2}>{T(e.sub)}</Text>
             </Pressable>
           ))}
         </View>
 
-        <SectionTitle action={T('All')} onAction={() => router.push('/khutbah')}>{T('Recent khutbahs')}</SectionTitle>
+        <SectionTitle action={T('All')} onAction={() => router.push('/jumuah')}>{T('Recent khutbahs')}</SectionTitle>
         {!items && !error && <ActivityIndicator style={{ margin: 24 }} color={t.accent} />}
         {error && <Text style={{ color: t.live }}>Couldn’t load khutbahs. ({error})</Text>}
         {items?.slice(0, 2).map((k) => <KhutbahCard key={k.id} k={k} />)}
@@ -188,7 +241,7 @@ export default function Home() {
         <View style={[styles.promise, { backgroundColor: t.goldSoft }]}>
           <Icon name="shield" size={20} color={t.gold} />
           <Text style={{ color: t.text, flex: 1, fontSize: 13, lineHeight: 19 }}>
-            {T('Qur’an text is always the verified original. Every translation and dua shows whether a scholar has reviewed it. No account, no tracking.')}
+            {T('Qur’an text is always the verified original. Every translation and dua shows whether a scholar has reviewed it. No account. Only anonymous diagnostics, which you can turn off in Settings.')}
           </Text>
         </View>
       </View>
@@ -205,6 +258,7 @@ const styles = StyleSheet.create({
   topic: { borderRadius: 14, padding: 12, gap: 2 },
   ctaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   cardFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  note: { position: 'absolute', right: -6, bottom: 28, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', fontSize: 12, fontWeight: '700' },
   mood: { width: 100, height: 100, borderRadius: 22, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
   upRow: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   upDate: { width: 52, height: 52, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

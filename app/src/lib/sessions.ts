@@ -61,20 +61,33 @@ export async function getSaved(id: string) {
   return all.find((k) => k.id === id) ?? (await listSaved()).find((k) => k.id === id);
 }
 
+/**
+ * Changes the saved list one write at a time, each starting from the latest list. Without this,
+ * two quick updates (a reflection being typed and the notes arriving) start from the same
+ * snapshot and the later write undoes the earlier one.
+ */
+let chain: Promise<unknown> = Promise.resolve();
+function change(fn: (all: SavedKhutbah[]) => SavedKhutbah[]): Promise<void> {
+  const run = chain.then(async () => {
+    const all = memory ?? (await listSaved());
+    await write(fn(all));
+  });
+  chain = run.catch(() => {});
+  return run;
+}
+
 export async function saveKhutbah(k: Omit<SavedKhutbah, 'id'>): Promise<string> {
   const id = `k${k.startedAt.toString(36)}`;
-  const all = (await listSaved()).filter((x) => x.id !== id);
-  await write([{ ...k, id }, ...all]);
+  await change((all) => [{ ...k, id }, ...all.filter((x) => x.id !== id)]);
   return id;
 }
 
 export async function updateSaved(id: string, patch: Partial<SavedKhutbah>) {
-  const all = memory ?? (await listSaved());
-  await write(all.map((k) => (k.id === id ? { ...k, ...patch } : k)));
+  await change((all) => all.map((k) => (k.id === id ? { ...k, ...patch } : k)));
 }
 
 export async function deleteSaved(id: string) {
-  await write((await listSaved()).filter((k) => k.id !== id));
+  await change((all) => all.filter((k) => k.id !== id));
 }
 
 export function useSavedKhutbahs() {

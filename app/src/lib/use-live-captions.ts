@@ -6,27 +6,36 @@ import { startDemoLive, type DemoControl } from './demo-live';
 import type { LiveMessage, LiveSession, Segment } from './types';
 
 export type LiveState = {
-  status: 'connecting' | 'live' | 'ended' | 'reconnecting' | 'error';
+  /** 'waiting': joined after the khutbah ended, so nothing to show until the next one starts. */
+  status: 'connecting' | 'waiting' | 'live' | 'ended' | 'reconnecting' | 'error';
   session?: LiveSession;
   finals: Segment[];
   partial: string;
   error?: string;
+  /** The listener was here while it was live, so its end (and its notes) are theirs. */
+  joined?: boolean;
 };
 
 export type LiveControl = LiveState & { paused: boolean; pause: () => void; resume: () => void; stop: () => void };
 
 export function reduceLive(s: LiveState, msg: LiveMessage): LiveState {
+  // An ended khutbah stays ended until the listener leaves. The server may loop the sample or
+  // start the next khutbah on the same code, and that must not wipe the notes they're reading.
+  if (s.status === 'ended') return s;
   switch (msg.type) {
     case 'hello':
-      return { status: msg.ended ? 'ended' : 'live', session: msg.session, finals: msg.finals, partial: '' };
+      // Joining after the end: they heard none of it, so wait for the next one rather than end (and save) it.
+      if (msg.ended && !s.joined) return { status: 'waiting', session: msg.session, finals: [], partial: '' };
+      return { status: msg.ended ? 'ended' : 'live', session: msg.session, finals: msg.finals, partial: '', joined: true };
     case 'partial':
-      return { ...s, status: 'live', partial: msg.ar };
+      return { ...s, status: 'live', partial: msg.ar, joined: true };
     case 'final':
-      return { ...s, finals: [...s.finals, msg.segment], partial: '' };
+      return s.status === 'waiting' ? s : { ...s, finals: [...s.finals, msg.segment], partial: '' };
     case 'ended':
-      return { ...s, status: 'ended', partial: '' };
+      return s.joined ? { ...s, status: 'ended', partial: '' } : s;
     case 'reset':
-      return { ...s, status: 'live', finals: [], partial: '' };
+      // The next khutbah begins on this code (only reached while waiting or before the end).
+      return { ...s, status: 'live', finals: [], partial: '', joined: true };
   }
 }
 
@@ -64,7 +73,7 @@ export function useLiveCaptions(code: string): LiveControl {
           setState((s) => ({ ...s, status: 'error', error: 'No live khutbah with that code.' }));
           return;
         }
-        setState((s) => ({ ...s, status: 'reconnecting' }));
+        setState((s) => (s.status === 'ended' ? s : { ...s, status: 'reconnecting' }));
         retry = setTimeout(connect, 2000);
       };
     };
@@ -78,6 +87,11 @@ export function useLiveCaptions(code: string): LiveControl {
 
     return () => ctl.current.close?.();
   }, [code]);
+
+  // Once it has ended there is nothing more for this listener on this code; stop listening.
+  useEffect(() => {
+    if (state.status === 'ended') ctl.current.close?.();
+  }, [state.status]);
 
   return {
     ...state,

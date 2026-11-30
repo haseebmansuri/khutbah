@@ -2,7 +2,40 @@
 
 React Native (Expo SDK 57, TypeScript, Expo Router) app for iOS and Android, plus a small demo server that stands in for the real caption pipeline. See `PLAN.md` for scope and architecture.
 
-## What's new ("Listen with my phone", 28 Nov 2026)
+## What's new (fixes, accuracy and harakat, 30 Nov 2026)
+
+Every change here was tested in a browser: `scripts/bench-asr/chrome/nav-check.mjs` and `listen-check.mjs` (see `scripts/bench-asr/README.md`), plus two rounds of tap-testing every screen.
+
+- **Calendar works on the live site.**
+  - Home's Calendar, Coming up, topic and "All" links did nothing on GitHub Pages: the site lives under `/khutbah/`, which clashed with the `/khutbah` route. The tab is now `/jumuah` and recorded khutbahs are `/recorded/<id>`.
+  - New Hijri month grid (`src/app/calendar/index.tsx`): Gregorian dates, today, Fridays, tappable special days (the specific day, e.g. Eid al-Adha rather than "first ten days"), and month arrows.
+- **Live qibla compass** (`src/app/qibla.tsx`, `src/lib/compass.ts`).
+  - It turns as the phone turns, smoothed, the short way round. It is correct when the phone is held flat; the old formula was off by tens of degrees there.
+  - Android works without a tap. iPhone asks once and explains what to do if access is refused.
+- **Fewer missed words** (`src/lib/listener.ts`).
+  - Phones no longer keep a second microphone stream open (Chromium mutes Android's recogniser while another stream records), so phones show "Hearing words" instead of a loudness meter.
+  - Pauses after 1–3 words wait 2.5 s, so short fragments join their sentence.
+  - A recogniser that goes silent is restarted, repeated text from some recognisers is dropped, and listening resumes when you come back to the app.
+  - An "update Chrome" hint is shown on Android Chrome before 157.
+- **Listen screen** (`src/app/listen.tsx`).
+  - Read aloud reads every sentence (it read only verses).
+  - Leaving mid-khutbah, stopping early or a microphone error keeps and saves what was heard, and a saved length leaves out pauses.
+  - Arabic is in Amiri again (nested text had fallen back to the body font).
+  - A paraphrased verse keeps the imam's words; word-for-word quotations still snap to the verified text.
+  - From similar apps: Both / Arabic / Translation switch, A−/A+ up to 1.7×, and Share / Copy after the khutbah.
+- **Harakat on the imam's own words (opt-in, off by default)** (`src/lib/tashkeel/`).
+  - CATT-EO (Apache-2.0, 22 MB, runs in the browser; no server) plus a spelling lexicon. Qur'an verses and known formulas always keep their verified text.
+  - Measured on Chrome-style Arabic: about 3% of words get a wrong mark on khutbah formulas and about 15% on modern Arabic, with unsure letters left bare. That is why it is opt-in and labelled automatic. Numbers and tools are in `scripts/diac/`.
+  - The phrasebook no longer shows a vowelled formula with a و or ال the imam didn't say.
+- **Other fixes from the tap-test:**
+  - Notes ask before deleting, save the reflection while typing, copy when there is no share sheet, and give real lessons.
+  - Recorded khutbahs: the seek bar works and scrolling stops auto-follow. The live sample stays ended.
+  - Jumping to Ayat al-Kursi no longer freezes, and Qur'an search knows common spellings.
+  - Settings labels aren't cut off, a not-found page was added, and stack screens opened by link get a Home button.
+  - Word-by-word and tafseer data now ship with the site (`public/data/study`, from `scripts/fetch_study.mjs`).
+- **Privacy:** Home and onboarding now say that anonymous diagnostics are on and can be turned off in Settings. Khutbah text is sent only with "Help improve accuracy".
+
+## Earlier: "Listen with my phone" (28 Nov 2026)
 
 Measured on three real khutbah recordings. See `scripts/bench-asr/RESULTS.md` for the numbers and `scripts/bench-asr/README.md` to rerun them.
 
@@ -31,6 +64,7 @@ Measured on three real khutbah recordings. See `scripts/bench-asr/RESULTS.md` fo
 - **Credits:**
   - The Uthmani Qur'an text is © Tanzil Project (https://tanzil.net), CC BY 3.0. It is fetched from the Quran.com API by `scripts/fetch_uthmani.mjs` into `public/data/quran-uthmani/`.
   - The mushaf font is Amiri Quran (SIL Open Font License).
+  - Harakat for the imam's words: CATT-EO by Abjad AI (Apache-2.0, `public/data/models/CATT-LICENSE.txt`), run with onnxruntime-web from jsDelivr.
   - Fallback word-by-word comes from Quran.com, and tafsir from spa5k/tafsir_api.
 
 ## Earlier: beige & green redesign (24 Oct 2026)

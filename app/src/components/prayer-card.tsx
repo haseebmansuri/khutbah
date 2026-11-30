@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { isolate, useT } from '@/lib/i18n';
 import { useSettings } from '@/lib/languages';
 import { anyReminder } from '@/lib/reminders';
-import { formatHHMM, formatIn, formatTime, nextPrayer, prayerTimes } from '@/lib/prayer';
+import { countdown, formatHHMM, formatTime, nextPrayer, prayerTimes } from '@/lib/prayer';
 import { radius, shadow, useTheme } from '@/lib/theme';
 import { Icon } from './icon';
 import { Display, Text } from './text';
@@ -41,11 +41,13 @@ export function PrayerCard() {
 
   return (
     <View style={[styles.card, shadow, { backgroundColor: t.card, borderColor: t.border }]}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-        <View style={{ gap: 2 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+        {/* flex 1: a long city or "Dhuhr 12:31 pm" wraps on a 320 px screen instead of running under the Qibla button. */}
+        <View style={{ gap: 2, flex: 1 }}>
           <Text style={{ color: t.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.2 }}>{T('NEXT PRAYER')} · {place.name.toUpperCase()}</Text>
-          <Display style={{ color: t.text, fontSize: 28 }}>{T(next.name)} {isolate(formatTime(next.time, place.tz))}</Display>
-          <Text style={{ color: t.muted }}>{T('in {t}', { t: formatIn(next.time.getTime() - now.getTime()).replace(' h ', ` ${T('h')} `).replace('min', T('min')) })}</Text>
+          {/* No-break space: if it must wrap, the time moves down whole rather than leaving "pm" alone. */}
+          <Display style={{ color: t.text, fontSize: 28 }}>{T(next.name)} {isolate(formatTime(next.time, place.tz).replace(' ', '\u00A0'))}</Display>
+          <Text style={{ color: t.muted }}>{countdown(next.time.getTime() - now.getTime(), T)}</Text>
         </View>
         <Pressable onPress={() => router.push('/qibla')} accessibilityRole="button" accessibilityLabel="Qibla direction" style={[styles.qibla, { backgroundColor: t.accentSoft }]}>
           <Icon name="compass" size={22} color={t.accent} />
@@ -58,7 +60,7 @@ export function PrayerCard() {
           const name = T(isFriday && p.key === 'dhuhr' ? 'Jumu‘ah' : p.name);
           return (
             <View key={p.key} style={[styles.cell, on && { backgroundColor: t.accent }]}>
-              <Text style={{ color: on ? t.accentText : t.muted, fontSize: 11, fontWeight: '700' }}>{name}</Text>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: on ? t.accentText : t.muted, fontSize: 10, fontWeight: '700' }}>{name}</Text>
               <Text style={{ color: on ? t.accentText : t.text, fontSize: 13, fontWeight: '700' }}>{formatTime(p.time, place.tz).replace(/\s?[ap]m/i, '')}</Text>
             </View>
           );
@@ -79,7 +81,9 @@ export function PrayerCard() {
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 12 },
   qibla: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  row: { flexDirection: 'row', gap: 4 },
+  row: { flexDirection: 'row', gap: 2 },
   remind: { flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
-  cell: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, borderRadius: 12 },
+  // On web, min-width auto lets a cell grow to fit a long name (Jumu‘ah, Maghrib) while short ones
+  // share the rest, so six cells fit a 320 px screen; at 390 px all six stay equal. Phones shrink the text instead.
+  cell: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 8, paddingHorizontal: 3, borderRadius: 12, ...Platform.select({ web: { minWidth: 'auto' as const } }) },
 });

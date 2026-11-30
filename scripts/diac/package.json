@@ -1,0 +1,19 @@
+{
+  "name": "khutbah-diac-tools",
+  "private": true,
+  "type": "module",
+  "description": "Evaluation tools for the on-device Arabic diacritizer (CATT-EO int8 ONNX).",
+  "scripts": {
+    "eval": "node eval.mjs",
+    "lexicon": "node build-lexicon.mjs",
+    "test": "node --test check.test.mjs",
+    "typecheck": "tsc -p typecheck/tsconfig.json"
+  },
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.10",
+    "typescript": "^6.0.3"
+  }
+}

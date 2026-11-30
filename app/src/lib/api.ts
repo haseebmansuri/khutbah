@@ -1,5 +1,5 @@
 import demo from '@/data/demo-khutbah.json';
-import { API_URL } from './config';
+import { API_URL, HAS_SERVER } from './config';
 import type { Khutbah, KhutbahSummary, LiveSession } from './types';
 
 // Talks to the khutbah server. When no server answers (for example the web
@@ -24,12 +24,14 @@ export const DEMO_SESSION: LiveSession = {
 };
 
 let offline: Promise<boolean> | null = null;
-/** True when the server can't be reached; checked once per app launch. */
+/** True when the server can't be reached; checked once per app launch. With no server at all, answers at once. */
 export function isOffline() {
-  offline ??= fetch(`${API_URL}/api/khutbahs`, { signal: AbortSignal.timeout(2500) }).then(
-    (r) => !r.ok,
-    () => true,
-  );
+  offline ??= !HAS_SERVER
+    ? Promise.resolve(true)
+    : fetch(`${API_URL}/api/khutbahs`, { signal: AbortSignal.timeout(2500) }).then(
+        (r) => !r.ok,
+        () => true,
+      );
   return offline;
 }
 

@@ -1,6 +1,6 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent } from 'react-native';
 import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,11 +8,12 @@ import { Icon } from '@/components/icon';
 import { formatDate } from '@/components/khutbah-card';
 import { LanguagePicker } from '@/components/language-picker';
 import { ReferenceChips } from '@/components/reference-chips';
-import { column, Segmented, TranslationText } from '@/components/ui';
+import { Button, column, Segmented, toggleState, TranslationText } from '@/components/ui';
 import { VerseRow } from '@/components/verse-row';
 import { api } from '@/lib/api';
 import { pickTranslation, useSettings } from '@/lib/languages';
 import { useAudioPlayback, useClockPlayback, type Playback } from '@/lib/playback';
+import { shareText, SHARE_NOTE } from '@/lib/share';
 import { useTheme } from '@/lib/theme';
 import type { Khutbah } from '@/lib/types';
 
@@ -23,15 +24,50 @@ export default function KhutbahScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const [khutbah, setKhutbah] = useState<Khutbah | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState<'missing' | 'offline' | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    api.khutbah(id).then(setKhutbah, (e: Error) => setError(e.message));
-  }, [id]);
+    setFailed(null);
+    // fetch throws a TypeError when it can't reach the server; anything else means no such khutbah.
+    api.khutbah(id).then(setKhutbah, (e: unknown) => setFailed(e instanceof TypeError ? 'offline' : 'missing'));
+  }, [id, attempt]);
 
-  if (error) return <Text style={{ color: t.live, margin: 16 }}>{error}</Text>;
+  if (failed) return <Unavailable reason={failed} onRetry={() => setAttempt((n) => n + 1)} />;
   if (!khutbah) return <ActivityIndicator style={{ margin: 24 }} color={t.accent} />;
   return khutbah.audioUrl ? <WithAudio khutbah={khutbah} url={khutbah.audioUrl} /> : <WithClock khutbah={khutbah} />;
+}
+
+/** An old or mistyped link, or no connection: say so plainly and offer a way on. */
+function Unavailable({ reason, onRetry }: { reason: 'missing' | 'offline'; onRetry: () => void }) {
+  const t = useTheme();
+  return (
+    <View style={{ flex: 1, backgroundColor: t.background }}>
+      <Stack.Screen options={{ title: 'Khutbah' }} />
+      <View style={[column, styles.missing]}>
+        <Icon name="info" size={28} color={t.muted} />
+        <Text style={[styles.boxTitle, { color: t.text, textAlign: 'center' }]}>{reason === 'offline' ? 'Couldn’t load this khutbah' : 'This khutbah isn’t available'}</Text>
+        <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>
+          {reason === 'offline' ? 'Check your connection and try again.' : 'The link may be old or mistyped. The recorded khutbahs are on the Khutbah tab.'}
+        </Text>
+        {reason === 'offline' && <Button label="Try again" onPress={onRetry} />}
+        <Button label="See recorded khutbahs" kind={reason === 'offline' ? 'secondary' : 'primary'} onPress={() => router.replace('/jumuah')} />
+      </View>
+    </View>
+  );
+}
+
+/** Where a tap on the seek bar landed, as a share of its width; null when it has no position (a key press). */
+function tapFraction(e: GestureResponderEvent, bar: View | null, width: number): number | null {
+  const n = e.nativeEvent as GestureResponderEvent['nativeEvent'] & { clientX?: number };
+  let x = n.locationX;
+  // react-native-web hands over the browser's click, which has no locationX: measure from the bar instead.
+  if (!Number.isFinite(x) && Platform.OS === 'web' && typeof n.clientX === 'number' && bar) {
+    const rect = (bar as unknown as HTMLElement).getBoundingClientRect();
+    x = n.clientX - rect.left;
+    width = rect.width;
+  }
+  return Number.isFinite(x) && width > 0 ? Math.max(0, Math.min(1, x / width)) : null;
 }
 
 function WithAudio({ khutbah, url }: { khutbah: Khutbah; url: string }) {
@@ -53,6 +89,14 @@ function Player({ khutbah, playback: pb }: { khutbah: Khutbah; playback: Playbac
   const [repeat, setRepeat] = useState(false);
   const [showSummary, setShowSummary] = useState(true);
   const [trackWidth, setTrackWidth] = useState(1);
+  const bar = useRef<View>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!shareNote) return;
+    const timer = setTimeout(() => setShareNote(null), 3000);
+    return () => clearTimeout(timer);
+  }, [shareNote]);
 
   const segs = khutbah.segments;
   const activeIdx = segs.findIndex((s) => pb.currentTime >= s.start && pb.currentTime < s.end);
@@ -89,10 +133,15 @@ function Player({ khutbah, playback: pb }: { khutbah: Khutbah; playback: Playbac
   const lessons = khutbah.lessons?.[language.code] ?? khutbah.lessons?.en;
   const progress = Math.min(1, pb.currentTime / (pb.duration || 1));
 
+  // Scrolling by hand stops the auto-follow. Phones report a drag; react-native-web never
+  // calls onScrollBeginDrag, so the browser's own finger and wheel events stand in for it.
+  const stopFollow = () => setFollow(false);
+  const handScroll = Platform.OS === 'web' ? ({ onTouchMove: stopFollow, onWheel: stopFollow } as object) : { onScrollBeginDrag: stopFollow };
+
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
       <Stack.Screen options={{ title: khutbah.title }} />
-      <ScrollView ref={scroll} onScrollBeginDrag={() => setFollow(false)} contentContainerStyle={{ paddingBottom: 24 }}>
+      <ScrollView ref={scroll} {...handScroll} contentContainerStyle={{ paddingBottom: 24 }}>
         <View style={[column, styles.head]}>
           <Text style={[styles.title, { color: t.text }]}>{khutbah.title}</Text>
           <Text style={{ color: t.muted }}>
@@ -201,15 +250,20 @@ function Player({ khutbah, playback: pb }: { khutbah: Khutbah; playback: Playbac
           </View>
 
           <Pressable
+            ref={bar}
             onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width || 1)}
-            onPress={(e) => pb.seekTo((e.nativeEvent.locationX / trackWidth) * pb.duration)}
+            onPress={(e) => {
+              const f = tapFraction(e, bar.current, trackWidth);
+              if (f !== null) pb.seekTo(f * pb.duration);
+            }}
             accessibilityRole="adjustable"
             accessibilityLabel="Seek"
             style={styles.trackHit}>
-            <View style={[styles.track, { backgroundColor: 'rgba(255,255,255,0.3)' }]}>
+            {/* The bar itself takes the tap, so the position is measured from its left edge, not the thumb's. */}
+            <View style={[styles.track, styles.passThrough, { backgroundColor: 'rgba(255,255,255,0.3)' }]}>
               <View style={[styles.trackFill, { width: `${progress * 100}%`, backgroundColor: t.accentText }]} />
             </View>
-            <View style={[styles.thumb, { left: `${progress * 100}%`, backgroundColor: t.accentText }]} />
+            <View style={[styles.thumb, styles.passThrough, { left: `${progress * 100}%`, backgroundColor: t.accentText }]} />
           </Pressable>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text style={[styles.time, { color: t.accentText }]}>{clock(pb.currentTime)}</Text>
@@ -217,7 +271,7 @@ function Player({ khutbah, playback: pb }: { khutbah: Khutbah; playback: Playbac
           </View>
 
           <View style={styles.controls}>
-            <Pressable onPress={() => setRepeat((v) => !v)} accessibilityRole="button" accessibilityLabel="Repeat line" accessibilityState={{ selected: repeat }} style={[styles.ctrl, repeat && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+            <Pressable onPress={() => setRepeat((v) => !v)} accessibilityRole="button" accessibilityLabel="Repeat line" {...toggleState(repeat)} style={[styles.ctrl, repeat && { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
               <Icon name="repeat" size={20} color={t.accentText} />
             </Pressable>
             <Pressable onPress={() => step(-1)} accessibilityRole="button" accessibilityLabel="Previous line" style={styles.ctrl}>
@@ -237,13 +291,18 @@ function Player({ khutbah, playback: pb }: { khutbah: Khutbah; playback: Playbac
               <Icon name="stop" size={20} color={t.accentText} />
             </Pressable>
             <Pressable
-              onPress={() => Share.share({ message: `${khutbah.title} · ${khutbah.mosque}\n\n${summary.text}` }).catch(() => {})}
+              onPress={() => shareText(`${khutbah.title} · ${khutbah.mosque}\n\n${summary.text}`).then((r) => setShareNote(SHARE_NOTE[r]))}
               accessibilityRole="button"
               accessibilityLabel="Share this khutbah"
               style={styles.ctrl}>
               <Icon name="share" size={20} color={t.accentText} />
             </Pressable>
           </View>
+          {shareNote ? (
+            <Text aria-live="polite" style={{ color: t.accentText, fontSize: 13, textAlign: 'center' }}>
+              {shareNote}
+            </Text>
+          ) : null}
         </View>
       </View>
     </View>
@@ -286,6 +345,8 @@ const styles = StyleSheet.create({
   playerTitle: { fontSize: 16, fontWeight: '800' },
   pill: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   trackHit: { height: 22, justifyContent: 'center' },
+  passThrough: { pointerEvents: 'none' },
+  missing: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24 },
   track: { height: 4, borderRadius: 2, overflow: 'hidden' },
   trackFill: { height: 4 },
   thumb: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, top: 4 },

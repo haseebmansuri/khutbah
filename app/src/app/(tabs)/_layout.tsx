@@ -23,7 +23,7 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 17, height: 17 },
       }}>
       <Tabs.Screen name="index" options={tab(T('Home'), 'home')} />
-      <Tabs.Screen name="khutbah" options={tab(T('Khutbah'), 'mosque')} />
+      <Tabs.Screen name="jumuah" options={tab(T('Khutbah'), 'mosque')} />
       <Tabs.Screen name="quran" options={tab(T('Qur’an'), 'book')} />
       <Tabs.Screen name="duas" options={tab(T('Duas'), 'hands')} />
       <Tabs.Screen name="learn" options={tab(T('Learn'), 'learn')} />

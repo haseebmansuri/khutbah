@@ -27,7 +27,7 @@ export function ListenControls({ elapsed, paused, readAloud, onToggleRead, onPau
         <Text style={{ color: t.heroText, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{T(recording ? (paused ? 'Paused' : mode === 'play' ? 'Playing sample' : 'Recording') : 'Ready')} · {elapsed}</Text>
       </View>
       <View style={styles.row}>
-        <Pressable onPress={onToggleRead} accessibilityRole="switch" accessibilityState={{ checked: readAloud }} accessibilityLabel="Read the translation aloud" style={[styles.side, readAloud && { backgroundColor: 'rgba(217,184,106,0.22)', borderColor: t.gold }]}>
+        <Pressable onPress={onToggleRead} accessibilityRole="switch" accessibilityState={{ checked: readAloud }} aria-checked={readAloud} accessibilityLabel="Read the translation aloud" style={[styles.side, readAloud && { backgroundColor: 'rgba(217,184,106,0.22)', borderColor: t.gold }]}>
           <Icon name="volume" size={20} color={readAloud ? t.gold : t.heroText} />
           <Text style={{ color: readAloud ? t.gold : t.heroText, fontSize: 11, fontWeight: '700' }}>{T(readAloud ? 'Reading aloud' : 'Read aloud')}</Text>
         </Pressable>

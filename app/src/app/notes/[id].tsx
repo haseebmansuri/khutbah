@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 
 import { ScreenHero } from '@/components/hero';
 import { Icon } from '@/components/icon';
@@ -12,10 +12,26 @@ import { analyseKhutbah } from '@/lib/analyse';
 import { JUMUAH_TOPICS } from '@/lib/content/calendar';
 import { pickTranslation, useSettings } from '@/lib/languages';
 import { deleteSaved, formatClock, getSaved, updateSaved, type SavedKhutbah } from '@/lib/sessions';
-import { speakLine, speakTranslation, stopSpeaking } from '@/lib/speech';
+import { speakTranslations, stopSpeaking } from '@/lib/speech';
 import { fonts, radius, useTheme } from '@/lib/theme';
 
 type Tab = 'notes' | 'transcript' | 'verses';
+
+/** Asks before deleting. On the web too: react-native-web's Alert shows nothing there. */
+function confirmDelete(onYes: () => void) {
+  const title = 'Delete these notes?';
+  const message = 'The transcript, notes and your own reflection will be removed from this device. This can’t be undone.';
+  if (Platform.OS === 'web') {
+    if (typeof window === 'undefined' || window.confirm(`${title}\n\n${message}`)) onYes();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: onYes },
+  ]);
+}
+
+type WebNavigator = Navigator & { share?: (d: { title?: string; text: string }) => Promise<void> };
 
 export default function NotesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,6 +42,16 @@ export default function NotesScreen() {
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState('');
+  const [shareNote, setShareNote] = useState('');
+  // Counts read-aloud runs, so the end of a stopped run doesn't reset a new one.
+  const readRun = useRef(0);
+  // The reflection typed since it was last saved (null: nothing new), and whether the khutbah was deleted.
+  const unsavedNote = useRef<string | null>(null);
+  const deleted = useRef(false);
+  // The khutbah and language notes were last made for on this visit, and the language now.
+  const asked = useRef('');
+  const langNow = useRef(language.code);
+  langNow.current = language.code;
 
   useEffect(() => {
     getSaved(id).then((x) => {
@@ -35,21 +61,68 @@ export default function NotesScreen() {
   }, [id]);
 
   const analysis = k?.analysis;
-  const needsAnalysis = !!k && (!analysis || analysis.lang !== language.code);
 
   useEffect(() => {
-    if (!k || !needsAnalysis || busy) return;
+    if (!k) return;
+    const key = `${k.id}:${language.code}`;
+    const stale = !analysis || analysis.lang !== language.code;
+    // Notes made on the device are made again once per visit: the app may now reach the AI, or make better ones itself.
+    const redo = analysis?.source === 'device' && asked.current !== key;
+    if (!stale && !redo) return;
+    asked.current = key;
     setBusy(true);
     analyseKhutbah(k, language.code, language.code === 'ur-Latn' ? 'Roman Urdu' : language.label)
       .then(async (a) => {
+        if (a.lang !== langNow.current || deleted.current) return;
         await updateSaved(k.id, { analysis: a });
         setK((cur) => (cur ? { ...cur, analysis: a } : cur));
       })
       .finally(() => setBusy(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [k?.id, needsAnalysis]);
+  }, [k?.id, analysis?.lang, analysis?.source, language.code]);
 
   useEffect(() => () => stopSpeaking(), []);
+
+  // Save the reflection while typing (after a short pause), when the field loses focus,
+  // when the screen closes, and when the page is hidden or reloaded.
+  const saveNote = useCallback(() => {
+    if (unsavedNote.current === null || deleted.current) return;
+    updateSaved(id, { note: unsavedNote.current });
+    unsavedNote.current = null;
+  }, [id]);
+  useEffect(() => {
+    if (unsavedNote.current === null) return;
+    const timer = setTimeout(saveNote, 600);
+    return () => clearTimeout(timer);
+  }, [note, saveNote]);
+  useEffect(() => {
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') saveNote();
+    };
+    if (web) {
+      window.addEventListener('pagehide', saveNote);
+      document.addEventListener('visibilitychange', onHide);
+    }
+    return () => {
+      saveNote();
+      if (web) {
+        window.removeEventListener('pagehide', saveNote);
+        document.removeEventListener('visibilitychange', onHide);
+      }
+    };
+  }, [saveNote]);
+  const typeNote = (s: string) => {
+    unsavedNote.current = s;
+    setNote(s);
+  };
+
+  // "Copied" and other share messages go away after a few seconds.
+  useEffect(() => {
+    if (!shareNote) return;
+    const timer = setTimeout(() => setShareNote(''), 5000);
+    return () => clearTimeout(timer);
+  }, [shareNote]);
 
   if (k === undefined) return <ActivityIndicator color={t.accent} style={{ margin: 40 }} />;
   if (!k) return <Empty>This khutbah isn’t saved on this device.</Empty>;
@@ -59,39 +132,59 @@ export default function NotesScreen() {
   const topic = JUMUAH_TOPICS.find((x) => analysis?.topics.includes(x.slug));
 
   const readAll = () => {
+    const run = ++readRun.current;
     if (reading) {
       stopSpeaking();
       setReading(false);
       return;
     }
     setReading(true);
-    k.lines.forEach((l) => {
-      if (Object.keys(l.tr).length) speakTranslation(l.tr, language.code);
-      else (l.verses ?? []).forEach((v) => speakTranslation(v.tr, language.code));
+    const lines = k.lines.flatMap((l) => (Object.keys(l.tr).length ? [l.tr] : (l.verses ?? []).map((v) => v.tr)));
+    speakTranslations(lines, language.code, () => {
+      if (readRun.current === run) setReading(false);
     });
   };
 
-  const share = () => {
-    if (!analysis) return;
+  const share = async () => {
+    if (!analysis) return setShareNote('The notes are still being made. Try again in a moment.');
     const text = [
-      analysis.title,
-      `${k.mosque ?? ''} ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`.trim(),
-      '',
+      `${analysis.title}\n${`${k.mosque ?? ''} ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`.trim()}`,
       analysis.summary,
-      '',
-      'Key lessons:',
-      ...analysis.lessons.map((l) => `• ${l}`),
-      '',
-      `This week: ${analysis.action}`,
-      verses.length ? `\nVerses: ${verses.map((v) => v.key).join(', ')}` : '',
-    ].join('\n');
-    Share.share({ message: text }).catch(() => {});
+      analysis.lessons.length ? ['Key lessons:', ...analysis.lessons.map((l) => `• ${l}`)].join('\n') : '',
+      analysis.action ? `This week: ${analysis.action}` : '',
+      verses.length ? `Verses: ${verses.map((v) => v.key).join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    if (Platform.OS !== 'web') return void Share.share({ message: text }).catch(() => {});
+    // Browsers without the share sheet (desktop Firefox, some in-app browsers): copy instead.
+    const nav = typeof navigator !== 'undefined' ? (navigator as WebNavigator) : null;
+    if (nav?.share) {
+      try {
+        return await nav.share({ title: analysis.title, text });
+      } catch (e) {
+        if ((e as Error)?.name === 'AbortError') return;
+      }
+    }
+    try {
+      if (!nav?.clipboard) throw new Error('no clipboard');
+      await nav.clipboard.writeText(text);
+      setShareNote('Copied. Paste it into WhatsApp or any app.');
+    } catch {
+      setShareNote('This browser can’t share or copy the notes.');
+    }
   };
 
-  const remove = async () => {
-    await deleteSaved(k.id);
-    router.back();
-  };
+  const remove = () =>
+    confirmDelete(async () => {
+      deleted.current = true;
+      unsavedNote.current = null;
+      stopSpeaking();
+      await deleteSaved(k.id);
+      // Opened from a link or after a reload there is no screen to go back to.
+      if (router.canGoBack()) router.back();
+      else router.replace('/jumuah');
+    });
 
   return (
     <ScrollView style={{ backgroundColor: t.background }} contentContainerStyle={{ paddingBottom: 48 }}>
@@ -101,6 +194,11 @@ export default function NotesScreen() {
           <Button kind="gold" icon={reading ? 'stop' : 'volume'} label={reading ? 'Stop reading' : 'Listen in my language'} onPress={readAll} />
           <Button kind="secondary" icon="share" label="Share notes" onPress={share} />
         </View>
+        {shareNote ? (
+          <Text accessibilityLiveRegion="polite" aria-live="polite" style={{ color: t.heroText, fontSize: 14 }}>
+            {shareNote}
+          </Text>
+        ) : null}
       </ScreenHero>
 
       <View style={[column, { paddingHorizontal: 18, gap: 12 }]}>
@@ -116,40 +214,60 @@ export default function NotesScreen() {
             )}
             {analysis && (
               <>
-                <SectionTitle>Summary</SectionTitle>
-                <Card>
-                  <TranslationText lang={analysis.lang} size={16}>{analysis.summary}</TranslationText>
-                </Card>
+                {!analysis.summary && !analysis.lessons.length && (
+                  <Card style={{ gap: 6 }}>
+                    <Text style={{ color: t.text, fontWeight: '700' }}>Too little was heard for notes</Text>
+                    <Text style={{ color: t.muted, lineHeight: 20 }}>The Transcript tab shows what was heard. You can still write your own notes below.</Text>
+                  </Card>
+                )}
 
-                <SectionTitle>Key lessons</SectionTitle>
-                <Card style={{ gap: 14 }}>
-                  {analysis.lessons.map((l, i) => (
-                    <View key={i} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
-                      <View style={[styles.num, { backgroundColor: t.goldSoft }]}>
-                        <Text style={{ color: t.gold, fontWeight: '700' }}>{i + 1}</Text>
+                {analysis.summary ? (
+                  <>
+                    <SectionTitle>Summary</SectionTitle>
+                    <Card>
+                      <TranslationText lang={analysis.lang} size={16}>{analysis.summary}</TranslationText>
+                    </Card>
+                  </>
+                ) : null}
+
+                {analysis.lessons.length > 0 && (
+                  <>
+                    <SectionTitle>Key lessons</SectionTitle>
+                    <Card style={{ gap: 14 }}>
+                      {analysis.lessons.map((l, i) => (
+                        <View key={i} style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                          <View style={[styles.num, { backgroundColor: t.goldSoft }]}>
+                            <Text style={{ color: t.gold, fontWeight: '700' }}>{i + 1}</Text>
+                          </View>
+                          <TranslationText lang={analysis.lang} size={15} style={{ flex: 1 }}>{l}</TranslationText>
+                        </View>
+                      ))}
+                    </Card>
+                  </>
+                )}
+
+                {analysis.action ? (
+                  <>
+                    <SectionTitle>Act on it this week</SectionTitle>
+                    {/* aria-checked, not accessibilityState: react-native-web only passes the aria form to the DOM. */}
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      aria-checked={!!k.actionDone}
+                      onPress={() => {
+                        updateSaved(k.id, { actionDone: !k.actionDone });
+                        setK({ ...k, actionDone: !k.actionDone });
+                      }}
+                      style={[styles.action, { backgroundColor: k.actionDone ? t.accentSoft : t.card, borderColor: k.actionDone ? t.accent : t.border }]}>
+                      <View style={[styles.box, { borderColor: t.accent, backgroundColor: k.actionDone ? t.accent : 'transparent' }]}>
+                        {k.actionDone && <Icon name="check" size={16} color={t.accentText} />}
                       </View>
-                      <TranslationText lang={analysis.lang} size={15} style={{ flex: 1 }}>{l}</TranslationText>
-                    </View>
-                  ))}
-                </Card>
-
-                <SectionTitle>Act on it this week</SectionTitle>
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: !!k.actionDone }}
-                  onPress={() => {
-                    updateSaved(k.id, { actionDone: !k.actionDone });
-                    setK({ ...k, actionDone: !k.actionDone });
-                  }}
-                  style={[styles.action, { backgroundColor: k.actionDone ? t.accentSoft : t.card, borderColor: k.actionDone ? t.accent : t.border }]}>
-                  <View style={[styles.box, { borderColor: t.accent, backgroundColor: k.actionDone ? t.accent : 'transparent' }]}>
-                    {k.actionDone && <Icon name="check" size={16} color={t.accentText} />}
-                  </View>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <TranslationText lang={analysis.lang} size={16}>{analysis.action}</TranslationText>
-                    <Text style={{ color: t.muted, fontSize: 12 }}>{k.actionDone ? 'Done, alhamdulillah' : 'Tap when you have done it'}</Text>
-                  </View>
-                </Pressable>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <TranslationText lang={analysis.lang} size={16}>{analysis.action}</TranslationText>
+                        <Text style={{ color: t.muted, fontSize: 12 }}>{k.actionDone ? 'Done, alhamdulillah' : 'Tap when you have done it'}</Text>
+                      </View>
+                    </Pressable>
+                  </>
+                ) : null}
 
                 <SectionTitle>Reflect</SectionTitle>
                 <Card style={{ gap: 12 }}>
@@ -158,8 +276,8 @@ export default function NotesScreen() {
                   ))}
                   <TextInput
                     value={note}
-                    onChangeText={setNote}
-                    onBlur={() => updateSaved(k.id, { note })}
+                    onChangeText={typeNote}
+                    onBlur={saveNote}
                     multiline
                     placeholder="Write your own notes…"
                     placeholderTextColor={t.faint}
@@ -175,11 +293,13 @@ export default function NotesScreen() {
                     <Text style={{ color: t.muted }}>Ayat and points on this topic →</Text>
                   </Card>
                 )}
-                <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
-                  {analysis.source === 'claude'
-                    ? 'Notes written by AI from the transcript. Check anything important with your imam.'
-                    : 'Quick notes made on this device from the translation and the verses quoted. With an internet connection the app writes a fuller summary.'}
-                </Text>
+                {(analysis.summary || analysis.lessons.length > 0) && (
+                  <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
+                    {analysis.source === 'claude'
+                      ? 'Notes written by AI from the transcript. Check anything important with your imam.'
+                      : 'Quick notes made on this device from the translation and the verses quoted. With an internet connection the app writes a fuller summary.'}
+                  </Text>
+                )}
               </>
             )}
           </>

@@ -1,4 +1,4 @@
-import { API_URL } from './config';
+import { API_URL, HAS_SERVER } from './config';
 
 // Translates one line of khutbah speech that is not a Qur'an verse or a known
 // khutbah formula (those have verified translations on the device). In the
@@ -15,6 +15,8 @@ let caps: { at: number; value: Promise<{ translate: boolean; notes: boolean; mem
 
 /** What the khutbah server can do (asked once a minute), so the app doesn't send work it can't take. */
 function capabilities() {
+  // No server at all (the published web app): nothing to ask.
+  if (!HAS_SERVER) return Promise.resolve(null);
   if (!caps || Date.now() - caps.at > 60_000) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 4000);

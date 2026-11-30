@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
-import { Pressable, Share, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { pickTranslation, useSettings } from '@/lib/languages';
+import { shareText as share, SHARE_NOTE } from '@/lib/share';
 import { useTheme } from '@/lib/theme';
 import { Icon } from './icon';
 import { Star } from './pattern';
@@ -27,12 +28,23 @@ type Props = {
 /**
  * One line of a khutbah, verse or dua: Arabic on top, the reader's
  * translation in full underneath, like a Qur'an reader.
+ *
+ * Memoized so a long surah doesn't re-render every mounted row on each scroll or
+ * audio tick: give it a stable onPress, and memoize footer and actions.
  */
-export function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onPress, shareText, footer, actions }: Props) {
+export const VerseRow = memo(function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onPress, shareText, footer, actions }: Props) {
   const t = useTheme();
   const { language, settings } = useSettings();
   const { text, fallback } = pickTranslation(tr, language.code);
   const translationLang = fallback ? 'en' : language.code;
+  const [note, setNote] = useState<string | null>(null);
+
+  // "Copied" and the like only need to be read once.
+  useEffect(() => {
+    if (!note) return;
+    const timer = setTimeout(() => setNote(null), 3000);
+    return () => clearTimeout(timer);
+  }, [note]);
 
   const body = (
     <View style={[styles.row, { backgroundColor: active ? t.accentSoft : shaded ? t.cardAlt : t.card, borderBottomColor: t.border, opacity: dimmed ? 0.55 : 1 }]}>
@@ -55,12 +67,17 @@ export function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onP
           <View style={styles.footerMain}>{footer}</View>
           {actions}
           {shareText && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Share" hitSlop={8} onPress={() => Share.share({ message: shareText }).catch(() => {})} style={styles.share}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Share" hitSlop={8} onPress={() => share(shareText).then((r) => setNote(SHARE_NOTE[r]))} style={styles.share}>
               <Icon name="share" size={18} color={t.muted} />
             </Pressable>
           )}
         </View>
       )}
+      {note ? (
+        <Text aria-live="polite" style={[styles.note, { color: t.muted }]}>
+          {note}
+        </Text>
+      ) : null}
     </View>
   );
 
@@ -71,7 +88,7 @@ export function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onP
   ) : (
     body
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: { paddingHorizontal: 18, paddingVertical: 18, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -82,4 +99,5 @@ const styles = StyleSheet.create({
   footer: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 },
   footerMain: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   share: { padding: 4 },
+  note: { fontSize: 13, textAlign: 'right' },
 });

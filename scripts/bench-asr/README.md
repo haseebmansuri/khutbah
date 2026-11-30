@@ -28,6 +28,9 @@ Nothing here changes the app. The Listen screen code is only read, never edited.
 | `end-eval.mjs` | Phase D: replays the timed Whisper transcripts through end-of-khutbah detection; when listening would stop |
 | `chrome/e2e-listen.mjs` | The real Listen screen fed a real recording through its microphone path; checks continuous listening, auto-stop, fragments, verse cards and errors; screenshots |
 | `chrome/screens.mjs` | Responsive check of every screen at six window sizes: horizontal overflow, cut-off bottom controls, page errors |
+| `chrome/nav-check.mjs` | Links from Home (the `/khutbah/` base path), the calendar grid (months, special days, daylight saving) and the qibla compass driven by simulated phone sensors (Android, iPhone, denied, no compass) |
+| `chrome/listen-check.mjs` | The Listen screen with a fake recogniser (phone microphone released, repeated finals, short fragments, stall restart) and the sample (read aloud, save on leave/stop/error, pause length, diagnostics, fonts, view switch, text size, Copy, opt-in harakat) |
+| `vowel-check.mjs` | A vowelled formula is shown only when the imam said it word for word (no added و or ال) |
 | `chrome/serve-dist.mjs` | Serves a static `expo export -p web` build (port 8090) for long tests that hot reload must not disturb |
 | `segments.mjs` | Picks the start, middle and end reference segments (about 100 s each) and cuts listening clips |
 | `refs/` | Reference transcripts to correct by hand (plain text) |
@@ -65,6 +68,8 @@ node chrome/serve-dist.mjs &        # static build on :8090; the demo server mus
 APP_URL=http://localhost:8090 node chrome/e2e-listen.mjs juma phone       # ~7 min, real time
 APP_URL=http://localhost:8090 node chrome/e2e-listen.mjs emotional wide   # ~27 min
 node chrome/screens.mjs http://localhost:8090                             # every screen, six sizes
+node chrome/nav-check.mjs http://localhost:8096/khutbah                  # links, calendar, compass (Pages-style build)
+node chrome/listen-check.mjs http://localhost:8096/khutbah               # Listen behaviour; add "quick" to skip the 25 s stall test
 ```
 
 Any step takes file ids to limit it, e.g. `node chrome/run.mjs juma`.

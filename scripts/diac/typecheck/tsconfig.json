@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "lib": ["DOM", "ESNext"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "target": "ESNext",
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  "files": ["stubs.d.ts", "../../../app/src/lib/tashkeel/index.ts", "../../../app/src/lib/tashkeel/encode.ts", "../../../app/src/lib/tashkeel/check.ts"]
+}

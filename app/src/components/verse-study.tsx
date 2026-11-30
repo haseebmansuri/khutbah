@@ -90,7 +90,8 @@ export function StudyToggle({ verseKey, label }: { verseKey: string; label?: str
   const [open, setOpen] = useState(false);
   return (
     <View style={{ gap: 8 }}>
-      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={[styles.toggle, { borderColor: t.accent, backgroundColor: open ? t.accentSoft : 'transparent' }]}>
+      {/* aria-expanded, not accessibilityState: react-native-web only passes the aria form to the DOM. */}
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" aria-expanded={open} style={[styles.toggle, { borderColor: t.accent, backgroundColor: open ? t.accentSoft : 'transparent' }]}>
         <Icon name="learn" size={15} color={t.accent} />
         <Text style={{ color: t.accent, fontWeight: '700', fontSize: 13 }}>{label ?? T('Words & tafseer')}</Text>
         <Icon name="down" size={14} color={t.accent} />

@@ -1,12 +1,52 @@
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type PermissionResponse } from 'expo-camera';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Text } from '@/components/text';
 
 import { api } from '@/lib/api';
 import { parseSessionCode } from '@/lib/session-code';
 import { useTheme } from '@/lib/theme';
+
+/**
+ * Asks for the camera, and says plainly when it can't be used. A browser that
+ * has blocked it never shows the prompt again, so tapping "Allow camera" would
+ * otherwise do nothing at all.
+ */
+function CameraPrompt({ permission, request }: { permission: PermissionResponse | null; request: () => Promise<PermissionResponse> }) {
+  const t = useTheme();
+  const [asked, setAsked] = useState(false);
+  // Web always reports canAskAgain, but "denied" there means the browser won't ask.
+  const blocked = permission?.status === 'denied' && (asked || Platform.OS === 'web' || !permission.canAskAgain);
+  // Only the phone's Settings can lift a permanent "don't ask again".
+  const toSettings = blocked && Platform.OS !== 'web' && !permission?.canAskAgain;
+  const ask = () => {
+    setAsked(true);
+    request().catch(() => {});
+  };
+  return (
+    <View style={styles.center}>
+      <View aria-live="polite" style={{ alignItems: 'center', gap: 6, marginBottom: 12 }}>
+        <Text style={{ color: t.text, textAlign: 'center', fontWeight: blocked ? '700' : '400' }}>
+          {blocked ? 'The camera is blocked.' : 'Scan the QR code shown at your mosque.'}
+        </Text>
+        {blocked && (
+          <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>
+            {Platform.OS === 'web'
+              ? 'Allow camera access for this site in your browser settings, then try again. Or type the code below.'
+              : 'Allow camera access for this app in your phone’s Settings. Or type the code below.'}
+          </Text>
+        )}
+      </View>
+      <Pressable
+        onPress={toSettings ? () => Linking.openSettings().catch(() => {}) : ask}
+        accessibilityRole="button"
+        style={[styles.button, { backgroundColor: t.accent }]}>
+        <Text style={{ color: t.accentText, fontWeight: '700' }}>{toSettings ? 'Open Settings' : blocked ? 'Try again' : 'Allow camera'}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function Join() {
   const t = useTheme();
@@ -41,14 +81,7 @@ export default function Join() {
             onBarcodeScanned={({ data }) => join(data)}
           />
         ) : (
-          <View style={styles.center}>
-            <Text style={{ color: t.text, textAlign: 'center', marginBottom: 12 }}>
-              Scan the QR code shown at your mosque.
-            </Text>
-            <Pressable onPress={requestPermission} style={[styles.button, { backgroundColor: t.accent }]}>
-              <Text style={{ color: t.accentText, fontWeight: '700' }}>Allow camera</Text>
-            </Pressable>
-          </View>
+          <CameraPrompt permission={permission} request={requestPermission} />
         )}
       </View>
 
@@ -68,7 +101,7 @@ export default function Join() {
           onSubmitEditing={() => join(code)}
           style={[styles.input, { color: t.text, borderColor: t.border, backgroundColor: t.card }]}
         />
-        <Pressable onPress={() => join(code)} style={[styles.button, { backgroundColor: t.accent }]}>
+        <Pressable onPress={() => join(code)} accessibilityRole="button" style={[styles.button, { backgroundColor: t.accent }]}>
           <Text style={{ color: t.accentText, fontWeight: '700' }}>Join</Text>
         </Pressable>
       </View>
@@ -83,6 +116,7 @@ const styles = StyleSheet.create({
   cameraBox: { aspectRatio: 1, borderRadius: 18, overflow: 'hidden', borderWidth: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   row: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 18, letterSpacing: 2, minHeight: 48 },
+  // minWidth 0: a web input keeps its built-in width otherwise and pushes Join off a 320 px screen.
+  input: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, fontSize: 18, letterSpacing: 2, minHeight: 48 },
   button: { borderRadius: 12, paddingHorizontal: 20, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
 });

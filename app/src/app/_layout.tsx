@@ -4,7 +4,7 @@ import { DMSans_400Regular, DMSans_500Medium, DMSans_700Bold } from '@expo-googl
 import { Marcellus_400Regular } from '@expo-google-fonts/marcellus';
 import { NotoNastaliqUrdu_400Regular } from '@expo-google-fonts/noto-nastaliq-urdu';
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, useSegments, type ErrorBoundaryProps } from 'expo-router';
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Pressable, useColorScheme, View } from 'react-native';
@@ -14,11 +14,15 @@ import { ReminderSync } from '@/components/reminder-sync';
 import { Display, Text } from '@/components/text';
 import { useT } from '@/lib/i18n';
 import { SettingsProvider, useSettings } from '@/lib/languages';
+import { setConsent, setContext, setRoute, startTelemetry, trackError } from '@/lib/telemetry';
 import { fonts, useTheme } from '@/lib/theme';
+
+startTelemetry();
 
 /** Shown instead of a blank screen if a screen crashes. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const t = useTheme();
+  useEffect(() => trackError(error, 'screen-crash'), [error]);
   return (
     <View style={{ flex: 1, backgroundColor: t.background, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 12 }}>
       <Icon name="alert" size={36} color={t.gold} />
@@ -39,24 +43,42 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/**
+ * Takes the place of the back arrow when a screen was opened by a link or a
+ * reload: there is nothing to go back to and no tab bar, so without it the
+ * listener would be stuck (in a home-screen app there is no browser back).
+ */
+function HomeButton() {
+  const t = useTheme();
+  const T = useT();
+  return (
+    <Pressable onPress={() => router.replace('/')} accessibilityRole="button" accessibilityLabel={T('Home')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8 }}>
+      <Icon name="home" size={20} color={t.accent} />
+      <Text style={{ color: t.accent, fontWeight: '700' }}>{T('Home')}</Text>
+    </Pressable>
+  );
+}
+
 function AppStack() {
   const t = useTheme();
   const T = useT();
   return (
     <Stack
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
         headerStyle: { backgroundColor: t.background },
         headerTintColor: t.accent,
         headerTitleStyle: { fontFamily: fonts.display, fontSize: 20, color: t.text },
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         contentStyle: { backgroundColor: t.background },
-      }}>
+        // With history, keep the normal back arrow; without it, offer Home.
+        headerLeft: navigation.canGoBack() ? undefined : () => <HomeButton />,
+      })}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false, title: T('Home') }} />
       <Stack.Screen name="join" options={{ title: T('Join live khutbah'), presentation: 'modal' }} />
       <Stack.Screen name="listen" options={{ title: T('Listen with my phone') }} />
       <Stack.Screen name="live/[code]" options={{ title: T('Live') }} />
-      <Stack.Screen name="khutbah/[id]" options={{ title: '' }} />
+      <Stack.Screen name="recorded/[id]" options={{ title: '' }} />
       <Stack.Screen name="library/[slug]" options={{ title: '' }} />
       <Stack.Screen name="duas/[slug]" options={{ title: '' }} />
       <Stack.Screen name="quran/[n]" options={{ title: '' }} />
@@ -75,14 +97,30 @@ function AppStack() {
   );
 }
 
-/** Sends first-time users to the welcome screen. Links straight into a live khutbah skip it. */
+/** Background diagnostics: the listener's consent and setup, and which screen is open. Shows nothing. */
+function Diagnostics() {
+  const { settings } = useSettings();
+  const path = usePathname();
+  useEffect(() => setConsent({ diagnostics: settings.diagnostics, text: settings.shareText }), [settings.diagnostics, settings.shareText]);
+  useEffect(() => setContext({ lang: settings.language, textSize: settings.textSize }), [settings.language, settings.textSize]);
+  useEffect(() => setRoute(path), [path]);
+  return null;
+}
+
+/**
+ * Sends first-time users to the welcome screen. Links straight into a live
+ * khutbah skip it. A shared link to a tab (say /quran) is passed along as
+ * `next`, so the welcome ends on the page they opened instead of Home.
+ */
 function FirstRun() {
   const { ready, settings } = useSettings();
   const segments = useSegments() as string[];
+  const path = usePathname();
   const atHome = segments[0] === '(tabs)' || segments.length === 0;
   useEffect(() => {
-    if (ready && !settings.onboarded && atHome) router.replace('/welcome');
-  }, [ready, settings.onboarded, atHome]);
+    if (!ready || settings.onboarded || !atHome) return;
+    router.replace(path && path !== '/' ? { pathname: '/welcome', params: { next: path } } : '/welcome');
+  }, [ready, settings.onboarded, atHome, path]);
   return null;
 }
 
@@ -107,6 +145,7 @@ export default function RootLayout() {
       <SettingsProvider>
         <StatusBar style="auto" />
         <FirstRun />
+        <Diagnostics />
         <ReminderSync />
         <AppStack />
       </SettingsProvider>

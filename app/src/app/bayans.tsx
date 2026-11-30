@@ -8,6 +8,9 @@ import { Chip, column, ExternalLink, SectionTitle } from '@/components/ui';
 import { BAYAN_TOPICS, bayanSearchUrl, SCHOLARS, topicSearchUrl } from '@/lib/content/bayans';
 import { radius, shadow, useTheme } from '@/lib/theme';
 
+/** "Mufti Ismail Menk" → "Ismail Menk": the name without titles, so given names are never cut. */
+const shortName = (name: string) => name.replace(/^((Mufti|Maulana|Mawlana|Dr|Shaykh|Sheikh|Imam|Ustadh)\.?\s+)+/i, '');
+
 export default function Bayans() {
   const t = useTheme();
   const [topicSlug, setTopicSlug] = useState<string | null>(null);
@@ -46,11 +49,11 @@ export default function Bayans() {
               </View>
             </View>
             <Text style={{ color: t.text, lineHeight: 21 }}>{s.known}</Text>
-            <ExternalLink href={bayanSearchUrl(s, topic)}>{topic ? `${topic.title} by ${s.name.split(' ').slice(-2).join(' ')} ↗` : 'Watch bayans ↗'}</ExternalLink>
+            <ExternalLink href={bayanSearchUrl(s, topic)}>{topic ? `${topic.title} by ${shortName(s.name)} ↗` : 'Watch bayans ↗'}</ExternalLink>
           </View>
         ))}
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18, marginTop: 8 }}>
-          Scholars from different schools of thought are listed to help you find talks; this is not an endorsement of every view. Mosques that use the app can publish their own bayans here, tagged by topic.
+          Scholars from different schools of thought are listed to help you find talks; this is not an endorsement of every view. Each link opens a YouTube search, so the videos come from YouTube, not from this app.
         </Text>
       </View>
     </ScrollView>
