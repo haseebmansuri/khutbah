@@ -44,6 +44,8 @@ const DUPLICATE_MIN_WORDS = 4;
 const MAX_SENTENCE_WORDS = 45;
 /** A recogniser session shorter than this that heard nothing counts as a failed start (for back-off). */
 const QUICK_FAIL_MS = 2000;
+/** Starts that throw this many times in a row (about a minute of retries) end listening with a message. */
+const MAX_START_FAILS = 25;
 
 type Alt = { transcript: string };
 type Recognition = {
@@ -276,11 +278,33 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       /* already ended */
     }
     setTimeout(() => {
-      if (wanted && rec === r && !retryTimer) {
-        rec = null;
-        begin();
-      }
+      // Not while waiting for the page to come back: that start is already arranged.
+      if (wanted && rec === r && !retryTimer && !offVisible) schedule(0);
     }, 1500);
+  };
+
+  /**
+   * Starts a fresh recogniser after `wait` ms. A start that throws (e.g. on the
+   * way back from the background) is retried with back-off, so listening never
+   * stops silently; only many failures in a row end it, with a message.
+   */
+  let startFails = 0;
+  const schedule = (wait: number) => {
+    if (retryTimer) clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (!wanted) return;
+      try {
+        begin();
+      } catch (e) {
+        rec = null;
+        startFails += 1;
+        h.issue?.('start-failed');
+        if (startFails >= MAX_START_FAILS) return finish(`Speech recognition couldn’t start again (${(e as Error)?.message ?? e}). Tap Start to try again.`);
+        h.status?.('reconnecting');
+        schedule(Math.min(3000, 250 * 2 ** startFails));
+      }
+    }, wait);
   };
 
   /** In the background the browser stopped listening: start again when the page is back. */
@@ -292,12 +316,12 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       offVisible?.();
       offVisible = null;
       hiddenStop = false;
-      if (wanted && !retryTimer) begin();
+      if (wanted && !retryTimer) schedule(0);
     };
     // The end can arrive after the listener is already back: start again at once.
     if (!pageHidden()) {
       hiddenStop = false;
-      retryTimer = setTimeout(begin, 0);
+      schedule(0);
       return;
     }
     document.addEventListener('visibilitychange', on);
@@ -307,6 +331,16 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   const begin = () => {
     retryTimer = null;
     if (!wanted) return;
+    // Never two recognisers at once: one left running would hold the phone's microphone.
+    const old = rec;
+    rec = null;
+    if (old) {
+      try {
+        (old.abort ?? old.stop).call(old);
+      } catch {
+        /* already ended */
+      }
+    }
     const r = new Ctor();
     rec = r;
     finals = [];
@@ -383,16 +417,10 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       // Short and capped: every second of waiting is a second of the khutbah not heard.
       const wait = quickFails ? Math.min(3000, 250 * 2 ** quickFails) : 0;
       if (wait) h.status?.('reconnecting');
-      retryTimer = setTimeout(() => {
-        try {
-          begin();
-        } catch {
-          h.status?.('reconnecting');
-          retryTimer = setTimeout(begin, 2000);
-        }
-      }, wait);
+      schedule(wait);
     };
     r.start();
+    startFails = 0;
   };
 
   // Watchdog: a recogniser that silently stops sending results while the imam is still speaking.

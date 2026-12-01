@@ -76,8 +76,18 @@ export default function Live() {
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const save = async (finals: Segment[]) => {
-    if (savedId || !finals.length) return savedId;
+  // Stop and the automatic save at the end can both ask to save: the khutbah is saved once.
+  const saving = useRef<Promise<string | null> | null>(null);
+  const save = (finals: Segment[]): Promise<string | null> => {
+    if (saving.current) return saving.current;
+    if (savedId || !finals.length) return Promise.resolve(savedId);
+    saving.current = saveOnce(finals).catch((e) => {
+      saving.current = null;
+      throw e;
+    });
+    return saving.current;
+  };
+  const saveOnce = async (finals: Segment[]) => {
     const end = Date.now();
     // The saved length leaves out pauses, like the clock on screen.
     const pauses = pausedFor.current.total + (live.paused ? end - pausedFor.current.since : 0);
@@ -105,7 +115,7 @@ export default function Live() {
 
   // A khutbah that ends on its own is saved automatically.
   useEffect(() => {
-    if (live.status === 'ended' && live.finals.length && !savedId) save(live.finals);
+    if (live.status === 'ended' && live.finals.length && !savedId) save(live.finals).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.status]);
 

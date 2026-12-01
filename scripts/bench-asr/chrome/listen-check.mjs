@@ -2,7 +2,8 @@
 // place of the browser's) makes the listener's logic testable word by word: repeated
 // finals, short fragments, a stalled recogniser, and the microphone on phones. The sample
 // khutbah checks read-aloud, leaving mid-khutbah, early stop, pauses, diagnostics, fonts,
-// the Both/Arabic/Translation switch, text size and Copy.
+// the Both/Arabic/Translation switch, text size and Copy; starts that throw on the way back
+// from the background; and a live khutbah paused then stopped, saved once.
 //   node chrome/listen-check.mjs [base=http://localhost:8081]   (the Expo dev server)
 //   add "quick" to skip the 25-second stall test
 import { chromium } from 'playwright-core';
@@ -29,6 +30,11 @@ function fakeRecognition() {
       window.__recs.push(this);
     }
     start() {
+      // window.__failStarts: the next n starts throw, as Chrome can on the way back from the background.
+      if (window.__failStarts > 0) {
+        window.__failStarts--;
+        throw new DOMException('recognition has already started', 'InvalidStateError');
+      }
       this.started = true;
     }
     stop() {
@@ -43,6 +49,11 @@ function fakeRecognition() {
       }, 10);
     }
   }
+  /** Recognisers that were started and have not ended: never more than one. */
+  window.__live = () => window.__recs.filter((r) => r.started && !r.stopped && !r.aborted && !r.ended).length;
+  // The test hides and shows the page with window.__vis.
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => window.__vis ?? 'visible' });
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => (window.__vis ?? 'visible') === 'hidden' });
   window.webkitSpeechRecognition = FakeRec;
   window.SpeechRecognition = FakeRec;
   /** Sends results to the newest recogniser: [[text, isFinal], ...] from index 0. */
@@ -259,6 +270,61 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   await page.waitForTimeout(11000); // telemetry flushes every 10 s
   const names = events.map((e) => `${e.name}${e.props?.endedBy ? `:${e.props.endedBy}` : ''}`);
   ok(names.includes('listen.end:sample-end'), 'a session paused and resumed still reports its end', names.filter((x) => x.startsWith('listen')).join(', ') || '(no events: is the API URL set?)');
+  await ctx.close();
+}
+
+// ---- Back from the background: a start that throws is retried; never two recognisers at once
+{
+  const { ctx, page, errors } = await open({ ua: ANDROID, init: [fakeRecognition] });
+  await page.goto(`${BASE}/listen`);
+  await page.getByRole('button', { name: 'Start listening' }).click();
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.__emit([['ان الحمد لله نحمده ونستعينه ونستغفره', true]]));
+  await page.waitForTimeout(1500);
+  // The phone goes to the background; the browser refuses the microphone and ends the recogniser.
+  await page.evaluate(() => {
+    window.__vis = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+    const r = window.__recs.at(-1);
+    r.onerror?.({ error: 'network' });
+    r.ended = true;
+    r.onend?.();
+  });
+  await page.waitForTimeout(500);
+  const whileHidden = await page.evaluate(() => window.__live());
+  ok(whileHidden === 0, 'background: no recogniser is started while the page is hidden', `${whileHidden} running`);
+  // Back in front, the first two starts throw.
+  await page.evaluate(() => {
+    window.__failStarts = 2;
+    window.__vis = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(3000);
+  const st = await page.evaluate(() => ({ live: window.__live(), total: window.__recs.length, left: window.__failStarts }));
+  ok(st.left === 0 && st.live === 1, 'back in front: starts that throw are retried until one runs', `${st.total} made, ${st.live} running`);
+  await page.evaluate(() => window.__emit([['عباد الله اوصيكم ونفسي بتقوى الله', true]]));
+  await page.waitForTimeout(1500);
+  // (a known formula is shown vowelled, so compare letters only)
+  const plain = (await arabicParagraph(page)).replace(/[\u064B-\u065F\u0670]/g, '').replace(/[\u0622\u0623\u0625]/g, '\u0627');
+  ok(/اوصيكم/.test(plain), 'and words are heard again after the retries', plain.slice(-40));
+  ok(errors.length === 0, 'no page errors', errors.join(' | '));
+  await ctx.close();
+}
+
+// ---- Live khutbah: Pause then Stop saves it once
+{
+  const { ctx, page, errors } = await open();
+  await page.goto(`${BASE}/live/DEMO01`);
+  // The first finished sentence (with its translation) comes after about 12 s.
+  await page.getByText(/all praise is for Allah/).first().waitFor({ timeout: 45000 });
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.waitForTimeout(1500);
+  await page.getByRole('button', { name: 'Stop and save' }).click();
+  await page.waitForTimeout(2500);
+  const list = await saved(page);
+  ok(list.length === 1 && list[0]?.source === 'live', 'live: Pause then Stop saves the khutbah once', `${list.length} saved`);
+  ok(/\/notes\//.test(page.url()), 'live: Stop opens the saved notes', page.url());
+  ok(errors.length === 0, 'no page errors', errors.join(' | '));
   await ctx.close();
 }
 

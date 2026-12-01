@@ -292,6 +292,16 @@ export function upcomingDays(from = new Date(), horizon = 370): Upcoming[] {
 }
 
 /**
+ * When an upcoming day is, in English (the calendar pages): "Now" only inside a
+ * period of several days, so a one-day Eid reads "Today", and tomorrow is never "In 1 days".
+ * Home and the Jumu‘ah tab use the same rule in the listener's language.
+ */
+export function whenLabel(u: Upcoming) {
+  if (u.ongoing && (u.day.days ?? 1) > 1) return 'Now';
+  return u.inDays === 0 ? 'Today' : u.inDays === 1 ? 'Tomorrow' : `In ${u.inDays} days`;
+}
+
+/**
  * The coming Jumu‘ah. On Friday it is today until about an hour after the
  * jama‘at (`jumuahTime`, "HH:MM"; 15:00 if it can't be read), then next week.
  */

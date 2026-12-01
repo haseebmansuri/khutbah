@@ -6,19 +6,10 @@ import { Icon } from '@/components/icon';
 import { PassageRows, VerseList } from '@/components/passage';
 import { Text } from '@/components/text';
 import { column, SectionTitle } from '@/components/ui';
-import { HIJRI_MONTHS, JUMUAH_TOPICS, MOON_NOTE, SPECIAL_DAYS, upcomingDays, type Upcoming } from '@/lib/content/calendar';
+import { HIJRI_MONTHS, JUMUAH_TOPICS, MOON_NOTE, SPECIAL_DAYS, upcomingDays, whenLabel } from '@/lib/content/calendar';
 import { useT } from '@/lib/i18n';
 import { radius, useTheme } from '@/lib/theme';
 import { NotFound } from '../+not-found';
-
-/**
- * Same rule as Home: "Now" only inside a period of several days, so a one-day
- * Eid reads "Today", and tomorrow is never "In 1 days". English like the rest of this page.
- */
-function whenLabel(u: Upcoming) {
-  if (u.ongoing && (u.day.days ?? 1) > 1) return 'Now';
-  return u.inDays === 0 ? 'Today' : u.inDays === 1 ? 'Tomorrow' : `In ${u.inDays} days`;
-}
 
 function Bullets({ items, icon = 'check' }: { items: string[]; icon?: 'check' | 'mic' }) {
   const t = useTheme();

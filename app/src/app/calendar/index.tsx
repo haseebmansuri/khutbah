@@ -6,7 +6,7 @@ import { ScreenHero } from '@/components/hero';
 import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Card, column, ListRow, SectionTitle } from '@/components/ui';
-import { HIJRI_MONTHS, MOON_NOTE, SPECIAL_DAYS, toHijri, upcomingDays, type SpecialDay } from '@/lib/content/calendar';
+import { HIJRI_MONTHS, MOON_NOTE, SPECIAL_DAYS, toHijri, upcomingDays, whenLabel, type SpecialDay } from '@/lib/content/calendar';
 import { radius, useTheme } from '@/lib/theme';
 
 // The Islamic (Hijri) calendar: a month grid with the Gregorian date of every
@@ -152,7 +152,7 @@ export default function CalendarScreen() {
             <ListRow
               key={u.day.slug}
               title={u.day.title}
-              subtitle={`${u.ongoing ? 'Now' : u.inDays === 0 ? 'Today' : `In ${u.inDays} days`} · ${u.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · ${u.day.day} ${HIJRI_MONTHS[u.day.month - 1].name}`}
+              subtitle={`${whenLabel(u)} · ${u.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · ${u.day.day} ${HIJRI_MONTHS[u.day.month - 1].name}`}
               last={i === upcoming.length - 1}
               onPress={() => open(u.day)}
             />
