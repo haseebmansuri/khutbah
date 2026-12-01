@@ -29,6 +29,7 @@ Nothing here changes the app. The Listen screen code is only read, never edited.
 | `chrome/e2e-listen.mjs` | The real Listen screen fed a real recording through its microphone path; checks continuous listening, auto-stop, fragments, verse cards and errors; screenshots |
 | `chrome/screens.mjs` | Responsive check of every screen at six window sizes: horizontal overflow, cut-off bottom controls, page errors |
 | `chrome/nav-check.mjs` | Links from Home (the `/khutbah/` base path), the calendar grid (months, special days, daylight saving) and the qibla compass driven by simulated phone sensors (Android, iPhone, denied, no compass) |
+| `chrome/broadcast-check.mjs` | A mosque broadcast end to end: dashboard (profile, directory link, timings), imam console with a fake recogniser, a listener's phone and the TV at once (formula, verse, own words), pause, end and the saved notes, the masjid's "live now", the poster, the khutbah library, credits, sign-in. Needs the demo server on :4000 |
 | `chrome/listen-check.mjs` | The Listen screen with a fake recogniser (phone microphone released, repeated finals, short fragments, stall restart) and the sample (read aloud, save on leave/stop/error, pause length, diagnostics, fonts, view switch, text size, Copy, opt-in harakat) |
 | `vowel-check.mjs` | A vowelled formula is shown only when the imam said it word for word (no added و or ال) |
 | `chrome/serve-dist.mjs` | Serves a static `expo export -p web` build (port 8090) for long tests that hot reload must not disturb |
@@ -70,6 +71,7 @@ APP_URL=http://localhost:8090 node chrome/e2e-listen.mjs emotional wide   # ~27 
 node chrome/screens.mjs http://localhost:8090                             # every screen, six sizes
 node chrome/nav-check.mjs http://localhost:8096/khutbah                  # links, calendar, compass (Pages-style build)
 node chrome/listen-check.mjs http://localhost:8096/khutbah               # Listen behaviour; add "quick" to skip the 25 s stall test
+node chrome/broadcast-check.mjs http://localhost:8096/khutbah            # mosque broadcast: console, phone, TV, directory (demo server on :4000)
 ```
 
 Any step takes file ids to limit it, e.g. `node chrome/run.mjs juma`.

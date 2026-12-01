@@ -176,6 +176,12 @@ export default function SettingsScreen() {
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
           Khutbah translations are produced by machine and marked as such until a scholar reviews them. For rulings, ask a qualified scholar.
         </Text>
+        <Pressable onPress={() => router.push('/credits')} accessibilityRole="link" style={{ paddingVertical: 4 }}>
+          <Text style={{ color: t.accent, fontWeight: '700' }}>All sources and licences →</Text>
+        </Pressable>
+        <Pressable onPress={() => router.push('/mosque')} accessibilityRole="link" style={{ paddingVertical: 4 }}>
+          <Text style={{ color: t.accent, fontWeight: '700' }}>For masjids: the mosque dashboard →</Text>
+        </Pressable>
       </View>
 
       <Text style={{ color: t.faint, fontSize: 12, textAlign: 'center', marginTop: 18 }}>

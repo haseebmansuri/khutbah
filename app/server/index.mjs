@@ -9,10 +9,12 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
-import { textKey } from './arabic.mjs';
+import { activeSessions, adminOk, createSession, hasSession, joinConsole, joinListener, sessionHistory } from './broadcast.mjs';
 import * as claude from './claude.mjs';
-import { notesKey, recall, recallNotes, remember, rememberNotes, stats } from './db.mjs';
+import { notesKey, recallNotes, rememberNotes, stats } from './db.mjs';
+import { listProfiles, putProfile } from './profiles.mjs';
 import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
+import { translateText } from './translate.mjs';
 
 const PORT = Number(process.env.PORT ?? 4000);
 const khutbah = JSON.parse(readFileSync(new URL('./data/demo-khutbah.json', import.meta.url)));
@@ -63,19 +65,9 @@ async function translateRoute(req, res) {
   const languageName = str(b.languageName, 60);
   const from = str(b.from, 30) || 'Arabic';
   if (!text || !lang || !languageName) return json(res, 400, { error: 'text, lang and languageName are needed' });
-  const key = `${from}:${textKey(text, from)}`;
-  const memo = recall(key, lang);
-  if (memo) return json(res, 200, { text: memo.text, source: 'memory' });
-  if (!claude.available()) return json(res, 503, { error: 'no translation model: add ANTHROPIC_API_KEY to app/.env' });
   const context = Array.isArray(b.context) ? b.context.slice(-4).map((c) => str(c, 600)) : [];
-  try {
-    const out = await claude.translate({ text, languageName, from, context });
-    if (!out) return json(res, 502, { error: 'the model declined this line' });
-    remember(key, lang, out, claude.MODEL);
-    return json(res, 200, { text: out, source: 'model' });
-  } catch {
-    return json(res, 502, { error: 'translation failed' });
-  }
+  const out = await translateText({ text, lang, languageName, from, context });
+  return out.text ? json(res, 200, out) : json(res, out.status, { error: out.error });
 }
 
 // POST /api/notes {lines: [{ar, tr?, verses?}], lang, languageName}
@@ -132,7 +124,7 @@ const server = createServer(async (req, res) => {
   let m;
 
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
+    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-allow-headers': 'content-type, x-admin-token' });
     return res.end();
   }
   // Diagnostics from apps (sent as text/plain or JSON; navigator.sendBeacon can't set headers).
@@ -165,6 +157,23 @@ const server = createServer(async (req, res) => {
     if (path === '/api/capabilities') return json(res, 200, { translate: claude.available(), notes: claude.available(), model: claude.status(), memory: stats() });
     if (path === '/api/translate' && req.method === 'POST') return await translateRoute(req, res);
     if (path === '/api/notes' && req.method === 'POST') return await notesRoute(req, res);
+    // Mosque live sessions (broadcast.mjs). Starting one and the history need ADMIN_TOKEN when it is set.
+    // A plain yes/no (200 either way): asking whether you are signed in is not an error.
+    if (path === '/api/admin/check') return json(res, 200, { ok: adminOk(req), open: !process.env.ADMIN_TOKEN });
+    if (path === '/api/live-sessions' && req.method === 'POST') {
+      if (!adminOk(req)) return json(res, 401, { error: 'wrong admin token' });
+      const out = createSession(await body(req));
+      return out.error ? json(res, out.status, { error: out.error }) : json(res, 201, out);
+    }
+    if (path === '/api/live-sessions') return json(res, 200, activeSessions());
+    // Masjid timings for the directory (profiles.mjs): everyone reads, the masjid writes.
+    if (path === '/api/masjid-profiles') return json(res, 200, listProfiles());
+    if ((m = path.match(/^\/api\/masjid-profiles\/([\w-]+)$/)) && req.method === 'PUT') {
+      if (!adminOk(req)) return json(res, 401, { error: 'wrong admin token' });
+      const out = putProfile(m[1], await body(req));
+      return out.error ? json(res, out.status, { error: out.error }) : json(res, 200, out.profile);
+    }
+    if (path === '/api/live-sessions/history') return adminOk(req) ? json(res, 200, sessionHistory()) : json(res, 401, { error: 'wrong admin token' });
   } catch {
     return json(res, 400, { error: 'bad request' });
   }
@@ -193,7 +202,8 @@ const server = createServer(async (req, res) => {
     return res.end(wav);
   }
   if ((m = path.match(/^\/api\/live\/(\w+)$/))) {
-    const s = sessions.get(m[1].toUpperCase());
+    const code = m[1].toUpperCase();
+    const s = sessions.get(code) ?? activeSessions().find((x) => x.code === code) ?? (hasSession(code) ? { code, ended: true } : null);
     return s ? json(res, 200, s) : json(res, 404, { error: 'No live khutbah with that code' });
   }
   if ((m = path.match(/^\/tv\/(\w+)$/)) && sessions.has(m[1].toUpperCase())) {
@@ -231,6 +241,7 @@ function stateAt(ms) {
   return { cycle, segIdx, words };
 }
 
+/** The demo loop goes to DEMO01's listeners only; mosque sessions have their own rooms (broadcast.mjs). */
 function broadcast(msg) {
   const data = JSON.stringify(msg);
   for (const ws of clients.keys()) if (ws.readyState === ws.OPEN) ws.send(data);
@@ -254,7 +265,18 @@ setInterval(() => {
 
 const wss = new WebSocketServer({ server });
 wss.on('connection', (ws, req) => {
-  const code = req.url.match(/^\/live\/(\w+)/)?.[1]?.toUpperCase();
+  const url = new URL(req.url, 'http://x');
+  // The imam's console: /broadcast/CODE?key=KEY
+  const bc = url.pathname.match(/^\/broadcast\/(\w+)$/)?.[1]?.toUpperCase();
+  if (bc) {
+    if (!joinConsole(ws, bc, url.searchParams.get('key'))) ws.close(4403, 'wrong code or key');
+    return;
+  }
+  const code = url.pathname.match(/^\/live\/(\w+)/)?.[1]?.toUpperCase();
+  if (code && code !== 'DEMO01' && hasSession(code)) {
+    joinListener(ws, code);
+    return;
+  }
   const session = code && sessions.get(code);
   if (!session) return ws.close(4404, 'unknown session');
   clients.set(ws, code);

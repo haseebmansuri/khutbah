@@ -1,22 +1,21 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { LanguagePicker } from '@/components/language-picker';
 import { ListenControls } from '@/components/listen-controls';
 import { useT } from '@/lib/i18n';
-import { ReferenceChips } from '@/components/reference-chips';
+import { LiveArabic, LiveTranslation, Panel } from '@/components/live-text';
 import { Text } from '@/components/text';
-import { ArabicText, Button, column } from '@/components/ui';
-import { VerseRow } from '@/components/verse-row';
+import { Button, column } from '@/components/ui';
 import { StudyToggle } from '@/components/verse-study';
-import { pickTranslation, useSettings } from '@/lib/languages';
+import { useSettings } from '@/lib/languages';
 import { quran } from '@/lib/library';
 import { formatClock, saveKhutbah } from '@/lib/sessions';
-import { speakLine, speakTranslation, stopSpeaking } from '@/lib/speech';
+import { speakTranslation, stopSpeaking } from '@/lib/speech';
 import { useLiveCaptions } from '@/lib/use-live-captions';
 import { useTheme } from '@/lib/theme';
 import type { Segment } from '@/lib/types';
@@ -38,9 +37,7 @@ export default function Live() {
   const isDemo = String(code).toUpperCase() === 'DEMO01';
   const T = useT();
   const live = useLiveCaptions(code);
-  const scroll = useRef<ScrollView>(null);
-  const atBottom = useRef(true);
-  const [showJump, setShowJump] = useState(false);
+  const { width } = useWindowDimensions();
   const [focus, setFocus] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -65,12 +62,16 @@ export default function Live() {
     return () => clearInterval(timer);
   }, [ticking]);
 
-  // Read each new line aloud in the listener's language.
+  // Read each new sentence aloud in the listener's language, once its translation is there
+  // (a mosque broadcast sends the Arabic first and the translation a moment later).
   useEffect(() => {
     live.finals.forEach((s) => {
       if (spoken.current.has(s.id)) return;
+      if (!s.recited && !s.tr[language.code] && !s.done) return;
       spoken.current.add(s.id);
-      if (readAloud && !live.paused) speakTranslation(s.tr, language.code);
+      if (!readAloud || live.paused) return;
+      if (s.recited) s.verses?.forEach((v) => speakTranslation(v.tr, language.code));
+      else if (Object.keys(s.tr).length) speakTranslation(s.tr, language.code);
     });
   }, [live.finals, readAloud, live.paused, language.code]);
 
@@ -100,12 +101,12 @@ export default function Live() {
       lines: finals.map((s) => ({
         ar: s.ar,
         tr: s.tr,
-        refs: s.refs?.map((r) => r.label),
-        verses: s.refs
-          ?.filter((r) => r.key && quran.verses[r.key])
-          .map((r) => {
-            const v = quran.verses[r.key!];
-            return { key: r.key!, surahName: v.surahName, ar: v.ar, tr: v.tr };
+        refs: s.refs?.map((r) => r.label) ?? s.verses?.map((v) => `${v.surahName ? `${v.surahName} ` : ''}${v.key}`),
+        verses: [...new Set([...(s.refs?.flatMap((r) => (r.key ? [r.key] : [])) ?? []), ...(s.verses?.map((v) => v.key) ?? [])])]
+          .filter((key) => quran.verses[key])
+          .map((key) => {
+            const v = quran.verses[key];
+            return { key, surahName: v.surahName, ar: v.ar, tr: v.tr };
           }),
       })),
     });
@@ -140,12 +141,6 @@ export default function Live() {
 
   const elapsed = formatClock(now - started.current - pausedFor.current.total - (live.paused ? now - pausedFor.current.since : 0));
 
-  const jumpToLive = () => {
-    atBottom.current = true;
-    setShowJump(false);
-    scroll.current?.scrollToEnd({ animated: true });
-  };
-
   const isLive = live.status === 'live' && !live.paused;
   const statusPill = (
     <View style={[styles.pill, { backgroundColor: isLive ? t.live : t.border }]}>
@@ -155,6 +150,11 @@ export default function Live() {
   );
   const ended = live.status === 'ended';
   const waiting = live.status === 'waiting';
+  const wide = width >= 900;
+  const arabicLabel = T('Khutbah · Arabic');
+  const translationLabel = `${T('Translation')} · ${language.label}`;
+  // Verses quoted, each once, for after the khutbah (broadcast sentences carry them; the sample carries references).
+  const verseKeys = [...new Set(live.finals.flatMap((s) => [...(s.verses?.map((v) => v.key) ?? []), ...(s.refs?.flatMap((r) => (r.key ? [r.key] : [])) ?? [])]))];
 
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
@@ -199,65 +199,57 @@ export default function Live() {
 
       {live.error ? (
         <Text style={{ color: t.live, margin: 16 }}>{live.error}</Text>
-      ) : (
-        <ScrollView
-          ref={scroll}
-          contentContainerStyle={[column, { paddingBottom: 24 }]}
-          scrollEventThrottle={100}
-          onScroll={(e) => {
-            const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-            const bottom = contentSize.height - contentOffset.y - layoutMeasurement.height < 120;
-            atBottom.current = bottom;
-            setShowJump(!bottom);
-          }}
-          onContentSizeChange={() => atBottom.current && scroll.current?.scrollToEnd({ animated: true })}>
-          {live.finals.length === 0 && !live.partial && !ended && !waiting && <Text style={{ color: t.muted, textAlign: 'center', padding: 32 }}>Waiting for the imam to begin…</Text>}
-          {waiting && (
-            <View style={[styles.done, { backgroundColor: t.card, borderColor: t.border }]}>
-              <Icon name="info" size={22} color={t.muted} />
-              <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>{T(isDemo ? 'The sample has just finished' : 'This khutbah has ended')}</Text>
-              <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>{T(isDemo ? 'It starts again here in a few seconds.' : 'The next one will show here when it starts.')}</Text>
-            </View>
-          )}
-          {live.finals.map((s, i) => (
-            <View key={s.id}>
-              <VerseRow number={i + 1} ar={s.ar} tr={s.tr} shaded={i % 2 === 1} active={i === live.finals.length - 1 && !live.partial} footer={s.refs?.length ? <ReferenceChips refs={s.refs} /> : undefined} />
-              {s.refs?.some((r) => r.key) && (
-                <View style={{ paddingHorizontal: 16, paddingBottom: 12, gap: 8, backgroundColor: i % 2 === 1 ? t.cardAlt : t.card }}>
-                  {s.refs.filter((r) => r.key).map((r) => (
-                    <StudyToggle key={r.key} verseKey={r.key!} label={`${T('Words & tafseer')} · ${r.key}`} />
-                  ))}
-                </View>
-              )}
-            </View>
-          ))}
-          {live.partial ? (
-            <View style={[styles.partial, { borderColor: t.accent, backgroundColor: t.accentSoft }]}>
-              <ArabicText style={{ color: t.muted }}>{live.partial}</ArabicText>
-              <Text style={{ color: t.accent, fontSize: 13, fontWeight: '700' }}>{T(isDemo ? 'Sample playing…' : 'Imam is speaking…')}</Text>
-            </View>
-          ) : null}
-          {live.paused && <Text style={{ color: t.muted, textAlign: 'center', margin: 16 }}>Paused. New lines are held and appear when you press play.</Text>}
-          {ended && (
-            <View style={[styles.done, { backgroundColor: t.card, borderColor: t.gold }]}>
-              <Icon name="check" size={22} color={t.ok} />
-              <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>Khutbah ended{savedId ? ' and saved' : ''}</Text>
-              <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>Your notes have the full transcript, the verses quoted, key lessons and one thing to act on this week.</Text>
-              {savedId && <Button label="See notes & lessons" icon="book" onPress={() => router.replace({ pathname: '/notes/[id]', params: { id: savedId } })} />}
+      ) : waiting ? (
+        <View style={[styles.done, { backgroundColor: t.card, borderColor: t.border }]}>
+          <Icon name="info" size={22} color={t.muted} />
+          <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>{T(isDemo ? 'The sample has just finished' : 'This khutbah has ended')}</Text>
+          <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>{T(isDemo ? 'It starts again here in a few seconds.' : 'The next one will show here when it starts.')}</Text>
+        </View>
+      ) : ended ? (
+        <ScrollView contentContainerStyle={[column, { paddingHorizontal: 14, paddingBottom: 32 + insets.bottom, gap: 14 }]}>
+          <View style={[styles.done, { backgroundColor: t.card, borderColor: t.gold, margin: 0 }]}>
+            <Icon name="check" size={22} color={t.ok} />
+            <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>Khutbah ended{savedId ? ' and saved' : ''}</Text>
+            <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>Your notes have the full transcript, the verses quoted, key lessons and one thing to act on this week.</Text>
+            {savedId && <Button label="See notes & lessons" icon="book" onPress={() => router.replace({ pathname: '/notes/[id]', params: { id: savedId } })} />}
+          </View>
+          <Panel label={arabicLabel}>
+            <LiveArabic finals={live.finals} />
+          </Panel>
+          <Panel label={translationLabel}>
+            <LiveTranslation finals={live.finals} lang={language.code} live empty="No translation." />
+          </Panel>
+          {verseKeys.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <Text style={{ color: t.text, fontWeight: '700', fontSize: 17 }}>Qur’an in this khutbah · {verseKeys.length}</Text>
+              {verseKeys.map((key) => (
+                <StudyToggle key={key} verseKey={key} label={`${T('Words & tafseer')} · ${key}`} />
+              ))}
             </View>
           )}
         </ScrollView>
+      ) : (
+        <View style={[styles.panels, { flexDirection: wide ? 'row-reverse' : 'column', maxWidth: wide ? 1240 : 820 }]}>
+          {live.session?.onHold && !live.paused && (
+            <Text style={{ color: t.gold, textAlign: 'center', fontWeight: '700' }}>The mosque has paused the broadcast. It continues here when they resume.</Text>
+          )}
+          {live.paused && <Text style={{ color: t.muted, textAlign: 'center' }}>Paused. New words are held and appear when you press play.</Text>}
+          <Panel label={arabicLabel} live>
+            {live.finals.length || live.partial ? (
+              <LiveArabic finals={live.finals} partial={live.partial} waiting={!live.partial && !live.paused} />
+            ) : (
+              <Text style={{ color: t.muted, lineHeight: 22 }}>{T('Waiting for the imam to begin…')}</Text>
+            )}
+          </Panel>
+          <Panel label={translationLabel} live>
+            <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} />
+          </Panel>
+        </View>
       )}
 
-      {showJump && !ended && (
-        <Pressable onPress={jumpToLive} accessibilityRole="button" style={[styles.jump, { backgroundColor: t.accent, bottom: 150 + insets.bottom }]}>
-          <Icon name="down" size={16} color={t.accentText} />
-          <Text style={{ color: t.accentText, fontWeight: '700' }}>Jump to live</Text>
-        </Pressable>
-      )}
       {!ended && !waiting && !live.error && (
         <ListenControls
-          mode={isDemo ? 'play' : 'listen'}
+          mode={isDemo ? 'play' : 'follow'}
           elapsed={elapsed}
           paused={live.paused}
           readAloud={readAloud}
@@ -286,7 +278,6 @@ const styles = StyleSheet.create({
   pillText: { fontWeight: '700', fontSize: 12, letterSpacing: 1 },
   headerBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
   focusBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  partial: { margin: 12, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 16, padding: 16, gap: 6 },
-  jump: { position: 'absolute', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
   done: { margin: 16, borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
+  panels: { flex: 1, width: '100%', alignSelf: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 10 },
 });

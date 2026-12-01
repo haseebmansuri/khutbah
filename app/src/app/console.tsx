@@ -1,0 +1,435 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import { router, Stack } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Field } from '@/components/field';
+import { Icon } from '@/components/icon';
+import { LiveArabic, Panel } from '@/components/live-text';
+import { QrCode } from '@/components/qr-code';
+import { Text } from '@/components/text';
+import { Button, Chip, column, confirmDestructive } from '@/components/ui';
+import { connectConsole, sentencePreparer, type ConsoleConnection, type ConsoleState } from '@/lib/broadcast';
+import { API_URL, HAS_SERVER } from '@/lib/config';
+import { LANGUAGES } from '@/lib/languages';
+import { listenWithMic, micSupported, type Stop } from '@/lib/listener';
+import { appLink, joinLink } from '@/lib/links';
+import { activeSessions, checkAdmin, createLiveSession, getAdminToken, loadProfile, setAdminToken } from '@/lib/mosque';
+import { formatClock } from '@/lib/sessions';
+import { radius, useTheme } from '@/lib/theme';
+import type { Segment } from '@/lib/types';
+import { warmVerses } from '@/lib/verse-match';
+
+// The imam's (or the mosque's) console for a live khutbah. This computer's browser recognises the
+// speech; the khutbah server sends it to every listener's phone (QR code, no app needed) and to
+// the TV screen, and translates it into the mosque's languages.
+
+type Phase = 'setup' | 'live' | 'ended';
+type Mic = 'off' | 'listening' | 'reconnecting' | 'error';
+type Stored = { code: string; key: string; startedAt: number; mosque: string; title: string };
+const RESUME_KEY = 'khutbah.console.v1';
+
+export default function Console() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = width >= 960;
+
+  const [auth, setAuth] = useState<'checking' | 'ok' | 'denied' | 'offline'>('checking');
+  const [token, setToken] = useState('');
+  const [tokenInput, setTokenInput] = useState('');
+  const [mosque, setMosque] = useState('');
+  const [masjidId, setMasjidId] = useState<string | undefined>();
+  const [title, setTitle] = useState('Jumu‘ah khutbah');
+  const [imam, setImam] = useState('');
+  const [languages, setLanguages] = useState<string[]>(LANGUAGES.map((l) => l.code));
+  const [formError, setFormError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [canTranslate, setCanTranslate] = useState<boolean | null>(null);
+  const [resumable, setResumable] = useState<Stored | null>(null);
+
+  const [phase, setPhase] = useState<Phase>('setup');
+  const [session, setSession] = useState<Stored | null>(null);
+  const [conn, setConn] = useState<ConsoleState>('connecting');
+  const [viewers, setViewers] = useState(0);
+  const [mic, setMic] = useState<Mic>('off');
+  const [micError, setMicError] = useState('');
+  const [onHold, setOnHold] = useState(false);
+  const [finals, setFinals] = useState<Segment[]>([]);
+  const [partial, setPartial] = useState('');
+  const [now, setNow] = useState(Date.now());
+
+  const connection = useRef<ConsoleConnection | null>(null);
+  const stopMic = useRef<Stop | null>(null);
+  const prepare = useRef(sentencePreparer());
+  const chain = useRef(Promise.resolve());
+  const lastWord = useRef(0);
+  const nextId = useRef(1);
+  const heldMs = useRef({ total: 0, since: 0 });
+
+  // Sign-in, the mosque's saved profile, a broadcast to resume, and whether the server can translate.
+  useEffect(() => {
+    warmVerses();
+    (async () => {
+      const saved = await getAdminToken();
+      const state = await checkAdmin(saved);
+      setToken(saved);
+      setAuth(state);
+      const p = await loadProfile();
+      if (p?.name) {
+        setMosque(p.name);
+        setMasjidId(p.masjidId);
+        setImam(p.imam);
+        if (p.languages.length) setLanguages(p.languages);
+      }
+      try {
+        const raw = await AsyncStorage.getItem(RESUME_KEY);
+        const s = raw ? (JSON.parse(raw) as Stored) : null;
+        if (s && (await activeSessions()).some((x) => x.code === s.code)) setResumable(s);
+        else if (s) await AsyncStorage.removeItem(RESUME_KEY);
+      } catch {
+        /* nothing to resume */
+      }
+      if (HAS_SERVER)
+        fetch(`${API_URL}/api/capabilities`)
+          .then((r) => r.json())
+          .then((c: { translate?: boolean }) => setCanTranslate(!!c.translate), () => setCanTranslate(false));
+    })();
+    return () => {
+      stopMic.current?.();
+      connection.current?.close();
+    };
+  }, []);
+
+  const live = phase === 'live';
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => setNow(Date.now()), 500);
+    activateKeepAwakeAsync('console').catch(() => {});
+    return () => {
+      clearInterval(timer);
+      deactivateKeepAwake('console').catch(() => {});
+    };
+  }, [live]);
+
+  const signIn = async () => {
+    const state = await checkAdmin(tokenInput.trim());
+    setAuth(state);
+    if (state === 'ok') {
+      setToken(tokenInput.trim());
+      await setAdminToken(tokenInput.trim());
+    } else if (state === 'denied') setFormError('That admin token is not right.');
+  };
+
+  /** Sentences go out in the order they were said, each prepared (verses, formulas) on this computer. */
+  const send = (ar: string) => {
+    chain.current = chain.current.then(async () => {
+      const out = await prepare.current(ar);
+      const id = nextId.current++;
+      setFinals((f) => [...f, { id, start: 0, end: 0, ar, tr: out.tr ?? {}, pieces: out.pieces, verses: out.verses, recited: out.recited, done: true }]);
+      connection.current?.final(out);
+    });
+  };
+
+  const startMic = () => {
+    stopMic.current?.();
+    setMicError('');
+    setMic('listening');
+    stopMic.current = listenWithMic(
+      {
+        partial: (text) => {
+          lastWord.current = Date.now();
+          setPartial(text);
+          if (text) connection.current?.partial(text);
+        },
+        final: (text) => {
+          lastWord.current = Date.now();
+          setPartial('');
+          send(text);
+        },
+        error: (message) => {
+          setMicError(message);
+          setMic('error');
+        },
+        ended: () => setMic((m) => (m === 'error' ? m : 'off')),
+        status: (s) => setMic(s === 'reconnecting' ? 'reconnecting' : 'listening'),
+      },
+      'ar',
+    );
+  };
+
+  const goLive = (s: Stored) => {
+    setSession(s);
+    setPhase('live');
+    connection.current = connectConsole(s.code, s.key, { state: setConn, viewers: setViewers });
+    startMic();
+  };
+
+  const start = async () => {
+    setFormError('');
+    if (!mosque.trim()) return setFormError('Write the masjid’s name.');
+    if (!languages.length) return setFormError('Choose at least one language.');
+    if (!micSupported()) return setFormError('This browser can’t recognise speech. Use Chrome or Edge on a computer, with the microphone connected to the mosque’s sound system.');
+    setBusy(true);
+    try {
+      const r = await createLiveSession({ mosque: mosque.trim(), title: title.trim(), imam: imam.trim() || undefined, masjidId, languages }, token);
+      const s: Stored = { code: r.code, key: r.key, startedAt: Date.now(), mosque: r.session.mosque, title: r.session.title };
+      await AsyncStorage.setItem(RESUME_KEY, JSON.stringify(s)).catch(() => {});
+      goLive(s);
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleHold = () => {
+    if (onHold) {
+      heldMs.current.total += Date.now() - heldMs.current.since;
+      connection.current?.hold(false);
+      startMic();
+    } else {
+      heldMs.current.since = Date.now();
+      stopMic.current?.();
+      stopMic.current = null;
+      setPartial('');
+      connection.current?.hold(true);
+    }
+    setOnHold(!onHold);
+  };
+
+  const end = () =>
+    confirmDestructive('End the khutbah?', 'Listeners see that it has ended and get their notes. This can’t be undone.', async () => {
+      stopMic.current?.();
+      stopMic.current = null;
+      setPartial('');
+      await chain.current;
+      connection.current?.end();
+      // Give the last sentences a moment to reach the server before closing.
+      const c = connection.current;
+      setTimeout(() => c?.close(), 4000);
+      await AsyncStorage.removeItem(RESUME_KEY).catch(() => {});
+      setPhase('ended');
+    }, 'End khutbah');
+
+  const toggleLang = (code: string) => setLanguages((ls) => (ls.includes(code) ? ls.filter((l) => l !== code) : [...ls, code]));
+  const openLink = (route: string) => {
+    const url = appLink(route);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
+    else void Linking.openURL(url);
+  };
+
+  // ---- no server: the console needs one -------------------------------------------------
+  if (!HAS_SERVER || auth === 'offline') {
+    return (
+      <Shell title="Imam console">
+        <Card>
+          <Icon name="alert" size={24} color={t.gold} />
+          <Text style={[styles.h2, { color: t.text }]}>The khutbah server isn’t reachable</Text>
+          <Text style={{ color: t.muted, lineHeight: 22 }}>
+            Broadcasting a khutbah needs the khutbah server running next to this app (in the project: <Text style={{ fontWeight: '700' }}>npm run server</Text> in the app folder). Listeners can still follow a khutbah with “Listen with my phone”.
+          </Text>
+          <Button label="Listen with my phone instead" icon="mic" kind="secondary" onPress={() => router.push('/listen')} />
+        </Card>
+      </Shell>
+    );
+  }
+
+  if (auth === 'checking') return <Shell title="Imam console"><Text style={{ color: t.muted, padding: 24 }}>Checking the khutbah server…</Text></Shell>;
+
+  // ---- sign in ---------------------------------------------------------------------------
+  if (auth === 'denied') {
+    return (
+      <Shell title="Imam console">
+        <Card>
+          <Icon name="shield" size={24} color={t.accent} />
+          <Text style={[styles.h2, { color: t.text }]}>Sign in for your masjid</Text>
+          <Text style={{ color: t.muted, lineHeight: 22 }}>Starting a broadcast needs the admin token of this khutbah server (ADMIN_TOKEN in its settings). It is kept on this device only.</Text>
+          <Field label="Admin token" value={tokenInput} onChangeText={setTokenInput} secureTextEntry autoCapitalize="none" autoCorrect={false} onSubmitEditing={signIn} error={formError} />
+          <Button label="Sign in" icon="check" onPress={signIn} />
+        </Card>
+      </Shell>
+    );
+  }
+
+  // ---- the broadcast has ended -------------------------------------------------------------
+  if (phase === 'ended' && session) {
+    return (
+      <Shell title="Imam console">
+        <Card>
+          <Icon name="check" size={26} color={t.ok} />
+          <Text style={[styles.h2, { color: t.text }]}>Khutbah ended · {formatClock(Date.now() - session.startedAt - heldMs.current.total)}</Text>
+          <Text style={{ color: t.muted, lineHeight: 22 }}>{finals.length} sentences were sent to listeners. Each listener’s phone saved the khutbah with its notes.</Text>
+          <View style={styles.row}>
+            <Button label="Start another khutbah" icon="mic" onPress={() => { setFinals([]); setSession(null); setViewers(0); setOnHold(false); heldMs.current = { total: 0, since: 0 }; prepare.current = sentencePreparer(); setPhase('setup'); }} />
+            <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
+          </View>
+        </Card>
+      </Shell>
+    );
+  }
+
+  // ---- live -------------------------------------------------------------------------------
+  if (phase === 'live' && session) {
+    const hearing = mic === 'listening' && now - lastWord.current < 2500;
+    const elapsed = formatClock(now - session.startedAt - heldMs.current.total - (onHold ? now - heldMs.current.since : 0));
+    const micText = onHold ? 'Microphone off (paused)' : mic === 'error' ? 'Microphone stopped' : mic === 'reconnecting' ? 'Reconnecting the microphone…' : hearing ? 'Hearing words' : mic === 'listening' ? 'Listening · waiting for words' : 'Microphone off';
+    const netText = conn === 'online' ? 'Connected' : conn === 'denied' ? 'This broadcast was closed by the server' : conn === 'offline' ? 'Network lost · reconnecting (nothing is lost)' : 'Connecting…';
+    const status = (
+      <Card>
+        <View style={styles.row}>
+          <View style={[styles.pill, { backgroundColor: onHold ? t.border : t.live }]}>
+            {!onHold && <View style={styles.dot} />}
+            <Text style={{ color: onHold ? t.text : '#fff', fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{onHold ? 'PAUSED' : 'LIVE'}</Text>
+          </View>
+          <Text style={{ color: t.text, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{elapsed}</Text>
+          <Text style={{ color: t.muted, flex: 1, textAlign: 'right' }} accessibilityLiveRegion="polite">
+            {viewers} {viewers === 1 ? 'listener' : 'listeners'}
+          </Text>
+        </View>
+        <StatusLine icon="mic" ok={hearing && !onHold} warn={mic === 'error' || mic === 'reconnecting'} text={micText} />
+        <StatusLine icon="globe" ok={conn === 'online'} warn={conn !== 'online'} text={netText} />
+        {micError ? <Text style={{ color: t.live, lineHeight: 20 }}>{micError}</Text> : null}
+        {mic === 'error' && !onHold && <Button label="Restart microphone" icon="repeat" kind="secondary" onPress={startMic} />}
+        <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Uses this computer’s default microphone; choose it in the computer’s sound settings. Best: a cable from the mosque’s sound mixer.</Text>
+        <View style={styles.row}>
+          <Button label={onHold ? 'Resume' : 'Pause'} icon={onHold ? 'play' : 'pause'} kind="secondary" onPress={toggleHold} />
+          <Button label="End khutbah" icon="stop" kind="danger" onPress={end} />
+        </View>
+      </Card>
+    );
+    const share = (
+      <Card>
+        <Text style={[styles.label, { color: t.gold }]}>LISTENERS JOIN WITH</Text>
+        <View style={{ flexDirection: 'row', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
+          <QrCode value={joinLink(session.code)} size={148} label={`QR code to join khutbah ${session.code}`} />
+          <View style={{ gap: 6, flex: 1, minWidth: 160 }}>
+            <Text style={{ color: t.muted }}>Code</Text>
+            <Text style={{ color: t.text, fontSize: 34, fontWeight: '700', letterSpacing: 4 }} selectable>
+              {session.code}
+            </Text>
+            <Text style={{ color: t.muted, fontSize: 12 }} selectable>
+              {joinLink(session.code)}
+            </Text>
+          </View>
+        </View>
+        {Platform.OS === 'web' && typeof location !== 'undefined' && /^(localhost|127\.)/.test(location.hostname) && (
+          <Text style={{ color: t.warn, fontSize: 13, lineHeight: 19 }}>
+            Phones can’t open “localhost”. For the QR code to work, open this console with the computer’s network address instead (the “Network” address Expo prints, e.g. http://192.168.1.20:8081/console).
+          </Text>
+        )}
+        <View style={styles.row}>
+          <Button label="Open TV screen" icon="external" kind="secondary" onPress={() => openLink(`/tv/${session.code}`)} />
+          <Button label="Print QR poster" icon="external" kind="secondary" onPress={() => openLink(`/poster/${session.code}`)} />
+        </View>
+      </Card>
+    );
+    const preview = (
+      <Panel label="What listeners see · Arabic" live>
+        {finals.length || partial ? <LiveArabic finals={finals} partial={partial} waiting={!partial && !onHold} /> : <Text style={{ color: t.muted, lineHeight: 22 }}>{onHold ? 'Paused.' : 'Start speaking. The words appear here and on every listener’s phone.'}</Text>}
+      </Panel>
+    );
+    const note =
+      canTranslate === false ? (
+        <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>The server has no translation model, so listeners get the Arabic, the verified translations of Qur’an verses and of known khutbah formulas. Other sentences stay in Arabic.</Text>
+      ) : null;
+    // Wide: the words on the left, controls and QR on the right. Narrow: one scrolling column.
+    return (
+      <View style={{ flex: 1, backgroundColor: t.background }}>
+        <Stack.Screen options={{ title: `${session.mosque} · ${session.code}` }} />
+        {wide ? (
+          <View style={[styles.liveWrap, { flexDirection: 'row', paddingBottom: insets.bottom + 12 }]}>
+            <View style={{ flex: 1.4 }}>{preview}</View>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 12 }}>
+              {status}
+              {share}
+              {note}
+            </ScrollView>
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={[styles.liveWrap, { paddingBottom: insets.bottom + 24 }]}>
+            {status}
+            <View style={{ height: 320 }}>{preview}</View>
+            {share}
+            {note}
+          </ScrollView>
+        )}
+      </View>
+    );
+  }
+
+  // ---- set up a new broadcast -------------------------------------------------------------
+  return (
+    <Shell title="Imam console">
+      {resumable && (
+        <Card>
+          <Text style={[styles.h2, { color: t.text }]}>Broadcast {resumable.code} is still live</Text>
+          <Text style={{ color: t.muted, lineHeight: 20 }}>{resumable.mosque} · {resumable.title}. Pick it up where it stopped (for example after the browser closed).</Text>
+          <Button label={`Resume ${resumable.code}`} icon="play" onPress={() => goLive(resumable)} />
+        </Card>
+      )}
+      <Card>
+        <Text style={[styles.h2, { color: t.text }]}>Start a live khutbah</Text>
+        <Text style={{ color: t.muted, lineHeight: 22 }}>Connect this computer to the mosque’s sound system (or put it near the imam), then start. Listeners scan the QR code and follow in their language, with no app or account.</Text>
+        <View style={styles.formRow}>
+          <Field label="Masjid" value={mosque} onChangeText={setMosque} placeholder="e.g. Jama Masjid, Ahmedabad" />
+          <Field label="Imam / khateeb (optional)" value={imam} onChangeText={setImam} />
+        </View>
+        <Field label="Title" value={title} onChangeText={setTitle} />
+        <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Translate into</Text>
+        <View style={styles.chips}>
+          {LANGUAGES.map((l) => (
+            <Chip key={l.code} label={l.native === l.label ? l.label : `${l.label} · ${l.native}`} on={languages.includes(l.code)} onPress={() => toggleLang(l.code)} />
+          ))}
+        </View>
+        {formError ? <Text style={{ color: t.live }}>{formError}</Text> : null}
+        <View style={styles.row}>
+          <Button label={busy ? 'Starting…' : 'Start live khutbah'} icon="mic" onPress={start} />
+          <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
+        </View>
+        <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Speech is recognised by this browser (Chrome or Edge). The words, not the audio, go to the khutbah server; no recording is kept.</Text>
+      </Card>
+    </Shell>
+  );
+}
+
+function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: t.background }} contentContainerStyle={[column, { padding: 16, gap: 14, paddingBottom: insets.bottom + 32 }]}>
+      <Stack.Screen options={{ title }} />
+      {children}
+    </ScrollView>
+  );
+}
+
+function Card({ children }: { children: React.ReactNode }) {
+  const t = useTheme();
+  return <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }]}>{children}</View>;
+}
+
+function StatusLine({ icon, ok, warn, text }: { icon: 'mic' | 'globe'; ok: boolean; warn: boolean; text: string }) {
+  const t = useTheme();
+  const color = ok ? t.ok : warn ? t.warn : t.muted;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }} accessibilityLiveRegion="polite">
+      <Icon name={icon} size={18} color={color} />
+      <Text style={{ color, fontWeight: '700' }}>{text}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: radius.lg, padding: 18, gap: 12 },
+  h2: { fontSize: 19, fontWeight: '700' },
+  label: { fontWeight: '700', fontSize: 12, letterSpacing: 1 },
+  row: { flexDirection: 'row', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
+  formRow: { flexDirection: 'row', gap: 12, flexWrap: 'wrap' },
+  chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
+  liveWrap: { flex: 1, width: '100%', maxWidth: 1280, alignSelf: 'center', gap: 12, padding: 14 },
+});

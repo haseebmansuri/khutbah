@@ -9,7 +9,7 @@ import { KhutbahCard } from '@/components/khutbah-card';
 import { Arch, Pattern } from '@/components/pattern';
 import { PrayerCard } from '@/components/prayer-card';
 import { Display, Text } from '@/components/text';
-import { ArabicText, Button, Card, column, SectionTitle, TranslationText } from '@/components/ui';
+import { ArabicText, Button, Card, column, ListRow, SectionTitle, TranslationText } from '@/components/ui';
 import { api } from '@/lib/api';
 import { formatHijri, HIJRI_MONTHS, fridayTopic, nextFriday, toHijri, upcomingDays, type Upcoming } from '@/lib/content/calendar';
 import { useT, useUiLocale } from '@/lib/i18n';
@@ -67,6 +67,8 @@ const EXPLORE: { title: string; sub: string; icon: IconName; go: () => void }[] 
   { title: 'Calendar', sub: 'Islamic days & why', icon: 'calendar', go: () => router.push('/calendar') },
   { title: 'Tasbih', sub: 'Count your dhikr', icon: 'sparkle', go: () => router.push('/tasbih') },
   { title: 'Qibla', sub: 'Direction of the Ka‘bah', icon: 'compass', go: () => router.push('/qibla') },
+  { title: 'Masjids', sub: 'Jumu‘ah times · live khutbah', icon: 'mosque', go: () => router.push('/masjids') },
+  { title: 'Khutbah library', sub: 'Search what was said', icon: 'search', go: () => router.push('/khutbahs') },
 ];
 
 export default function Home() {
@@ -237,6 +239,10 @@ export default function Home() {
         {!items && !error && <ActivityIndicator style={{ margin: 24 }} color={t.accent} />}
         {error && <Text style={{ color: t.live }}>Couldn’t load khutbahs. ({error})</Text>}
         {items?.slice(0, 2).map((k) => <KhutbahCard key={k.id} k={k} />)}
+
+        <Card style={{ padding: 0 }}>
+          <ListRow icon="mosque" title={T('For masjids')} subtitle={T('Live khutbah translation, TV screen, QR poster and timings')} onPress={() => router.push('/mosque')} last />
+        </Card>
 
         <View style={[styles.promise, { backgroundColor: t.goldSoft }]}>
           <Icon name="shield" size={20} color={t.gold} />

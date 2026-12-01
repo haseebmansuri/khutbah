@@ -16,7 +16,8 @@ export function ListenControls({ elapsed, paused, readAloud, onToggleRead, onPau
   bottom: number;
   recording?: boolean;
   /** "play" when replaying a recorded sample rather than hearing the room. */
-  mode?: 'listen' | 'play';
+  /** listen: this phone's microphone; play: the sample; follow: a mosque's live broadcast (nothing is recorded here). */
+  mode?: 'listen' | 'play' | 'follow';
 }) {
   const t = useTheme();
   const T = useT();
@@ -24,7 +25,7 @@ export function ListenControls({ elapsed, paused, readAloud, onToggleRead, onPau
     <View style={[styles.bar, { backgroundColor: t.hero, paddingBottom: bottom + 10 }]}>
       <View style={styles.status}>
         <View style={[styles.rec, { backgroundColor: paused ? t.heroMuted : t.live }]} />
-        <Text style={{ color: t.heroText, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{T(recording ? (paused ? 'Paused' : mode === 'play' ? 'Playing sample' : 'Recording') : 'Ready')} · {elapsed}</Text>
+        <Text style={{ color: t.heroText, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{T(recording ? (paused ? 'Paused' : mode === 'play' ? 'Playing sample' : mode === 'follow' ? 'Following live' : 'Recording') : 'Ready')} · {elapsed}</Text>
       </View>
       <View style={styles.row}>
         <Pressable onPress={onToggleRead} accessibilityRole="switch" accessibilityState={{ checked: readAloud }} aria-checked={readAloud} accessibilityLabel="Read the translation aloud" style={[styles.side, readAloud && { backgroundColor: 'rgba(217,184,106,0.22)', borderColor: t.gold }]}>

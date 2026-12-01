@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, Text as Span, useWi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
+import { Panel } from '@/components/live-text';
 import { ListenControls } from '@/components/listen-controls';
 import { Pattern } from '@/components/pattern';
 import { Display, Text } from '@/components/text';
@@ -868,63 +869,6 @@ function SpokenText({ lang, size, children }: { lang: SpeakerLanguage; size: num
   return lang === 'ar' ? <ArabicText size={size}>{children}</ArabicText> : <TranslationText lang={lang} size={size * 0.75}>{children}</TranslationText>;
 }
 
-/** A labelled paragraph. While live it fills its share of the screen and follows the newest words. */
-function Panel({ label, children, live, note }: { label: string; children: ReactNode; live?: boolean; note?: ReactNode }) {
-  const t = useTheme();
-  return (
-    <View style={[styles.panel, { backgroundColor: t.card, borderColor: t.border }, live && { flex: 1 }]}>
-      <Text style={{ color: t.gold, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{label.toUpperCase()}</Text>
-      {note}
-      {live ? <FollowScroll>{children}</FollowScroll> : children}
-    </View>
-  );
-}
-
-/** Scrolls with the newest words; scrolling up to reread stops following until "Jump to live". */
-function FollowScroll({ children }: { children: ReactNode }) {
-  const t = useTheme();
-  const ref = useRef<ScrollView>(null);
-  const following = useRef(true);
-  const lastY = useRef(0);
-  const [off, setOff] = useState(false);
-  return (
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        ref={ref}
-        scrollEventThrottle={100}
-        onContentSizeChange={() => following.current && ref.current?.scrollToEnd({ animated: false })}
-        onScroll={(e) => {
-          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-          const y = contentOffset.y;
-          const atEnd = y + layoutMeasurement.height >= contentSize.height - 40;
-          // New words make the text taller without moving it; only the listener scrolling UP stops following.
-          if (y < lastY.current - 4 && !atEnd) {
-            following.current = false;
-            setOff(true);
-          } else if (atEnd) {
-            following.current = true;
-            setOff(false);
-          }
-          lastY.current = y;
-        }}>
-        {children}
-      </ScrollView>
-      {off && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            following.current = true;
-            setOff(false);
-            ref.current?.scrollToEnd({ animated: true });
-          }}
-          style={[styles.jump, { backgroundColor: t.accent }]}>
-          <Text style={{ color: t.accentText, fontWeight: '700', fontSize: 12 }}>Jump to live ↓</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}
-
 function QuranCard({ verse }: { verse: Verse }) {
   const t = useTheme();
   const { language } = useSettings();
@@ -1048,8 +992,6 @@ const styles = StyleSheet.create({
   hero: { paddingTop: 26, paddingBottom: 26, overflow: 'hidden', borderBottomLeftRadius: 30, borderBottomRightRadius: 30, marginBottom: 16 },
   heroSmall: { paddingTop: 14, paddingBottom: 14, marginBottom: 12 },
   panels: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 12, gap: 12 },
-  panel: { borderRadius: radius.lg, borderWidth: 1, padding: 16, gap: 8 },
-  jump: { position: 'absolute', bottom: 6, alignSelf: 'center', paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
   done: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
   bigBtn: { width: 130, height: 130, borderRadius: 65, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 10, borderRadius: 16, padding: 14 },

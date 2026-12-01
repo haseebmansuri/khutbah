@@ -21,7 +21,8 @@ export type LiveControl = LiveState & { paused: boolean; pause: () => void; resu
 export function reduceLive(s: LiveState, msg: LiveMessage): LiveState {
   // An ended khutbah stays ended until the listener leaves. The server may loop the sample or
   // start the next khutbah on the same code, and that must not wipe the notes they're reading.
-  if (s.status === 'ended') return s;
+  // (A translation of the last sentence can still arrive after the end.)
+  if (s.status === 'ended' && msg.type !== 'tr') return s;
   switch (msg.type) {
     case 'hello':
       // Joining after the end: they heard none of it, so wait for the next one rather than end (and save) it.
@@ -36,6 +37,13 @@ export function reduceLive(s: LiveState, msg: LiveMessage): LiveState {
     case 'reset':
       // The next khutbah begins on this code (only reached while waiting or before the end).
       return { ...s, status: 'live', finals: [], partial: '', joined: true };
+    case 'tr':
+      // A translation arrives after its Arabic (mosque broadcast).
+      return { ...s, finals: s.finals.map((f) => (f.id === msg.id ? { ...f, tr: { ...f.tr, ...msg.tr }, done: msg.done ?? f.done } : f)) };
+    case 'hold':
+      return s.session ? { ...s, session: { ...s.session, onHold: msg.on } } : s;
+    default:
+      return s;
   }
 }
 

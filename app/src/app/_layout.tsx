@@ -93,6 +93,14 @@ function AppStack() {
       <Stack.Screen name="tasbih" options={{ title: T('Tasbih') }} />
       <Stack.Screen name="reminders" options={{ title: T('Reminders') }} />
       <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
+      <Stack.Screen name="console" options={{ title: T('Imam console') }} />
+      <Stack.Screen name="mosque" options={{ title: T('Mosque dashboard') }} />
+      <Stack.Screen name="masjids/index" options={{ title: T('Masjids') }} />
+      <Stack.Screen name="masjids/[id]" options={{ title: '' }} />
+      <Stack.Screen name="khutbahs" options={{ title: T('Khutbah library') }} />
+      <Stack.Screen name="credits" options={{ title: T('Credits & licences') }} />
+      <Stack.Screen name="tv/[code]" options={{ headerShown: false }} />
+      <Stack.Screen name="poster/[code]" options={{ title: T('QR poster') }} />
     </Stack>
   );
 }

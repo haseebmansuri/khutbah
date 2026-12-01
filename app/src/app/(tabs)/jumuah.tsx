@@ -68,7 +68,7 @@ export default function KhutbahTab() {
         <Text style={{ color: t.accent, fontWeight: '700' }}>{T('Ayat, hadith and points →')}</Text>
       </Card>
 
-      <SectionTitle>{T('My khutbahs')}</SectionTitle>
+      <SectionTitle action={T('Search')} onAction={() => router.push('/khutbahs')}>{T('My khutbahs')}</SectionTitle>
       {saved && saved.length === 0 && (
         <Card style={{ gap: 6 }}>
           <Text style={{ color: t.text, fontWeight: '700' }}>{T('Nothing saved yet')}</Text>
