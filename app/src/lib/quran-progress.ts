@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 
 // Where the reader stopped in the Qur'an, and the ayat they bookmarked. Kept on the device.
 
@@ -28,6 +29,15 @@ function save() {
   saveTimer = undefined;
   AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
 }
+
+// The reading place waits a moment before it is written; leaving the page or the app writes it at once.
+const flush = () => {
+  if (saveTimer) save();
+};
+if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
+} else AppState.addEventListener('change', (s) => s !== 'active' && flush());
 
 /** `lazy` waits a moment before writing, so scrolling through a surah saves once, not on every ayah. */
 function set(next: QuranProgress, lazy = false) {

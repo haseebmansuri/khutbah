@@ -6,7 +6,7 @@ Updated 28 Nov 2026. TypeScript passes with no errors, the web build exports, an
 
 ## 1. What you need
 
-- **Node.js 22.13 or newer** (LTS 22 or 24): https://nodejs.org. The demo server uses Node's built-in SQLite.
+- **Node.js 22.13 or newer** (LTS 22 or 24): https://nodejs.org. The backend keeps its data in Postgres, run inside Node by PGlite (no install), and anonymous diagnostics in Node's built-in SQLite.
 - **For a real phone:** the **Expo Go** app from the App Store or Play Store, and the phone on the **same Wi-Fi** as your computer.
 - **Optional:** Xcode (Mac only) for the iOS simulator, Android Studio for the Android emulator.
 - **Optional:** Python 3, only if you want to rebuild the Qur'an/hadith data. The data is already built and included.
@@ -31,7 +31,11 @@ cd server && npm install && cd ..   # demo server packages
 cd khutbah-app/app
 npm run server
 ```
-You should see `Demo server on http://localhost:4000`.
+You should see `Demo server on http://localhost:4000 (database: pglite)`.
+
+For the mosque dashboard and imam console, start it with `npm run server:dev` instead: the sign-in screen then shows each sign-in code (development only; a real server sends it by email or SMS). The server's operator can also sign in with `ADMIN_TOKEN` from `app/.env`. To make your own account a super-admin (who approves masjids), add `SUPER_ADMINS=you@example.org` to `app/.env`. All settings: `app/.env.example`.
+
+Database commands (in `app/server`, with the server stopped): `npm run migrate`, `npm run rollback`, `npm run backup`, `node cli.mjs restore FILE`. Tests: `npm test`.
 
 **Terminal 2: the app**
 
@@ -95,7 +99,7 @@ ANTHROPIC_API_KEY=...
 # ANTHROPIC_MODEL=...
 ```
 
-With the key, the demo server translates each new sentence once and stores it in `app/server/data/khutbah.db` (a translation memory), so repeated lines are instant and free. Check what it can do at http://localhost:4000/api/capabilities.
+With the key, the demo server translates each new sentence once and stores it in its database (a translation memory), so repeated lines are instant and free. Check what it can do at http://localhost:4000/api/capabilities.
 
 For `EXPO_PUBLIC_DATA_URL`, serve the `public` folder in a third terminal:
 

@@ -1,20 +1,34 @@
-// Demo backend for the khutbah starter app.
-// Serves recorded khutbahs over REST, a silent placeholder audio file, a
-// simulated live caption stream over WebSocket, and translation and notes for
-// "Listen with my phone" (model + translation memory; see claude.mjs, db.mjs).
-// In production the simulator is replaced by the caption worker
-// (STT -> Qur'an matcher -> translation).
+// The khutbah backend: REST API + WebSocket relay (one Node process).
+//   * Postgres (pg.mjs): masjids, accounts, mosque broadcasts and transcripts, translation memory,
+//     notes, review queue, audit log. Migrations run at start-up.
+//   * Live: the imam's console -> listeners and TV screens (broadcast.mjs), plus the DEMO01 loop
+//     of the sample khutbah.
+//   * Translation and notes for "Listen with my phone" (model + translation memory).
+//   * Anonymous diagnostics (telemetry.mjs, SQLite) and their private dashboard.
+// Settings come from app/.env: see app/.env.example.
 import './env.mjs';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
-import { activeSessions, adminOk, createSession, hasSession, joinConsole, joinListener, sessionHistory } from './broadcast.mjs';
+import { actor, cleanUp, me, requireActor, signInAvailable, signOut, startSignIn, verifySignIn } from './auth.mjs';
+import { scheduleBackups } from './backup.mjs';
+import { activeSessions, createSession, findSession, flushWrites, joinConsole, joinListener, restoreSessions, searchTranscripts, sessionHistory } from './broadcast.mjs';
 import * as claude from './claude.mjs';
-import { notesKey, recallNotes, rememberNotes, stats } from './db.mjs';
-import { listProfiles, putProfile } from './profiles.mjs';
+import { addMember, claimMasjid, decide, getMasjid, listMasjids, listMembers, listProfiles, listVerifications, putProfile, removeMember, seedDirectory, submitMasjid } from './directory.mjs';
+import { body, clientIp, fail, HttpError, json, limit, logError, logRequest, preflight, str } from './http.mjs';
+import { connect, migrateUp, migrationStatus } from './pg.mjs';
+import { notesKey, recallNotes, rememberNotes, stats, store } from './store.mjs';
 import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
 import { translateText } from './translate.mjs';
+
+const db = await connect();
+store.db = db;
+if (process.env.MIGRATE_ON_START !== '0') await migrateUp(db);
+await seedDirectory();
+const restored = await restoreSessions();
+scheduleBackups(db);
+setInterval(() => cleanUp().catch((e) => logError('clean-up', e)), 3600_000).unref?.();
 
 const PORT = Number(process.env.PORT ?? 4000);
 const khutbah = JSON.parse(readFileSync(new URL('./data/demo-khutbah.json', import.meta.url)));
@@ -26,39 +40,10 @@ const sessions = new Map([
   ['DEMO01', { code: 'DEMO01', mosque: khutbah.mosque, title: khutbah.title, languages: LANGUAGES }],
 ]);
 
-function json(res, status, body) {
-  res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-  res.end(JSON.stringify(body));
-}
-
-/** Reads a JSON request body (up to 1 MB). */
-function body(req) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > 1e6) {
-        reject(new Error('too large'));
-        req.destroy();
-      } else chunks.push(c);
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-      } catch (e) {
-        reject(e);
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
-
 // POST /api/translate {text, lang, languageName, from?, context?}
 // Translation memory first (instant, free), then the model; 503 when neither can answer.
 async function translateRoute(req, res) {
+  limit('translate', clientIp(req), 240, 60_000);
   const b = await body(req);
   const text = str(b.text, 2000).trim();
   const lang = str(b.lang, 16);
@@ -72,6 +57,7 @@ async function translateRoute(req, res) {
 
 // POST /api/notes {lines: [{ar, tr?, verses?}], lang, languageName}
 async function notesRoute(req, res) {
+  limit('notes', clientIp(req), 10, 60_000);
   const b = await body(req);
   const lang = str(b.lang, 16);
   const languageName = str(b.languageName, 60);
@@ -81,13 +67,13 @@ async function notesRoute(req, res) {
     .map((l, i) => `${i + 1}. ${str(l.ar, 1500)}${Array.isArray(l.verses) && l.verses.length ? ` [Qur'an ${l.verses.map((v) => str(v, 12)).join(', ')}]` : ''}${l.tr ? `\n   ${str(l.tr, 1500)}` : ''}`)
     .join('\n');
   const key = notesKey(transcript, lang);
-  const memo = recallNotes(key);
+  const memo = await recallNotes(key);
   if (memo) return json(res, 200, { ...memo, source: 'memory' });
   if (!claude.available()) return json(res, 503, { error: 'no model: add ANTHROPIC_API_KEY to app/.env' });
   try {
     const out = await claude.notes({ transcript, languageName });
     if (!out) return json(res, 502, { error: 'the model declined' });
-    rememberNotes(key, lang, out);
+    await rememberNotes(key, lang, out).catch((e) => logError('notes memory', e));
     return json(res, 200, { ...out, source: 'model' });
   } catch {
     return json(res, 502, { error: 'notes failed' });
@@ -118,15 +104,90 @@ const listItem = ({ id, title, speaker, mosque, date, segments }) => ({
   id, title, speaker, mosque, date, duration: segments.at(-1).end, languages: LANGUAGES,
 });
 
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host}`);
+/** GET /healthz: the process and the database answer. */
+async function health(res) {
+  try {
+    await db.query('select 1');
+    const migrations = await migrationStatus(db);
+    return json(res, 200, { ok: true, db: db.kind, migrations: migrations.filter((m) => m.applied).map((m) => m.version), pending: migrations.filter((m) => !m.applied).length });
+  } catch (e) {
+    logError('health', e);
+    return json(res, 503, { ok: false });
+  }
+}
+
+const requireSuper = async (req) => {
+  const a = await requireActor(req);
+  if (!a.isSuper) fail(403, 'Only a super-admin can do this.');
+  return a;
+};
+
+/**
+ * The API. Each route: [method, path pattern, handler(req, res, match, url)]. A handler returns
+ * a value to send as JSON (200, or {status, body}) or answers itself; errors it throws with a
+ * status (http.mjs fail) become {error}.
+ */
+const routes = [
+  ['GET', /^\/healthz$/, (req, res) => health(res)],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: claude.available(), notes: claude.available(), model: claude.status(), memory: await stats(), signIn: signInAvailable() })],
+  ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
+  ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],
+
+  // Accounts (auth.mjs)
+  ['POST', /^\/api\/auth\/start$/, async (req) => startSignIn(await body(req, 4000), clientIp(req))],
+  ['POST', /^\/api\/auth\/verify$/, async (req) => verifySignIn(await body(req, 4000), clientIp(req))],
+  ['POST', /^\/api\/auth\/sign-out$/, async (req) => (await signOut(req), { signedOut: true })],
+  ['GET', /^\/api\/me$/, async (req) => me(await requireActor(req))],
+  // Phase 1 clients ask this; a plain yes/no (200 either way).
+  ['GET', /^\/api\/admin\/check$/, async (req) => ({ ok: !!(await actor(req)), open: false })],
+
+  // Mosque broadcasts (broadcast.mjs)
+  ['POST', /^\/api\/live-sessions$/, async (req) => {
+    const a = await requireActor(req);
+    limit('live-create', a.user?.id ?? clientIp(req), 30, 3600_000);
+    return { status: 201, body: await createSession(a, await body(req, 20_000)) };
+  }],
+  ['GET', /^\/api\/live-sessions$/, () => activeSessions()],
+  ['GET', /^\/api\/live-sessions\/history$/, async (req, res, m, url) => sessionHistory(await requireActor(req), str(url.searchParams.get('masjid'), 40) || undefined)],
+  ['GET', /^\/api\/search$/, async (req, res, m, url) => {
+    limit('search', clientIp(req), 60, 60_000);
+    return searchTranscripts(url.searchParams.get('q'), { masjidId: str(url.searchParams.get('masjid'), 40) || undefined, limit: url.searchParams.get('limit') });
+  }],
+
+  // The directory (directory.mjs)
+  ['GET', /^\/api\/masjids$/, (req, res, m, url) => listMasjids({ source: url.searchParams.get('source'), q: url.searchParams.get('q'), city: url.searchParams.get('city') })],
+  ['POST', /^\/api\/masjids$/, async (req) => {
+    limit('masjid-submit', clientIp(req), 10, 3600_000);
+    return { status: 201, body: await submitMasjid(await requireActor(req), await body(req, 8000)) };
+  }],
+  ['GET', /^\/api\/masjids\/([\w-]+)$/, async (req, res, m) => (await getMasjid(m[1])) ?? fail(404, 'No such masjid.')],
+  ['POST', /^\/api\/masjids\/([\w-]+)\/claim$/, async (req, res, m) => claimMasjid(await requireActor(req), m[1], await body(req, 4000))],
+  ['GET', /^\/api\/masjids\/([\w-]+)\/members$/, async (req, res, m) => listMembers(await requireActor(req), m[1])],
+  ['POST', /^\/api\/masjids\/([\w-]+)\/members$/, async (req, res, m) => addMember(await requireActor(req), m[1], await body(req, 4000))],
+  ['DELETE', /^\/api\/masjids\/([\w-]+)\/members\/([\w-]+)$/, async (req, res, m) => removeMember(await requireActor(req), m[1], m[2])],
+  ['GET', /^\/api\/masjid-profiles$/, () => listProfiles()],
+  ['PUT', /^\/api\/masjid-profiles\/([\w-]+)$/, async (req, res, m) => putProfile(await requireActor(req), m[1], await body(req, 20_000))],
+  ['GET', /^\/api\/admin\/verifications$/, async (req, res, m, url) => (await requireSuper(req), listVerifications(url.searchParams.get('status') ?? 'pending'))],
+  ['POST', /^\/api\/admin\/verifications\/(\d+)$/, async (req, res, m) => decide(await requireSuper(req), m[1], await body(req, 4000))],
+
+  // Recorded khutbahs (demo data) and the live caption feed by code
+  ['GET', /^\/api\/khutbahs$/, () => [...khutbahs.values()].map(listItem)],
+  ['GET', /^\/api\/khutbahs\/([\w-]+)$/, (req, res, m) => {
+    const k = khutbahs.get(m[1]);
+    return k ? { ...listItem(k), ...k, audioUrl: `/audio/${k.id}.wav` } : fail(404, 'not found');
+  }],
+  ['GET', /^\/api\/live\/(\w+)$/, async (req, res, m) => {
+    const code = m[1].toUpperCase();
+    return sessions.get(code) ?? (await findSession(code)) ?? fail(404, 'No live khutbah with that code');
+  }],
+];
+
+async function handle(req, res) {
+  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
   const path = url.pathname;
   let m;
 
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-allow-headers': 'content-type, x-admin-token' });
-    return res.end();
-  }
+  if (req.method === 'OPTIONS') return preflight(req, res);
   // Diagnostics from apps (sent as text/plain or JSON; navigator.sendBeacon can't set headers).
   if (path === '/api/telemetry' && req.method === 'POST') {
     try {
@@ -135,7 +196,7 @@ const server = createServer(async (req, res) => {
       return json(res, 400, { error: 'bad batch' });
     }
   }
-  // The private dashboard: only with ADMIN_TOKEN (app/.env), via ?token= once, then a cookie.
+  // The private diagnostics page: only with ADMIN_TOKEN (app/.env), via ?token= once, then a cookie.
   if (path === '/admin' || path === '/admin/data.json') {
     if (!process.env.ADMIN_TOKEN) {
       res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
@@ -153,36 +214,22 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': cookie, 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
     return res.end(adminPage());
   }
-  try {
-    if (path === '/api/capabilities') return json(res, 200, { translate: claude.available(), notes: claude.available(), model: claude.status(), memory: stats() });
-    if (path === '/api/translate' && req.method === 'POST') return await translateRoute(req, res);
-    if (path === '/api/notes' && req.method === 'POST') return await notesRoute(req, res);
-    // Mosque live sessions (broadcast.mjs). Starting one and the history need ADMIN_TOKEN when it is set.
-    // A plain yes/no (200 either way): asking whether you are signed in is not an error.
-    if (path === '/api/admin/check') return json(res, 200, { ok: adminOk(req), open: !process.env.ADMIN_TOKEN });
-    if (path === '/api/live-sessions' && req.method === 'POST') {
-      if (!adminOk(req)) return json(res, 401, { error: 'wrong admin token' });
-      const out = createSession(await body(req));
-      return out.error ? json(res, out.status, { error: out.error }) : json(res, 201, out);
+
+  const matching = routes.filter(([, re]) => re.test(path));
+  if (matching.length) {
+    const route = matching.find(([method]) => method === req.method);
+    if (!route) return json(res, 405, { error: 'method not allowed' });
+    try {
+      const out = await route[2](req, res, path.match(route[1]), url);
+      if (res.headersSent || out === undefined) return;
+      return out && typeof out === 'object' && 'status' in out && 'body' in out ? json(res, out.status, out.body) : json(res, 200, out);
+    } catch (e) {
+      if (e instanceof HttpError) return json(res, e.status, { error: e.message });
+      logError(`${req.method} ${path}`, e);
+      return res.headersSent ? res.end() : json(res, 500, { error: 'something went wrong on the server' });
     }
-    if (path === '/api/live-sessions') return json(res, 200, activeSessions());
-    // Masjid timings for the directory (profiles.mjs): everyone reads, the masjid writes.
-    if (path === '/api/masjid-profiles') return json(res, 200, listProfiles());
-    if ((m = path.match(/^\/api\/masjid-profiles\/([\w-]+)$/)) && req.method === 'PUT') {
-      if (!adminOk(req)) return json(res, 401, { error: 'wrong admin token' });
-      const out = putProfile(m[1], await body(req));
-      return out.error ? json(res, out.status, { error: out.error }) : json(res, 200, out.profile);
-    }
-    if (path === '/api/live-sessions/history') return adminOk(req) ? json(res, 200, sessionHistory()) : json(res, 401, { error: 'wrong admin token' });
-  } catch {
-    return json(res, 400, { error: 'bad request' });
   }
-  if (path === '/api/khutbahs') return json(res, 200, [...khutbahs.values()].map(listItem));
-  if ((m = path.match(/^\/api\/khutbahs\/([\w-]+)$/))) {
-    const k = khutbahs.get(m[1]);
-    if (!k) return json(res, 404, { error: 'not found' });
-    return json(res, 200, { ...listItem(k), ...k, audioUrl: `/audio/${k.id}.wav` });
-  }
+
   if ((m = path.match(/^\/audio\/([\w-]+)\.wav$/)) && khutbahs.has(m[1])) {
     const wav = silentWav(khutbahs.get(m[1]).segments.at(-1).end + 2);
     // Range support is required for seeking (browsers, iOS AVPlayer).
@@ -201,11 +248,6 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'audio/wav', 'accept-ranges': 'bytes', 'content-length': wav.length });
     return res.end(wav);
   }
-  if ((m = path.match(/^\/api\/live\/(\w+)$/))) {
-    const code = m[1].toUpperCase();
-    const s = sessions.get(code) ?? activeSessions().find((x) => x.code === code) ?? (hasSession(code) ? { code, ended: true } : null);
-    return s ? json(res, 200, s) : json(res, 404, { error: 'No live khutbah with that code' });
-  }
   if ((m = path.match(/^\/tv\/(\w+)$/)) && sessions.has(m[1].toUpperCase())) {
     const code = m[1].toUpperCase();
     const qr = await QRCode.toDataURL(`khutbah://live/${code}`, { margin: 1, width: 240 });
@@ -217,6 +259,15 @@ const server = createServer(async (req, res) => {
     return res.end();
   }
   json(res, 404, { error: 'not found' });
+}
+
+const server = createServer((req, res) => {
+  const t0 = performance.now();
+  res.on('finish', () => logRequest(req, res.statusCode, Math.round(performance.now() - t0)));
+  handle(req, res).catch((e) => {
+    logError('request', e);
+    if (!res.headersSent) json(res, 500, { error: 'something went wrong on the server' });
+  });
 });
 
 // ---- Simulated live stream ----------------------------------------------
@@ -263,7 +314,7 @@ setInterval(() => {
   last = now;
 }, 300);
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 wss.on('connection', (ws, req) => {
   const url = new URL(req.url, 'http://x');
   // The imam's console: /broadcast/CODE?key=KEY
@@ -273,8 +324,14 @@ wss.on('connection', (ws, req) => {
     return;
   }
   const code = url.pathname.match(/^\/live\/(\w+)/)?.[1]?.toUpperCase();
-  if (code && code !== 'DEMO01' && hasSession(code)) {
-    joinListener(ws, code);
+  if (code && code !== 'DEMO01') {
+    joinListener(ws, code).then(
+      (ok) => ok || ws.close(4404, 'unknown session'),
+      (e) => {
+        logError('listener join', e);
+        ws.close(1011, 'server error');
+      },
+    );
     return;
   }
   const session = code && sessions.get(code);
@@ -291,9 +348,28 @@ wss.on('connection', (ws, req) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Demo server on http://localhost:${PORT}`);
-  console.log(`TV caption screen + QR: http://localhost:${PORT}/tv/DEMO01`);
+  const port = server.address().port;
+  console.log(`Demo server on http://localhost:${port} (database: ${db.kind}${restored ? `, ${restored} live broadcast(s) restored` : ''})`);
+  console.log(`TV caption screen + QR: http://localhost:${port}/tv/DEMO01`);
 });
+
+// Stop cleanly: finish writing broadcasts, then close the database (PGlite flushes to disk).
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  for (const ws of wss.clients) ws.close(1001, 'server restarting');
+  try {
+    await flushWrites();
+    await db.close();
+  } catch (e) {
+    logError('shutdown', e);
+  }
+  process.exit(0);
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
 
 function tvPage(code, qr, lang) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -333,3 +409,5 @@ connect();
 function session(code) {
   return sessions.get(code);
 }
+// A parent process (the API tests) can ask for the same clean stop; Windows has no SIGTERM for children.
+process.on('message', (m) => m === 'shutdown' && shutdown());

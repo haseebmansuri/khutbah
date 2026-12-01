@@ -1,0 +1,83 @@
+# Runs on every push and pull request: typecheck, the API tests (server + Postgres via PGlite,
+# no services or secrets needed), then the browser regression checks against a static build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck and API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            app/server/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: app/server
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: app
+      - name: API tests
+        run: npm test
+        working-directory: app/server
+
+  browser:
+    name: Browser regression checks
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            app/server/package-lock.json
+            scripts/bench-asr/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm ci
+        working-directory: app/server
+      - run: npm ci
+        working-directory: scripts/bench-asr
+      - name: Build the web app (as published)
+        run: node scripts/deploy-pages.mjs --build
+      - name: Start the server and the static site
+        run: |
+          # A throwaway operator token for this run only (the tests read it from app/.env).
+          echo "ADMIN_TOKEN=ci-$(openssl rand -hex 16)" > app/.env
+          (cd app/server && PGLITE_DIR=memory:// BACKUPS=off LOG=off nohup node index.mjs --dev-codes > ../../server.log 2>&1 &)
+          (PAGES_DIR="$PWD/../khutbah-pages-build" nohup node scripts/bench-asr/chrome/serve-pages.mjs 8096 > pages.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf localhost:4000/healthz && curl -sf localhost:8096/khutbah/ > /dev/null && break; sleep 1; done
+      - name: Mosque broadcast and accounts
+        run: node chrome/broadcast-check.mjs http://localhost:8096/khutbah
+        working-directory: scripts/bench-asr
+      - name: Navigation
+        run: node chrome/nav-check.mjs http://localhost:8096/khutbah
+        working-directory: scripts/bench-asr
+      - name: Listen with my phone
+        run: node chrome/listen-check.mjs http://localhost:8096/khutbah
+        working-directory: scripts/bench-asr
+      - name: Server log
+        if: failure()
+        run: tail -100 server.log

@@ -6,17 +6,19 @@ import { Linking, Platform, ScrollView, StyleSheet, useWindowDimensions, View } 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/field';
+import { SignInCard } from '@/components/sign-in-card';
 import { Icon } from '@/components/icon';
 import { LiveArabic, Panel } from '@/components/live-text';
 import { QrCode } from '@/components/qr-code';
 import { Text } from '@/components/text';
 import { Button, Chip, column, confirmDestructive } from '@/components/ui';
+import { accountLabel, signOut, useAccount } from '@/lib/account';
 import { connectConsole, sentencePreparer, type ConsoleConnection, type ConsoleState } from '@/lib/broadcast';
 import { API_URL, HAS_SERVER } from '@/lib/config';
 import { LANGUAGES } from '@/lib/languages';
 import { listenWithMic, micSupported, type Stop } from '@/lib/listener';
 import { appLink, joinLink } from '@/lib/links';
-import { activeSessions, checkAdmin, createLiveSession, getAdminToken, loadProfile, setAdminToken } from '@/lib/mosque';
+import { activeSessions, createLiveSession, loadProfile } from '@/lib/mosque';
 import { formatClock } from '@/lib/sessions';
 import { radius, useTheme } from '@/lib/theme';
 import type { Segment } from '@/lib/types';
@@ -37,9 +39,7 @@ export default function Console() {
   const { width } = useWindowDimensions();
   const wide = width >= 960;
 
-  const [auth, setAuth] = useState<'checking' | 'ok' | 'denied' | 'offline'>('checking');
-  const [token, setToken] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
+  const { status: auth, account, isSuper } = useAccount();
   const [mosque, setMosque] = useState('');
   const [masjidId, setMasjidId] = useState<string | undefined>();
   const [title, setTitle] = useState('Jumu‘ah khutbah');
@@ -73,10 +73,6 @@ export default function Console() {
   useEffect(() => {
     warmVerses();
     (async () => {
-      const saved = await getAdminToken();
-      const state = await checkAdmin(saved);
-      setToken(saved);
-      setAuth(state);
       const p = await loadProfile();
       if (p?.name) {
         setMosque(p.name);
@@ -103,6 +99,17 @@ export default function Console() {
     };
   }, []);
 
+  // Broadcast for a masjid this account manages: the first one, unless one is already chosen.
+  useEffect(() => {
+    const list = (account?.masjids ?? []).filter((m) => m.status === 'active' && m.masjidStatus === 'listed');
+    if (!list.length) return;
+    setMasjidId((cur) => {
+      if (cur && list.some((m) => m.id === cur)) return cur;
+      setMosque(list[0].name);
+      return list[0].id;
+    });
+  }, [account]);
+
   const live = phase === 'live';
   useEffect(() => {
     if (!live) return;
@@ -113,15 +120,6 @@ export default function Console() {
       deactivateKeepAwake('console').catch(() => {});
     };
   }, [live]);
-
-  const signIn = async () => {
-    const state = await checkAdmin(tokenInput.trim());
-    setAuth(state);
-    if (state === 'ok') {
-      setToken(tokenInput.trim());
-      await setAdminToken(tokenInput.trim());
-    } else if (state === 'denied') setFormError('That admin token is not right.');
-  };
 
   /** Sentences go out in the order they were said, each prepared (verses, formulas) on this computer. */
   const send = (ar: string) => {
@@ -169,12 +167,13 @@ export default function Console() {
 
   const start = async () => {
     setFormError('');
+    if (!masjidId && !isSuper) return setFormError('Choose your masjid.');
     if (!mosque.trim()) return setFormError('Write the masjid’s name.');
     if (!languages.length) return setFormError('Choose at least one language.');
     if (!micSupported()) return setFormError('This browser can’t recognise speech. Use Chrome or Edge on a computer, with the microphone connected to the mosque’s sound system.');
     setBusy(true);
     try {
-      const r = await createLiveSession({ mosque: mosque.trim(), title: title.trim(), imam: imam.trim() || undefined, masjidId, languages }, token);
+      const r = await createLiveSession({ mosque: mosque.trim(), title: title.trim(), imam: imam.trim() || undefined, masjidId, languages });
       const s: Stored = { code: r.code, key: r.key, startedAt: Date.now(), mosque: r.session.mosque, title: r.session.title };
       await AsyncStorage.setItem(RESUME_KEY, JSON.stringify(s)).catch(() => {});
       goLive(s);
@@ -237,22 +236,30 @@ export default function Console() {
     );
   }
 
-  if (auth === 'checking') return <Shell title="Imam console"><Text style={{ color: t.muted, padding: 24 }}>Checking the khutbah server…</Text></Shell>;
+  if (auth === 'checking' && !account) return <Shell title="Imam console"><Text style={{ color: t.muted, padding: 24 }}>Checking the khutbah server…</Text></Shell>;
 
   // ---- sign in ---------------------------------------------------------------------------
-  if (auth === 'denied') {
+  if (auth === 'signed-out') {
     return (
       <Shell title="Imam console">
-        <Card>
-          <Icon name="shield" size={24} color={t.accent} />
-          <Text style={[styles.h2, { color: t.text }]}>Sign in for your masjid</Text>
-          <Text style={{ color: t.muted, lineHeight: 22 }}>Starting a broadcast needs the admin token of this khutbah server (ADMIN_TOKEN in its settings). It is kept on this device only.</Text>
-          <Field label="Admin token" value={tokenInput} onChangeText={setTokenInput} secureTextEntry autoCapitalize="none" autoCorrect={false} onSubmitEditing={signIn} error={formError} />
-          <Button label="Sign in" icon="check" onPress={signIn} />
-        </Card>
+        <Text style={[styles.h2, { color: t.text }]}>Sign in for your masjid</Text>
+        <SignInCard intro="Starting a broadcast needs a member of the masjid’s committee. Listeners never need an account." />
       </Shell>
     );
   }
+
+  // Masjids this account can broadcast for (approved committee membership, listed in the directory).
+  const managed = (account?.masjids ?? []).filter((m) => m.status === 'active' && m.masjidStatus === 'listed');
+  const pending = (account?.masjids ?? []).filter((m) => m.status === 'pending');
+  const signedInAs = (
+    <Text style={{ color: t.faint, fontSize: 13 }}>
+      Signed in as {accountLabel(account)}
+      {isSuper ? ' (super-admin)' : ''} ·{' '}
+      <Text style={{ color: t.accent, fontWeight: '700' }} accessibilityRole="button" onPress={() => void signOut()}>
+        Sign out
+      </Text>
+    </Text>
+  );
 
   // ---- the broadcast has ended -------------------------------------------------------------
   if (phase === 'ended' && session) {
@@ -373,10 +380,31 @@ export default function Console() {
       <Card>
         <Text style={[styles.h2, { color: t.text }]}>Start a live khutbah</Text>
         <Text style={{ color: t.muted, lineHeight: 22 }}>Connect this computer to the mosque’s sound system (or put it near the imam), then start. Listeners scan the QR code and follow in their language, with no app or account.</Text>
-        <View style={styles.formRow}>
-          <Field label="Masjid" value={mosque} onChangeText={setMosque} placeholder="e.g. Jama Masjid, Ahmedabad" />
-          <Field label="Imam / khateeb (optional)" value={imam} onChangeText={setImam} />
-        </View>
+        {signedInAs}
+        {managed.length === 0 && !isSuper ? (
+          <View style={{ gap: 8 }}>
+            <Text style={{ color: t.gold, lineHeight: 20 }}>
+              {pending.length
+                ? `Your request to manage ${pending.map((m) => m.name).join(', ')} is waiting for approval. You can broadcast once it is approved.`
+                : 'Your account doesn’t manage a masjid yet. In the mosque dashboard, find your masjid and ask to manage it, or add it to the directory.'}
+            </Text>
+          </View>
+        ) : (
+          <>
+            <Text style={{ color: t.text, fontWeight: '700' }}>Masjid</Text>
+            <View style={styles.chips}>
+              {managed.map((m) => (
+                <Chip key={m.id} label={`${m.name} · ${m.city}`} on={masjidId === m.id} onPress={() => (setMasjidId(m.id), setMosque(m.name))} />
+              ))}
+              {isSuper && masjidId && !managed.some((m) => m.id === masjidId) ? <Chip label={mosque || masjidId} on onPress={() => {}} /> : null}
+              {isSuper && <Chip label="Not in the directory (test)" on={!masjidId} onPress={() => setMasjidId(undefined)} />}
+            </View>
+            <View style={styles.formRow}>
+              {isSuper && !masjidId ? <Field label="Masjid name" value={mosque} onChangeText={setMosque} placeholder="e.g. Test masjid" /> : null}
+              <Field label="Imam / khateeb (optional)" value={imam} onChangeText={setImam} />
+            </View>
+          </>
+        )}
         <Field label="Title" value={title} onChangeText={setTitle} />
         <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Translate into</Text>
         <View style={styles.chips}>

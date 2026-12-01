@@ -63,12 +63,14 @@ export default function RemindersScreen() {
 
   const set = async (patch: Partial<Reminders>) => {
     const turningOn = Object.entries(patch).some(([k, v]) => k !== 'before' && v === true);
-    const ask = turningOn && (!anyReminder(latest.current) || asking.current !== null);
     const web = Platform.OS === 'web';
+    if (!turningOn) return save(patch);
     // A browser keeps the choice whatever the answer (it works in the installed app), so it shows at once.
-    if (!ask || web) save(patch);
-    if (!ask) return;
-    const ok = await askPermission();
+    if (web) save(patch);
+    // Checked every time one is turned on: notifications can be turned off in the phone's settings
+    // after the first reminder. The first one (or a tap while the prompt is open) asks.
+    const first = !anyReminder(latest.current) || asking.current !== null;
+    const ok = first ? await askPermission() : (await canNotify()) || (!web && (await askPermission()));
     setBlocked(!ok);
     // On a phone a reminder that can't be delivered stays off.
     if (ok && !web) save(patch);

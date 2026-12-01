@@ -3,11 +3,23 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node index.mjs"
+    "start": "node index.mjs",
+    "dev": "node index.mjs --dev-codes",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "migrate": "node cli.mjs migrate",
+    "rollback": "node cli.mjs rollback",
+    "seed": "node cli.mjs seed",
+    "backup": "node cli.mjs backup"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@electric-sql/pglite": "0.5.16",
+    "@electric-sql/pglite-pgvector": "0.0.17",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "ws": "^8.18.0"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

@@ -1,7 +1,9 @@
 // Mosque broadcast end to end, in its own Chrome: the mosque dashboard (profile, directory link,
 // timings), the imam console (fake recogniser), a listener's phone and the TV screen at once,
-// pause, end and the saved notes; then the directory, the poster, the khutbah library and credits.
-// Needs the app (Expo dev server or a static build) and the demo server on :4000.
+// pause, end and the saved notes; then the directory, the poster, the khutbah library and credits;
+// then a mosque account: sign in by code, ask to manage a masjid, approval, publish, committee.
+// Needs the app (Expo dev server or a static build) and the demo server on :4000 started with
+// sign-in codes shown (npm run server:dev), and ADMIN_TOKEN in app/.env (the operator's sign-in).
 //   node chrome/broadcast-check.mjs [base=http://localhost:8081]
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
@@ -59,7 +61,8 @@ async function open({ size = { width: 390, height: 844 }, mobile = true, init = 
   page.on('dialog', (d) => d.accept());
   return { ctx, page, errors };
 }
-const text = (page) => page.evaluate(() => document.body.innerText);
+// Page text without the bidi isolation marks the app puts around numbers and names (U+2066-2069).
+const text = (page) => page.evaluate(() => document.body.innerText.replace(/[⁦-⁩]/g, ''));
 const strip = (s) => s.replace(/[ً-ٰٟۖ-ۭ]/g, '').replace(/[آأإٱ]/g, 'ا');
 
 // ---- 1. Mosque dashboard: profile linked to a directory entry, with a Jumu'ah time
@@ -70,11 +73,11 @@ await imam.page.getByLabel('Find your masjid in the directory').fill('Ahmed Shah
 await imam.page.getByRole('button', { name: /Ahmed Shah Mosque/ }).first().click();
 ok(await imam.page.getByText(/your timings show on its page/).isVisible(), 'dashboard: linked to its directory entry');
 await imam.page.getByLabel('Jumu‘ah jama‘at', { exact: true }).fill('25:99');
-await imam.page.getByRole('button', { name: 'Save' }).click();
+await imam.page.getByRole('button', { name: /^Save( and publish)?$/ }).click();
 ok(await imam.page.getByText('Use 24-hour time, e.g. 13:30.').isVisible(), 'dashboard: a wrong time is refused with a reason');
 await imam.page.getByLabel('Jumu‘ah jama‘at', { exact: true }).fill('13:30');
 await imam.page.getByLabel('Fajr').fill('05:45');
-await imam.page.getByRole('button', { name: 'Save' }).click();
+await imam.page.getByRole('button', { name: /^Save( and publish)?$/ }).click();
 await imam.page.getByText(/^Saved, and shown on the masjid’s page/).waitFor({ timeout: 5000 }).catch(() => {});
 ok(await imam.page.getByText(/^Saved, and shown on the masjid’s page/).isVisible(), 'dashboard: saved and published for everyone');
 ok(await imam.page.getByText(/Past broadcasts/).isVisible(), 'dashboard: past broadcasts section (signed in)');
@@ -99,8 +102,8 @@ ok((await imam.page.locator('iframe[title^="Map of"]').count()) === 1, 'masjid p
 
 // ---- 3. Console: start a broadcast
 await imam.page.goto(`${BASE}/console`);
-await imam.page.getByLabel('Masjid').waitFor();
-ok((await imam.page.getByLabel('Masjid').inputValue()) === 'Ahmed Shah Mosque', 'console: masjid filled in from the dashboard');
+await imam.page.getByRole('button', { name: /Start live khutbah/ }).waitFor();
+ok((await imam.page.getByRole('button', { name: /Ahmed Shah Mosque/, pressed: true }).count()) === 1, 'console: masjid chosen from the dashboard');
 await imam.page.getByRole('button', { name: /Start live khutbah/ }).click();
 await imam.page.getByText('LISTENERS JOIN WITH').waitFor({ timeout: 15000 });
 const code = (await text(imam.page)).match(/Code\s*\n?\s*([A-Z2-9]{6})/)?.[1];
@@ -185,23 +188,86 @@ ok(/Heard · Ahmed Shah Mosque/.test(await text(phone.page)), 'library: finds th
 await phone.page.getByLabel('Search').fill('اوصيكم');
 await phone.page.waitForTimeout(400);
 ok(/Heard · Ahmed Shah Mosque/.test(await text(phone.page)), 'library: finds it by an Arabic word');
+await phone.page.getByText(/From mosque broadcasts/).waitFor({ timeout: 6000 }).catch(() => {});
+ok(/From mosque broadcasts/.test(await text(phone.page)), 'library: also finds it in the server’s broadcast transcripts');
 await phone.page.getByLabel('Search').fill('qwertyuiop');
 ok(await phone.page.getByText(/Nothing matches/).isVisible(), 'library: no match says so');
 await phone.page.goto(`${BASE}/credits`);
 await phone.page.getByText(/sources are under licence review/).waitFor();
 ok((await text(phone.page)).includes('UNDER REVIEW') && (await text(phone.page)).includes('ODbL'), 'credits: sources with their licence status');
 
-// ---- 10. Signed out: the console asks for the token
+// ---- 10. Signed out: the console asks to sign in; a wrong admin token is refused
 const stranger = await open({ size: { width: 1280, height: 800 }, mobile: false });
 await stranger.page.goto(`${BASE}/console`);
 await stranger.page.getByText('Sign in for your masjid').waitFor({ timeout: 8000 }).catch(() => {});
-ok(TOKEN ? await stranger.page.getByText('Sign in for your masjid').isVisible() : true, 'console: asks for the admin token when not signed in');
+ok(await stranger.page.getByText('Sign in for your masjid').isVisible(), 'console: asks to sign in when not signed in');
+await stranger.page.getByRole('button', { name: 'Use the server’s admin token' }).click();
 await stranger.page.getByLabel('Admin token').fill('wrong');
 await stranger.page.getByRole('button', { name: 'Sign in' }).click();
 await stranger.page.getByText('That admin token is not right.').waitFor({ timeout: 5000 }).catch(() => {});
 ok(await stranger.page.getByText('That admin token is not right.').isVisible(), 'console: a wrong token is refused');
 
-for (const [who, x] of [['imam', imam], ['phone', phone], ['tv', tv], ['stranger', stranger]]) ok(x.errors.length === 0, `${who}: no page errors`, x.errors.join(' | '));
+// ---- 11. A mosque account: sign in by code, ask to manage a masjid, approval, publish, committee
+const email = `committee.${Date.now()}@example.org`;
+const member = await open({ size: { width: 1280, height: 900 }, mobile: false });
+await member.page.goto(`${BASE}/mosque`);
+await member.page.getByLabel('Email or mobile number').fill('not an address');
+await member.page.getByRole('button', { name: 'Send a sign-in code' }).click();
+await member.page.getByText('Enter an email address or a mobile number.').waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByText('Enter an email address or a mobile number.').isVisible(), 'sign-in: a wrong address is refused with a reason');
+await member.page.getByLabel('Email or mobile number').fill(email);
+await member.page.getByRole('button', { name: 'Send a sign-in code' }).click();
+await member.page.getByText(/your code is \d{6}/).waitFor({ timeout: 8000 }).catch(() => {});
+const devCode = (await text(member.page)).match(/your code is (\d{6})/)?.[1];
+ok(!!devCode, 'sign-in: a code is sent (shown by the development server)');
+await member.page.getByLabel('Code').fill(devCode === '000000' ? '111111' : '000000');
+await member.page.getByRole('button', { name: 'Sign in', exact: true }).click();
+await member.page.getByText('That code is not right.').waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByText('That code is not right.').isVisible(), 'sign-in: a wrong code is refused');
+await member.page.getByLabel('Code').fill(devCode ?? '');
+await member.page.getByRole('button', { name: 'Sign in', exact: true }).click();
+await member.page.getByText(/Signed in as/).waitFor({ timeout: 8000 }).catch(() => {});
+ok((await text(member.page)).includes(`Signed in as ${email}`), 'sign-in: signed in with the code');
+ok(/doesn’t manage a masjid yet/.test(await text(member.page)), 'dashboard: a new account manages no masjid');
+await member.page.getByLabel('Find your masjid in the directory').fill('Baba Lului');
+await member.page.getByRole('button', { name: /Baba Lului/ }).first().click();
+await member.page.getByRole('button', { name: 'Ask to manage this masjid' }).click();
+await member.page.getByText(/waiting for approval/).first().waitFor({ timeout: 8000 }).catch(() => {});
+ok(/waiting for approval/i.test(await text(member.page)), 'dashboard: the request waits for approval');
+await member.page.getByRole('button', { name: 'Save' }).click();
+await member.page.getByText(/It is published once you manage this masjid/).waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByText(/It is published once you manage this masjid/).isVisible(), 'dashboard: not published before approval');
+
+// The operator (signed in with the admin token) approves it.
+await imam.page.goto(`${BASE}/mosque`);
+await imam.page.getByText('Requests waiting for approval').waitFor({ timeout: 8000 });
+await imam.page.getByText(email, { exact: false }).first().waitFor({ timeout: 8000 }).catch(() => {});
+const request = imam.page.locator('div').filter({ hasText: 'Manage: Baba Lului' }).filter({ hasText: email }).filter({ has: imam.page.getByRole('button', { name: 'Approve' }) }).last();
+ok((await request.count()) > 0, 'operator: the request is in the queue, with who asked');
+await request.getByRole('button', { name: 'Approve' }).click();
+await imam.page.waitForTimeout(1000);
+ok(!(await text(imam.page)).includes(email), 'operator: approved requests leave the queue');
+
+await member.page.reload();
+await member.page.getByText(/You are an admin/).waitFor({ timeout: 8000 }).catch(() => {});
+ok(await member.page.getByText(/You are an admin/).isVisible(), 'dashboard: the masjid is now theirs');
+await member.page.getByLabel('Jumu‘ah jama‘at', { exact: true }).fill('13:45');
+await member.page.getByRole('button', { name: 'Save and publish' }).click();
+await member.page.getByText(/^Saved, and shown on the masjid’s page/).waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByText(/^Saved, and shown on the masjid’s page/).isVisible(), 'dashboard: the committee publishes its timings');
+await member.page.getByLabel('Add someone: email or mobile number').fill(`helper.${Date.now()}@example.org`);
+await member.page.getByRole('button', { name: 'Add to the committee' }).click();
+await member.page.getByText(/^Added\./).waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByText(/^Added\./).isVisible(), 'committee: an admin adds a member');
+await member.page.goto(`${BASE}/console`);
+await member.page.getByRole('button', { name: /Start live khutbah/ }).waitFor({ timeout: 8000 }).catch(() => {});
+ok((await member.page.getByRole('button', { name: /Baba Lului/, pressed: true }).count()) === 1, 'console: offers the masjid the account manages');
+await member.page.goto(`${BASE}/mosque`);
+await member.page.getByRole('button', { name: 'Sign out' }).click();
+await member.page.getByLabel('Email or mobile number').waitFor({ timeout: 5000 }).catch(() => {});
+ok(await member.page.getByLabel('Email or mobile number').isVisible(), 'sign-out: back to the sign-in form');
+
+for (const [who, x] of [['imam', imam], ['phone', phone], ['tv', tv], ['stranger', stranger], ['member', member]]) ok(x.errors.length === 0, `${who}: no page errors`, x.errors.join(' | '));
 await browser.close();
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

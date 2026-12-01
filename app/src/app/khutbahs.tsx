@@ -7,7 +7,9 @@ import { Text } from '@/components/text';
 import { Card, Chip, Empty, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { JUMUAH_TOPICS } from '@/lib/content/calendar';
+import { searchBroadcasts, type TranscriptHit } from '@/lib/mosque';
 import { formatClock, useSavedKhutbahs, type SavedKhutbah } from '@/lib/sessions';
+import { useT } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme';
 import type { Khutbah } from '@/lib/types';
 
@@ -69,11 +71,13 @@ function fromRecorded(k: Khutbah): Item {
 
 export default function KhutbahLibrary() {
   const t = useTheme();
+  const T = useT();
   const saved = useSavedKhutbahs();
   const [recorded, setRecorded] = useState<Khutbah[]>([]);
   const [query, setQuery] = useState('');
   const [mosque, setMosque] = useState<string | null>(null);
   const [speaker, setSpeaker] = useState<string | null>(null);
+  const [hits, setHits] = useState<TranscriptHit[]>([]);
 
   useEffect(() => {
     let on = true;
@@ -86,6 +90,19 @@ export default function KhutbahLibrary() {
     };
   }, []);
 
+  // Mosque broadcasts (khutbah server): searched on the server, a moment after typing stops.
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 2) return setHits([]);
+    let on = true;
+    const timer = setTimeout(() => searchBroadcasts(text).then((r) => on && setHits(r)), 350);
+    return () => {
+      on = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+  const broadcastHits = hits.filter((h) => !mosque || h.mosque === mosque);
+
   const items = useMemo(() => [...(saved ?? []).map(fromSaved), ...recorded.map(fromRecorded)].sort((a, b) => b.when - a.when), [saved, recorded]);
   const mosques = [...new Set(items.flatMap((i) => (i.mosque ? [i.mosque] : [])))];
   const speakers = [...new Set(items.flatMap((i) => (i.speaker ? [i.speaker] : [])))];
@@ -94,11 +111,11 @@ export default function KhutbahLibrary() {
 
   return (
     <Page>
-      <Stack.Screen options={{ title: 'Khutbah library' }} />
-      <PageTitle title="Khutbah library" subtitle="Khutbahs you heard, and recorded ones. Search the words said, in Arabic or in your language." />
-      <Field label="Search" value={query} onChangeText={setQuery} placeholder="e.g. taqwa, صبر, patience, Jama Masjid" autoCorrect={false} returnKeyType="search" />
+      <Stack.Screen options={{ title: T('Khutbah library') }} />
+      <PageTitle title={T('Khutbah library')} subtitle={T('Khutbahs you heard, and recorded ones. Search the words said, in Arabic or in your language.')} />
+      <Field label={T('Search')} value={query} onChangeText={setQuery} placeholder="e.g. taqwa, صبر, patience, Jama Masjid" autoCorrect={false} returnKeyType="search" />
       <View style={{ gap: 6 }}>
-        <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>Topics</Text>
+        <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>{T('Topics')}</Text>
         <View style={styles.chips}>
           {TOPICS.map((x) => (
             <Chip key={x} label={x} on={fold(query) === fold(x)} onPress={() => setQuery(fold(query) === fold(x) ? '' : x)} />
@@ -107,7 +124,7 @@ export default function KhutbahLibrary() {
       </View>
       {mosques.length > 1 && (
         <View style={{ gap: 6 }}>
-          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>Masjid</Text>
+          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>{T('Masjid')}</Text>
           <View style={styles.chips}>
             {mosques.map((m) => (
               <Chip key={m} label={m} on={mosque === m} onPress={() => setMosque(mosque === m ? null : m)} />
@@ -117,7 +134,7 @@ export default function KhutbahLibrary() {
       )}
       {speakers.length > 1 && (
         <View style={{ gap: 6 }}>
-          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>Speaker</Text>
+          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 13 }}>{T('Speaker')}</Text>
           <View style={styles.chips}>
             {speakers.map((s) => (
               <Chip key={s} label={s} on={speaker === s} onPress={() => setSpeaker(speaker === s ? null : s)} />
@@ -126,9 +143,9 @@ export default function KhutbahLibrary() {
         </View>
       )}
 
-      <SectionTitle>{saved === null ? 'Loading…' : `${shown.length} ${shown.length === 1 ? 'khutbah' : 'khutbahs'}`}</SectionTitle>
+      <SectionTitle>{saved === null ? T('Loading…') : shown.length === 1 ? T('1 khutbah') : T('{n} khutbahs', { n: shown.length })}</SectionTitle>
       {saved !== null && shown.length === 0 ? (
-        <Empty>{items.length ? `Nothing matches “${query}”. Try fewer words, or another spelling.` : 'No khutbahs yet. Follow a live khutbah or use Listen with my phone: each one is saved here with its notes.'}</Empty>
+        <Empty>{items.length ? T('Nothing matches “{q}”. Try fewer words, or another spelling.', { q: query }) : T('No khutbahs yet. Follow a live khutbah or use Listen with my phone: each one is saved here with its notes.')}</Empty>
       ) : (
         <Card style={{ padding: 0 }}>
           {shown.map((i, n) => (
@@ -136,14 +153,31 @@ export default function KhutbahLibrary() {
               key={i.key}
               icon={i.kind === 'saved' ? 'bookmark' : 'play'}
               title={i.title}
-              subtitle={[i.kind === 'saved' ? 'Heard' : 'Recorded', i.mosque, i.speaker, i.when ? new Date(i.when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null, i.minutes].filter(Boolean).join(' · ')}
+              subtitle={[i.kind === 'saved' ? T('Heard') : T('Recorded'), i.mosque, i.speaker, i.when ? new Date(i.when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null, i.minutes].filter(Boolean).join(' · ')}
               onPress={() => (i.kind === 'saved' ? router.push({ pathname: '/notes/[id]', params: { id: i.id } }) : router.push({ pathname: '/recorded/[id]', params: { id: i.id } }))}
               last={n === shown.length - 1}
             />
           ))}
         </Card>
       )}
-      <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Khutbahs you heard are kept on this device only. A shared, searchable library of permissioned khutbahs comes with mosque accounts.</Text>
+      {broadcastHits.length > 0 && (
+        <>
+          <SectionTitle>{T('From mosque broadcasts · {n}', { n: broadcastHits.length })}</SectionTitle>
+          <Card style={{ padding: 0 }}>
+            {broadcastHits.map((h, n) => (
+              <ListRow
+                key={`${h.code}-${h.seq}`}
+                icon="live"
+                title={h.tr.en || h.ar}
+                subtitle={[h.title, h.mosque, h.imam, new Date(h.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ')}
+                onPress={() => router.push({ pathname: '/live/[code]', params: { code: h.code } })}
+                last={n === broadcastHits.length - 1}
+              />
+            ))}
+          </Card>
+        </>
+      )}
+      <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>{T('Khutbahs you heard are kept on this device only. Mosque broadcasts are searchable by everyone, with the words recognised automatically.')}</Text>
     </Page>
   );
 }

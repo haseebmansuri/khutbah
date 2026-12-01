@@ -17,7 +17,7 @@ import { FRAME_BLOCKED, inFrame, listenToSample, listenWithMic, micSupported, ph
 import { pickTranslation, TEXT_SIZES, useSettings, type TextSize } from '@/lib/languages';
 import { END_SILENCE_MS, endSignal, MIN_KHUTBAH_MS } from '@/lib/khutbah-end';
 import { phrasebookMatch } from '@/lib/phrasebook';
-import { formatClock, getSaved, saveKhutbah } from '@/lib/sessions';
+import { formatClock, getSaved, saveKhutbah, updateSaved } from '@/lib/sessions';
 import { speakTranslation, stopSpeaking } from '@/lib/speech';
 import { canShareText, flush, track } from '@/lib/telemetry';
 import { translateLine } from '@/lib/translate';
@@ -180,7 +180,19 @@ export default function Listen() {
     else s.shown?.forEach((v) => speakTranslation(v.tr, lang));
   };
 
+  // Leaving the screen saves at once; translations still on their way are then added to the saved copy.
+  const late = useRef<{ left: boolean; id?: Promise<string>; ids: number[]; lines: { ar: string; tr: Record<string, string>; verses?: Verse[] }[]; chain: Promise<unknown> }>({ left: false, ids: [], lines: [], chain: Promise.resolve() });
+  const lateTranslation = (sid: number, tr?: Record<string, string>) => {
+    const l = late.current;
+    const i = l.ids.indexOf(sid);
+    if (!l.left || !l.id || !tr || i < 0) return;
+    l.lines[i] = { ...l.lines[i], tr: { ...l.lines[i].tr, ...tr } };
+    const saving = l.id;
+    l.chain = l.chain.then(() => saving.then((id) => updateSaved(id, { lines: [...l.lines] }))).catch(() => {});
+  };
+
   const update = (id: number, patch: Partial<Sentence>) => {
+    lateTranslation(id, patch.tr);
     if (patch.locked) lockedIds.current.add(id);
     setSentences((ss) => ss.map((s) => (s.id === id ? { ...s, ...patch } : s)));
     if (patch.tr || patch.shown?.length) speak(patch);
@@ -190,6 +202,7 @@ export default function Listen() {
   const translated = (id: number, patch: Partial<Sentence>) => {
     // Decided here, not inside the state update: React runs that later, so it can't tell us whether to read aloud.
     if (lockedIds.current.has(id)) return;
+    lateTranslation(id, patch.tr);
     setSentences((ss) => ss.map((s) => (s.id === id && !s.locked ? { ...s, ...patch } : s)));
     if (patch.tr) speak(patch);
   };
@@ -460,17 +473,20 @@ export default function Listen() {
     saved.current = 'saving';
     const ended = clock.current.ended || Date.now();
     const listened = ended - clock.current.started - clock.current.pausedTotal;
-    void saveKhutbah({
+    // A verse spread over several sentences is saved once.
+    const out = dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? {}, verses: s.verses }));
+    const id = saveKhutbah({
       title: source === 'sample' ? 'Sample khutbah' : 'Khutbah I listened to',
       source: source === 'sample' ? 'sample' : 'phone',
       startedAt: ended - listened,
       endedAt: ended,
-      // A verse spread over several sentences is saved once.
-      lines: dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? {}, verses: s.verses })),
+      lines: out,
     }).then((id) => {
       saved.current = id;
       setSavedId(id);
+      return id;
     });
+    Object.assign(late.current, { id, ids: lines.map((s) => s.id), lines: out });
   };
 
   // Save once the khutbah stops and its last sentences are translated.
@@ -483,6 +499,7 @@ export default function Listen() {
   // Kept in a ref so the listener, added once, always runs this render's version.
   const leave = useRef(() => {});
   leave.current = () => {
+    late.current.left = true;
     const unfinished = partialRef.current;
     const lines = unfinished ? [...sentencesRef.current, { id: -1, ar: unfinished, lang: speakerRef.current, status: 'arabic-only' as const }] : sentencesRef.current;
     if (stopRef.current || phase === 'paused') {

@@ -2,7 +2,15 @@
 
 React Native (Expo SDK 57, TypeScript, Expo Router) app for iOS and Android, plus a small demo server that stands in for the real caption pipeline. See `PLAN.md` for scope and architecture.
 
-## What's new (fixes, accuracy and harakat, 30 Nov 2026)
+## What's new (mosques, accounts and a database, 1 Dec 2026)
+
+- **Mosque broadcast:** an imam console (`/console`) sends the khutbah to every listener's phone (QR code, no app or account) and to a TV screen (`/tv/CODE`), with verified verses and translations arriving a moment after the Arabic. Printable QR poster.
+- **Masjid directory** for Ahmedabad and Surat (`/masjids`), from OpenStreetMap plus masjids that add themselves, with the timings each masjid publishes and a "Live now" badge.
+- **Mosque accounts:** committees sign in with a one-time code (email or phone), ask to manage their masjid (approved by a super-admin), publish timings, add committee members and see past broadcasts (`/mosque`).
+- **Khutbah library** (`/khutbahs`) searches saved khutbahs and, on a server, everything said in mosque broadcasts.
+- **Backend on Postgres** (PGlite locally, any Postgres via `DATABASE_URL`), with migrations, API tests (`npm run test:server`), backups and a CI workflow. Settings: `app/.env.example`.
+
+## Earlier: fixes, accuracy and harakat (30 Nov 2026)
 
 Every change here was tested in a browser: `scripts/bench-asr/chrome/nav-check.mjs` and `listen-check.mjs` (see `scripts/bench-asr/README.md`), plus two rounds of tap-testing every screen.
 
@@ -112,7 +120,7 @@ cd app
 npm install
 cd server && npm install && cd ..
 
-npm run server        # demo API + live stream on port 4000
+npm run server        # API + live stream on port 4000 (npm run server:dev shows sign-in codes)
 npx expo start        # then press i (iOS simulator), a (Android), or w (web)
 ```
 

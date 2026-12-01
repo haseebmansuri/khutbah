@@ -1,0 +1,439 @@
+// API tests: run the real server (child process) on a random port against PGlite, and check
+// sign-in, roles, the directory and its review queue, mosque broadcasts, search, restarts,
+// backups, validation and CORS. No network, no paid services.
+//   cd app/server && npm test
+import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
+
+import { connect, migrateDown, migrateUp, migrationStatus } from '../pg.mjs';
+
+const SERVER = fileURLToPath(new URL('../index.mjs', import.meta.url));
+const CLI = fileURLToPath(new URL('../cli.mjs', import.meta.url));
+const ADMIN_TOKEN = 'test-admin-token-0123456789';
+const SUPER = 'boss@example.org';
+
+const children = new Set();
+// Whatever happens in a test, no server is left running.
+process.on('exit', () => children.forEach((c) => c.kill('SIGKILL')));
+after(() => children.forEach((c) => c.kill('SIGKILL')));
+
+/** Starts the server; resolves with {url, ws, stop(), kill()} once it listens. */
+function start(env = {}) {
+  return new Promise((resolve, reject) => {
+    const child = fork(SERVER, [], {
+      env: {
+        PATH: process.env.PATH,
+        SYSTEMROOT: process.env.SYSTEMROOT,
+        PORT: '0',
+        PGLITE_DIR: 'memory://',
+        ADMIN_TOKEN,
+        AUTH_DEV_ECHO: '1',
+        SUPER_ADMINS: SUPER,
+        BACKUPS: 'off',
+        LOG: 'off',
+        ANTHROPIC_API_KEY: '',
+        KHUTBAH_DB: ':memory:',
+        ...env,
+      },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    });
+    children.add(child);
+    child.once('exit', () => children.delete(child));
+    let out = '';
+    const timer = setTimeout(() => reject(new Error(`server did not start:\n${out}`)), 30_000);
+    const onData = (d) => {
+      out += d;
+      const m = out.match(/Demo server on http:\/\/localhost:(\d+)/);
+      if (m) {
+        clearTimeout(timer);
+        const url = `http://localhost:${m[1]}`;
+        resolve({
+          url,
+          ws: url.replace('http', 'ws'),
+          log: () => out,
+          stop: () => new Promise((r) => (child.once('exit', r), child.send('shutdown'))),
+          kill: () => new Promise((r) => (child.once('exit', r), child.kill('SIGKILL'))),
+        });
+      }
+    };
+    child.stdout.on('data', onData);
+    child.stderr.on('data', onData);
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      if (!out.includes('Demo server on')) reject(new Error(`server exited (${code}):\n${out}`));
+    });
+  });
+}
+
+function api(base) {
+  return async (method, path, { token, admin, body, headers = {}, raw } = {}) => {
+    const r = await fetch(base + path, {
+      method,
+      headers: {
+        ...(body !== undefined || raw !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(admin ? { 'x-admin-token': ADMIN_TOKEN } : {}),
+        ...headers,
+      },
+      body: raw ?? (body !== undefined ? JSON.stringify(body) : undefined),
+    });
+    const text = await r.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      /* not JSON */
+    }
+    return { status: r.status, body: json, headers: r.headers };
+  };
+}
+
+async function signIn(call, identifier) {
+  const s = await call('POST', '/api/auth/start', { body: { identifier } });
+  assert.equal(s.status, 200, JSON.stringify(s.body));
+  const v = await call('POST', '/api/auth/verify', { body: { identifier, code: s.body.devCode } });
+  assert.equal(v.status, 200, JSON.stringify(v.body));
+  return v.body.token;
+}
+
+function socket(url) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(url);
+    const messages = [];
+    const waiters = [];
+    const add = (m) => {
+      messages.push(m);
+      for (const w of [...waiters]) if (w.pred(m)) (waiters.splice(waiters.indexOf(w), 1), w.resolve(m));
+    };
+    ws.on('message', (d) => add(JSON.parse(String(d))));
+    ws.on('open', () =>
+      resolve({
+        ws,
+        messages,
+        send: (m) => ws.send(JSON.stringify(m)),
+        next: (pred, ms = 5000) =>
+          new Promise((res, rej) => {
+            const hit = messages.find(pred);
+            if (hit) return res(hit);
+            const w = { pred, resolve: res };
+            waiters.push(w);
+            setTimeout(() => rej(new Error('no matching message')), ms);
+          }),
+        close: () => ws.close(),
+      }),
+    );
+    ws.on('unexpected-response', (_, r) => reject(new Error(`ws ${r.statusCode}`)));
+    ws.on('error', reject);
+    ws.on('close', (code) => add({ type: '__closed', code }));
+  });
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const OSM_A = 'osm-w323895529'; // Ahmed Shah Mosque (Ahmedabad), from the OSM layer
+const OSM_B = 'osm-w605637928';
+
+describe('migrations', () => {
+  test('run up, down and up again on an empty database', async () => {
+    const db = await connect({ url: '', dir: 'memory://' });
+    assert.deepEqual(await migrateUp(db), ['001_init']);
+    assert.deepEqual(await migrateUp(db), [], 'nothing to apply twice');
+    assert.deepEqual(await migrateDown(db, 1), ['001_init']);
+    assert.equal((await db.query(`select count(*)::int as n from information_schema.tables where table_name = 'masjids'`))[0].n, 0);
+    assert.deepEqual(await migrateUp(db), ['001_init']);
+    assert.ok((await migrationStatus(db)).every((m) => m.applied));
+    await db.close();
+  });
+});
+
+describe('the API', () => {
+  let srv;
+  let call;
+  before(async () => {
+    srv = await start();
+    call = api(srv.url);
+  });
+  after(() => srv?.stop());
+
+  test('health, capabilities and the directory seed', async () => {
+    const h = await call('GET', '/healthz');
+    assert.equal(h.status, 200);
+    assert.equal(h.body.db, 'pglite');
+    assert.deepEqual(h.body.migrations, ['001_init']);
+    const caps = await call('GET', '/api/capabilities');
+    assert.equal(caps.body.signIn, true);
+    assert.equal(caps.body.translate, false);
+    const all = await call('GET', '/api/masjids');
+    assert.ok(all.body.length >= 30, `seeded masjids: ${all.body.length}`);
+    assert.ok(all.body.every((m) => m.source === 'osm' && m.status === 'listed'));
+    const surat = await call('GET', '/api/masjids?city=Surat');
+    assert.ok(surat.body.length > 0 && surat.body.every((m) => m.city === 'Surat'));
+    const one = await call('GET', `/api/masjids/${OSM_A}`);
+    assert.equal(one.body.name, 'Ahmed Shah Mosque');
+    assert.equal((await call('GET', '/api/masjids/nope')).status, 404);
+  });
+
+  test('validation: bad JSON, too large, unknown route, wrong method', async () => {
+    assert.equal((await call('POST', '/api/auth/start', { raw: '{not json' })).status, 400);
+    assert.equal((await call('POST', '/api/auth/start', { raw: JSON.stringify({ identifier: 'x'.repeat(5000) }) })).status, 413);
+    assert.equal((await call('GET', '/api/nothing-here')).status, 404);
+    assert.equal((await call('DELETE', '/api/masjids')).status, 405);
+    assert.equal((await call('POST', '/api/auth/start', { body: { identifier: 'not an email' } })).status, 400);
+    assert.equal((await call('POST', '/api/auth/verify', { body: { identifier: 'a@b.co', code: '12' } })).status, 400);
+  });
+
+  test('sign-in by code: wrong codes, lock-out, phone numbers, sign-out', async () => {
+    const id = 'imam.one@example.org';
+    const s = await call('POST', '/api/auth/start', { body: { identifier: 'Imam.One@Example.org' } });
+    assert.equal(s.body.kind, 'email');
+    assert.match(s.body.devCode, /^\d{6}$/);
+    const wrong = s.body.devCode === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/auth/verify', { body: { identifier: id, code: wrong } })).status, 400);
+    const locked = await call('POST', '/api/auth/verify', { body: { identifier: id, code: s.body.devCode } });
+    assert.equal(locked.status, 429, 'locked after 5 wrong codes, even with the right one');
+    const token = await signIn(call, id);
+    const me = await call('GET', '/api/me', { token });
+    assert.equal(me.status, 200);
+    assert.equal(me.body.user.email, id);
+    assert.equal(me.body.user.role, 'member');
+    assert.deepEqual(me.body.masjids, []);
+    const reused = await call('POST', '/api/auth/verify', { body: { identifier: id, code: s.body.devCode } });
+    assert.notEqual(reused.status, 200, 'a code works once');
+    await call('POST', '/api/auth/sign-out', { token });
+    assert.equal((await call('GET', '/api/me', { token })).status, 401);
+
+    const phone = await call('POST', '/api/auth/start', { body: { identifier: '98765 43210' } });
+    assert.equal(phone.body.kind, 'phone');
+    const v = await call('POST', '/api/auth/verify', { body: { identifier: '+919876543210', code: phone.body.devCode } });
+    assert.equal(v.status, 200);
+    assert.equal(v.body.user.phone, '+919876543210');
+  });
+
+  test('at most 5 codes an hour for one address', async () => {
+    const id = 'flood@example.org';
+    for (let i = 0; i < 5; i++) assert.equal((await call('POST', '/api/auth/start', { body: { identifier: id } })).status, 200);
+    assert.equal((await call('POST', '/api/auth/start', { body: { identifier: id } })).status, 429);
+  });
+
+  test('anonymous and plain accounts cannot manage masjids', async () => {
+    const token = await signIn(call, 'nobody@example.org');
+    assert.equal((await call('POST', '/api/live-sessions', { body: { mosque: 'X', masjidId: OSM_A, languages: ['en'] } })).status, 401);
+    assert.equal((await call('POST', '/api/live-sessions', { token, body: { mosque: 'X', masjidId: OSM_A, languages: ['en'] } })).status, 403);
+    assert.equal((await call('POST', '/api/live-sessions', { token, body: { mosque: 'X', languages: ['en'] } })).status, 403, 'no masjid: super-admins only');
+    assert.equal((await call('PUT', `/api/masjid-profiles/${OSM_A}`, { token, body: { name: 'X' } })).status, 403);
+    assert.equal((await call('GET', '/api/admin/verifications', { token })).status, 403);
+    assert.equal((await call('GET', `/api/masjids/${OSM_A}/members`, { token })).status, 403);
+    assert.deepEqual((await call('GET', '/api/live-sessions/history', { token })).body, []);
+    assert.equal((await call('GET', '/api/live-sessions/history')).status, 401);
+    assert.equal((await call('GET', '/api/admin/check')).body.ok, false);
+    assert.equal((await call('GET', '/api/admin/check', { admin: true })).body.ok, true, 'ADMIN_TOKEN still works');
+  });
+
+  test('claim a masjid, approval, then timings, committee and broadcasts', async () => {
+    const boss = await signIn(call, SUPER);
+    assert.equal((await call('GET', '/api/me', { token: boss })).body.user.role, 'super_admin');
+    const imam = await signIn(call, 'committee@example.org');
+
+    assert.deepEqual((await call('POST', `/api/masjids/${OSM_A}/claim`, { token: imam, body: { note: 'I am the mutawalli' } })).body, { status: 'pending' });
+    assert.equal((await call('PUT', `/api/masjid-profiles/${OSM_A}`, { token: imam, body: { name: 'X' } })).status, 403, 'not before approval');
+    const queue = await call('GET', '/api/admin/verifications', { token: boss });
+    const req = queue.body.find((v) => v.entityId === OSM_A && v.kind === 'masjid_claim');
+    assert.ok(req, 'the claim is in the queue');
+    assert.equal(req.email, 'committee@example.org');
+    assert.equal((await call('POST', `/api/admin/verifications/${req.id}`, { token: boss, body: { decision: 'maybe' } })).status, 400);
+    assert.equal((await call('POST', `/api/admin/verifications/${req.id}`, { token: boss, body: { decision: 'approve' } })).body.status, 'approved');
+    assert.equal((await call('POST', `/api/admin/verifications/${req.id}`, { token: boss, body: { decision: 'reject' } })).status, 409, 'decided once');
+
+    const me = await call('GET', '/api/me', { token: imam });
+    assert.deepEqual(me.body.masjids.map((m) => [m.id, m.role, m.status]), [[OSM_A, 'admin', 'active']]);
+
+    const put = await call('PUT', `/api/masjid-profiles/${OSM_A}`, {
+      token: imam,
+      body: { name: 'Ahmed Shah Mosque', jumuah: ['13:30', '25:00', 'x'], jamaat: { fajr: '05:45', isha: 'late' }, languages: ['en', 'hi', 'xx'], facilities: ['Parking'] },
+    });
+    assert.equal(put.status, 200);
+    assert.deepEqual(put.body.jumuah, ['13:30'], 'bad times dropped');
+    assert.equal(put.body.jamaat.isha, '');
+    assert.deepEqual(put.body.languages, ['en', 'hi']);
+    assert.equal((await call('GET', '/api/masjid-profiles')).body[OSM_A].jamaat.fajr, '05:45');
+    assert.equal((await call('PUT', `/api/masjid-profiles/${OSM_B}`, { token: imam, body: { name: 'Other' } })).status, 403, 'only their own masjid');
+
+    // The committee: add a member, who can then broadcast; the only admin can't remove themself.
+    assert.equal((await call('POST', `/api/masjids/${OSM_A}/members`, { token: imam, body: { identifier: 'helper@example.org', role: 'member' } })).status, 200);
+    const members = await call('GET', `/api/masjids/${OSM_A}/members`, { token: imam });
+    assert.deepEqual(members.body.map((m) => m.email).sort(), ['committee@example.org', 'helper@example.org']);
+    const helper = await signIn(call, 'helper@example.org');
+    assert.equal((await call('POST', `/api/masjids/${OSM_A}/members`, { token: helper, body: { identifier: 'x@example.org' } })).status, 403, 'members cannot add members');
+    const imamId = members.body.find((m) => m.email === 'committee@example.org').id;
+    assert.equal((await call('DELETE', `/api/masjids/${OSM_A}/members/${imamId}`, { token: imam })).status, 409);
+
+    const live = await call('POST', '/api/live-sessions', { token: helper, body: { mosque: 'Ahmed Shah Mosque', masjidId: OSM_A, languages: ['en'] } });
+    assert.equal(live.status, 201);
+    assert.match(live.body.code, /^[A-Z2-9]{6}$/);
+    assert.ok(live.body.key.length >= 20);
+    const hist = await call('GET', '/api/live-sessions/history', { token: imam });
+    assert.ok(hist.body.some((h) => h.code === live.body.code && h.live));
+    const other = await signIn(call, 'other@example.org');
+    assert.deepEqual((await call('GET', '/api/live-sessions/history', { token: other })).body, [], 'others see none');
+
+    // A second broadcast for the same masjid ends the first (one live khutbah per masjid).
+    const second = await call('POST', '/api/live-sessions', { token: imam, body: { mosque: 'Ahmed Shah Mosque', masjidId: OSM_A, languages: ['en'] } });
+    const active = (await call('GET', '/api/live-sessions')).body.filter((s) => s.masjidId === OSM_A);
+    assert.deepEqual(active.map((s) => s.code), [second.body.code]);
+  });
+
+  test('a new masjid is listed only after approval', async () => {
+    const boss = await signIn(call, SUPER);
+    const t = await signIn(call, 'newmasjid@example.org');
+    assert.equal((await call('POST', '/api/masjids', { token: t, body: { name: 'Masjid-e-Noor', city: 'Surat' } })).status, 400, 'location needed');
+    const sub = await call('POST', '/api/masjids', { token: t, body: { name: 'Masjid-e-Noor', city: 'Surat', address: 'Rander Road', lat: 21.2, lng: 72.8 } });
+    assert.equal(sub.status, 201);
+    assert.ok(!(await call('GET', '/api/masjids?q=Noor')).body.length, 'not listed while pending');
+    assert.equal((await call('POST', '/api/live-sessions', { token: t, body: { mosque: 'Masjid-e-Noor', masjidId: sub.body.id, languages: ['en'] } })).status, 404);
+    const req = (await call('GET', '/api/admin/verifications', { token: boss })).body.find((v) => v.entityId === sub.body.id);
+    assert.equal(req.kind, 'masjid_submission');
+    assert.equal(req.masjidName, 'Masjid-e-Noor');
+    await call('POST', `/api/admin/verifications/${req.id}`, { token: boss, body: { decision: 'approve', note: 'checked by phone' } });
+    const listed = (await call('GET', '/api/masjids?q=Noor')).body;
+    assert.deepEqual(listed.map((m) => [m.name, m.source]), [['Masjid-e-Noor', 'masjid']]);
+    assert.deepEqual((await call('GET', '/api/masjids?source=masjid')).body.map((m) => m.id), [sub.body.id]);
+    assert.equal((await call('GET', '/api/me', { token: t })).body.masjids[0].status, 'active');
+  });
+
+  test('broadcast: console to listener, resends kept once, ended, then searchable', async () => {
+    const created = await call('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', title: 'Sabr', languages: ['en'] } });
+    assert.equal(created.status, 201);
+    const { code, key } = created.body;
+    const bad = await socket(`${srv.ws}/broadcast/${code}?key=wrong`);
+    await bad.next((m) => m.type === '__closed');
+    assert.equal(bad.messages.at(-1).code, 4403);
+
+    const con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    await con.next((m) => m.type === 'welcome');
+    const lis = await socket(`${srv.ws}/live/${code}`);
+    await lis.next((m) => m.type === 'hello');
+    await con.next((m) => m.type === 'viewers' && m.n === 1);
+
+    con.send({ type: 'final', cid: 'c1', ar: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', tr: { en: 'Indeed Allah is with the patient.' } });
+    con.send({ type: 'final', cid: 'c1', ar: 'إِنَّ اللَّهَ مَعَ الصَّابِرِينَ', tr: { en: 'Indeed Allah is with the patient.' } });
+    con.send({ type: 'final', cid: 'c2', ar: 'والحمد لله رب العالمين', tr: { en: 'All praise is for Allah.' } });
+    const f2 = await lis.next((m) => m.type === 'final' && m.segment.ar.startsWith('والحمد'));
+    assert.equal(f2.segment.id, 2, 'the resent sentence was taken once');
+    con.send({ type: 'end' });
+    await lis.next((m) => m.type === 'ended');
+    await wait(300);
+
+    const late = await call('GET', `/api/live/${code}`);
+    assert.equal(late.body.ended, true);
+    // Harakat-insensitive Arabic search, and English (stemmed: "patience" finds "patient").
+    const ar = await call('GET', `/api/search?q=${encodeURIComponent('الصابرين')}`);
+    assert.deepEqual(ar.body.map((r) => [r.code, r.seq]), [[code, 1]]);
+    assert.equal(ar.body[0].title, 'Sabr');
+    const en = await call('GET', '/api/search?q=patient');
+    assert.ok(en.body.some((r) => r.code === code && r.seq === 1));
+    assert.deepEqual((await call('GET', '/api/search?q=x')).body, [], 'too short');
+    con.close();
+    lis.close();
+  });
+
+  test('CORS: any origin in development', async () => {
+    const r = await call('GET', '/api/masjids?city=Surat', { headers: { origin: 'https://anywhere.example' } });
+    assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  });
+});
+
+describe('restarts and backups', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'khutbah-pg-'));
+  const backups = mkdtempSync(join(tmpdir(), 'khutbah-bak-'));
+  after(() => {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(backups, { recursive: true, force: true });
+  });
+
+  test('accounts, timings and a live broadcast survive a restart; the console carries on', async () => {
+    let srv = await start({ PGLITE_DIR: dir });
+    let call = api(srv.url);
+    const boss = await signIn(call, SUPER);
+    await call('PUT', `/api/masjid-profiles/${OSM_B}`, { token: boss, body: { name: 'Baba Lului', jumuah: ['13:15'] } });
+    const { code, key } = (await call('POST', '/api/live-sessions', { token: boss, body: { mosque: 'Baba Lului', masjidId: OSM_B, languages: ['en'] } })).body;
+    let con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    await con.next((m) => m.type === 'welcome');
+    con.send({ type: 'final', cid: 'a1', ar: 'بسم الله', tr: { en: 'In the name of Allah' } });
+    await con.next((m) => m.type === 'ack' && m.cid === 'a1');
+    await wait(200);
+    await srv.stop();
+
+    srv = await start({ PGLITE_DIR: dir });
+    call = api(srv.url);
+    assert.equal((await call('GET', '/api/me', { token: boss })).status, 200, 'still signed in');
+    assert.deepEqual((await call('GET', '/api/masjid-profiles')).body[OSM_B].jumuah, ['13:15']);
+    assert.ok((await call('GET', '/api/live-sessions')).body.some((s) => s.code === code), 'the broadcast is live again');
+    con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    const welcome = await con.next((m) => m.type === 'welcome');
+    assert.equal(welcome.lines, 1);
+    con.send({ type: 'final', cid: 'a1', ar: 'بسم الله', tr: { en: 'In the name of Allah' } }); // resent from the console's queue
+    con.send({ type: 'final', cid: 'a2', ar: 'الحمد لله', tr: { en: 'Praise be to Allah' } });
+    const ack = await con.next((m) => m.type === 'ack' && m.cid === 'a2');
+    assert.equal(ack.id, 2, 'numbering carries on and the resend was ignored');
+    con.send({ type: 'end' });
+    await wait(300);
+    con.close();
+    await srv.stop();
+
+    // After the end, the transcript still opens by its code (from the database).
+    srv = await start({ PGLITE_DIR: dir });
+    const lis = await socket(`${srv.ws}/live/${code}`);
+    const hello = await lis.next((m) => m.type === 'hello');
+    assert.equal(hello.ended, true);
+    assert.deepEqual(hello.finals.map((f) => f.ar), ['بسم الله', 'الحمد لله']);
+    lis.close();
+    await srv.stop();
+  });
+
+  test('a backup can be restored', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const env = { ...process.env, PGLITE_DIR: dir, BACKUP_DIR: backups, DATABASE_URL: '' };
+    const b = spawnSync(process.execPath, [CLI, 'backup'], { env, encoding: 'utf8' });
+    assert.equal(b.status, 0, b.stderr);
+    const file = b.stdout.match(/written: (.+\.tar\.gz)/)?.[1];
+    assert.ok(file, b.stdout);
+    const { readFileSync } = await import('node:fs');
+    const db = await connect({ url: '', dir: 'memory://', loadDataDir: new Blob([readFileSync(file)]) });
+    assert.equal((await db.query(`select count(*)::int as n from transcript_segments`))[0].n, 2);
+    assert.equal((await db.query(`select profile from masjid_profiles where masjid_id = $1`, [OSM_B]))[0].profile.jumuah[0], '13:15');
+    await db.close();
+  });
+});
+
+describe('production settings', () => {
+  let srv;
+  let call;
+  before(async () => {
+    srv = await start({ NODE_ENV: 'production', AUTH_SECRET: 'x'.repeat(40), CORS_ORIGINS: 'https://app.example' });
+    call = api(srv.url);
+  });
+  after(() => srv?.stop());
+
+  test('CORS only for listed origins', async () => {
+    const ok = await call('GET', '/api/masjids?city=Surat', { headers: { origin: 'https://app.example' } });
+    assert.equal(ok.headers.get('access-control-allow-origin'), 'https://app.example');
+    const no = await call('GET', '/api/masjids?city=Surat', { headers: { origin: 'https://evil.example' } });
+    assert.equal(no.headers.get('access-control-allow-origin'), null);
+  });
+
+  test('no development sign-in codes in production', async () => {
+    const r = await call('POST', '/api/auth/start', { body: { identifier: 'a@example.org' } });
+    assert.equal(r.status, 503);
+    assert.equal(r.body.devCode, undefined);
+    assert.equal((await call('GET', '/api/capabilities')).body.signIn, false);
+  });
+
+  test('refuses to start without AUTH_SECRET', async () => {
+    await assert.rejects(start({ NODE_ENV: 'production', AUTH_SECRET: '' }), /AUTH_SECRET/);
+  });
+});

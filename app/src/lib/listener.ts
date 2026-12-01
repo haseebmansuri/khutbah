@@ -112,7 +112,8 @@ const MIC_ERRORS: Record<string, string> = {
   'language-not-supported': 'This browser can’t recognise the language you picked. Try Chrome, or another language for the imam.',
 };
 
-type Meter = { stop: () => void };
+/** `measuring`: the loudness meter runs (the desktop stall rule needs it); false when only the microphone is held. */
+type Meter = { stop: () => void; measuring?: boolean };
 
 /** Asks for the microphone and, on the web, measures how loud it is so the listener can see it hears sound. */
 async function openMicrophone(level?: (v: number) => void, ctx: AudioContext | null = null): Promise<{ meter: Meter | null } | { error: string }> {
@@ -162,6 +163,7 @@ async function openMicrophone(level?: (v: number) => void, ctx: AudioContext | n
     }, 100);
     return {
       meter: {
+        measuring: true,
         stop: () => {
           clearInterval(timer);
           release();
@@ -431,7 +433,8 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
     if (!wanted || !r || r === stalled || retryTimer || offVisible || pageHidden()) return;
     const quiet = Date.now() - lastResultAt;
     // Desktop: the meter hears speech (at least 2.5 s of the last 6 s), yet no words for STALL_MS.
-    if (meter && level) {
+    // Without a working meter (it failed to start), the phone rule below applies.
+    if (meter?.measuring && level) {
       if (quiet > STALL_MS && loud.filter(Boolean).length >= 25) {
         stalled = r;
         restart(r, 'stall');

@@ -4,22 +4,24 @@ import { Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icon';
+import { AddMasjid, Committee, Requests } from '@/components/mosque-admin';
+import { SignInCard } from '@/components/sign-in-card';
 import { Text } from '@/components/text';
 import { Button, Card, Chip, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
+import { accountLabel, refreshAccount, signOut, useAccount } from '@/lib/account';
 import { HAS_SERVER } from '@/lib/config';
 import { LANGUAGES } from '@/lib/languages';
 import { appLink } from '@/lib/links';
-import { findMasjid, searchMasjids } from '@/lib/masjids';
+import { findMasjid, searchMasjids, useDirectory } from '@/lib/masjids';
 import {
   activeSessions,
-  checkAdmin,
+  claimMasjid,
   EMPTY_PROFILE,
   FACILITIES,
-  getAdminToken,
   publishProfile,
   saveProfile,
   sessionHistory,
-  setAdminToken,
+  useMasjidProfiles,
   useMosqueProfile,
   validTime,
   type ActiveSession,
@@ -29,9 +31,9 @@ import {
 import { formatClock } from '@/lib/sessions';
 import { useTheme } from '@/lib/theme';
 
-// The mosque dashboard: the masjid's details and timings (shown in the directory), its live
-// khutbah (console, TV screen, QR poster) and its past broadcasts. Phase 1: the profile is kept on
-// this device; mosque accounts and a shared database come in Phase 2.
+// The mosque dashboard: the masjid's details and timings (published on its directory page by its
+// signed-in committee), its live khutbah (console, TV screen, QR poster), its committee, and its
+// past broadcasts. Super-admins also see the requests waiting for approval.
 
 const PRAYERS = [
   ['fajr', 'Fajr'],
@@ -45,39 +47,60 @@ export default function MosqueDashboard() {
   const t = useTheme();
   const { masjid: preselect } = useLocalSearchParams<{ masjid?: string }>();
   const { profile, loaded } = useMosqueProfile();
+  const { status, account, isSuper } = useAccount();
+  const published = useMasjidProfiles();
+  useDirectory();
   const [p, setP] = useState<MosqueProfile>(EMPTY_PROFILE);
+  const [started, setStarted] = useState(false);
   const [dirQuery, setDirQuery] = useState('');
+  const [adding, setAdding] = useState(false);
   const [saved, setSaved] = useState<'idle' | 'saved' | 'published' | 'error'>('idle');
+  const [saveError, setSaveError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [auth, setAuth] = useState<'checking' | 'ok' | 'denied' | 'offline'>('checking');
-  const [token, setToken] = useState('');
-  const [tokenInput, setTokenInput] = useState('');
+  const [notice, setNotice] = useState('');
+  const [claimError, setClaimError] = useState('');
   const [history, setHistory] = useState<HistoryRow[] | null>(null);
   const [live, setLive] = useState<ActiveSession[]>([]);
 
-  // Start from the saved profile, or from the directory entry the visitor came from.
+  const signedIn = status === 'signed-in';
+  const mine = account?.masjids ?? [];
+  const managed = mine.filter((m) => m.status === 'active' && m.masjidStatus === 'listed');
+
+  /** Shows a masjid's details: what it published, else this device's draft, else the directory entry. */
+  const show = (id: string) => {
+    const m = findMasjid(id);
+    const pub = published[id];
+    const draft = profile?.masjidId === id ? profile : null;
+    setP(pub ? { ...EMPTY_PROFILE, ...pub } : draft ? draft : { ...EMPTY_PROFILE, name: m?.name ?? mine.find((x) => x.id === id)?.name ?? '', masjidId: id, city: m?.city ?? '', area: m?.address ?? '' });
+    setSaved('idle');
+    setErrors({});
+    setClaimError('');
+  };
+
+  // Start once, from: the directory entry the visitor came from, this device's draft, or the first
+  // masjid the account manages (waiting for the account, so a signed-in committee sees its masjid).
   useEffect(() => {
-    if (!loaded) return;
-    const base = profile ?? EMPTY_PROFILE;
-    const m = !profile && preselect ? findMasjid(String(preselect)) : null;
-    setP(m ? { ...base, name: m.name, masjidId: m.id, city: m.city, area: m.address ?? '' } : base);
-  }, [loaded, profile, preselect]);
+    if (started || !loaded || status === 'checking') return;
+    setStarted(true);
+    if (preselect) show(String(preselect));
+    else if (profile) setP(profile);
+    else if (managed[0]) show(managed[0].id);
+  });
 
   useEffect(() => {
-    (async () => {
-      const saved = await getAdminToken();
-      setToken(saved);
-      setAuth(await checkAdmin(saved));
-      setLive(await activeSessions());
-    })();
+    activeSessions().then(setLive);
   }, []);
   useEffect(() => {
-    if (auth === 'ok') sessionHistory(token).then(setHistory, () => setHistory([]));
-  }, [auth, token]);
+    if (signedIn) sessionHistory().then(setHistory, () => setHistory([]));
+    else setHistory(null);
+  }, [signedIn, account]);
 
   const linked = p.masjidId ? findMasjid(p.masjidId) : undefined;
+  const membership = mine.find((m) => m.id === p.masjidId);
+  const canPublish = !!p.masjidId && (isSuper || (membership?.status === 'active' && membership.masjidStatus === 'listed'));
+  const isAdmin = isSuper || membership?.role === 'admin';
   const matches = useMemo(() => (dirQuery.trim().length >= 2 ? searchMasjids(dirQuery, null).slice(0, 6) : []), [dirQuery]);
-  const mine = live.filter((s) => (p.masjidId && s.masjidId === p.masjidId) || (!!p.name && s.mosque === p.name));
+  const liveHere = live.filter((s) => (p.masjidId && s.masjidId === p.masjidId) || (!!p.name && s.mosque === p.name));
   const set = (patch: Partial<MosqueProfile>) => {
     setSaved('idle');
     setP((x) => ({ ...x, ...patch }));
@@ -91,28 +114,32 @@ export default function MosqueDashboard() {
     PRAYERS.forEach(([k]) => !validTime(p.jamaat[k]) && (e[k] = 'Use 24-hour time, e.g. 05:45.'));
     if (!p.languages.length) e.languages = 'Choose at least one language.';
     setErrors(e);
+    setSaveError('');
     if (Object.keys(e).length) return;
     const clean = { ...p, name: p.name.trim(), jumuah: p.jumuah.filter(Boolean) };
     try {
       await saveProfile(clean);
-      // Linked to the directory and signed in: published for everyone on the masjid's page.
-      if (clean.masjidId && auth === 'ok') {
-        await publishProfile(clean, token);
+      if (canPublish) {
+        await publishProfile(clean);
         setSaved('published');
       } else setSaved('saved');
-    } catch {
+    } catch (err) {
+      setSaveError((err as Error).message);
       setSaved('error');
     }
   };
 
-  const signIn = async () => {
-    const s = await checkAdmin(tokenInput.trim());
-    setAuth(s);
-    if (s === 'ok') {
-      setToken(tokenInput.trim());
-      await setAdminToken(tokenInput.trim());
+  const askToManage = async () => {
+    if (!p.masjidId) return;
+    setClaimError('');
+    try {
+      await claimMasjid(p.masjidId);
+      await refreshAccount();
+    } catch (e) {
+      setClaimError((e as Error).message);
     }
   };
+
   const openLink = (route: string) => {
     const url = appLink(route);
     if (Platform.OS === 'web' && typeof window !== 'undefined') window.open(url, '_blank', 'noopener');
@@ -129,8 +156,8 @@ export default function MosqueDashboard() {
           <Icon name="live" size={22} color={t.live} />
           <Text style={[styles.h2, { color: t.text }]}>Live khutbah</Text>
         </View>
-        {mine.length ? (
-          mine.map((s) => (
+        {liveHere.length ? (
+          liveHere.map((s) => (
             <View key={s.code} style={{ gap: 8 }}>
               <Text style={{ color: t.text }}>
                 <Text style={{ fontWeight: '700' }}>Live now</Text> · {s.title} · {s.listeners} listening · code {s.code}
@@ -154,6 +181,40 @@ export default function MosqueDashboard() {
         {!HAS_SERVER && <Text style={{ color: t.gold, lineHeight: 20 }}>Live broadcasting needs the khutbah server, which this web address doesn’t have. Everything else here works.</Text>}
       </Card>
 
+      <SectionTitle>Your account</SectionTitle>
+      {status === 'signed-out' ? (
+        <SignInCard intro="Sign in to publish your masjid’s timings, start live broadcasts and manage your committee. Listeners never need an account." />
+      ) : status === 'signed-in' ? (
+        <Card style={{ gap: 10 }}>
+          <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'center' }]}>
+            <Text style={{ color: t.text, flexShrink: 1 }}>
+              Signed in as <Text style={{ fontWeight: '700' }}>{accountLabel(account)}</Text>
+              {isSuper ? ' · super-admin' : ''}
+            </Text>
+            <Button label="Sign out" kind="secondary" onPress={() => void signOut()} />
+          </View>
+          {mine.length ? (
+            <View>
+              {mine.map((m, i) => (
+                <ListRow
+                  key={m.id}
+                  icon="mosque"
+                  title={`${m.name} · ${m.city}`}
+                  subtitle={m.status === 'pending' ? 'Waiting for approval' : m.masjidStatus === 'pending' ? 'Waiting to be listed' : m.role === 'admin' ? 'You are an admin' : 'You are on the committee'}
+                  right={p.masjidId === m.id ? <Text style={{ color: t.accent, fontWeight: '700' }}>Shown</Text> : undefined}
+                  onPress={m.masjidStatus === 'listed' ? () => show(m.id) : undefined}
+                  last={i === mine.length - 1}
+                />
+              ))}
+            </View>
+          ) : (
+            <Text style={{ color: t.muted, lineHeight: 20 }}>Your account doesn’t manage a masjid yet. Find yours below and ask to manage it, or add it to the directory.</Text>
+          )}
+        </Card>
+      ) : (
+        <Text style={{ color: t.muted }}>{status === 'checking' ? 'Checking the khutbah server…' : 'Accounts are kept by the khutbah server, which isn’t reachable here. You can still prepare your timings on this device.'}</Text>
+      )}
+
       <SectionTitle>Your masjid</SectionTitle>
       <Card style={{ gap: 12 }}>
         <View style={styles.form}>
@@ -164,13 +225,44 @@ export default function MosqueDashboard() {
         </View>
         <Text style={{ color: t.text, fontWeight: '700' }}>In the masjid directory</Text>
         {linked ? (
-          <ListRow icon="mosque" title={linked.name} subtitle={`${linked.city} · your timings show on its page and the QR poster works every week`} right={<Button label="Unlink" kind="secondary" onPress={() => set({ masjidId: undefined })} />} last />
+          <>
+            <ListRow icon="mosque" title={linked.name} subtitle={`${linked.city} · your timings show on its page and the QR poster works every week`} right={<Button label="Change" kind="secondary" onPress={() => set({ masjidId: undefined })} />} last />
+            {signedIn && !canPublish ? (
+              membership?.status === 'pending' ? (
+                <Text style={{ color: t.gold, lineHeight: 20 }}>Your request to manage this masjid is waiting for approval. Until then, saving keeps your changes on this device.</Text>
+              ) : (
+                <View style={{ gap: 6 }}>
+                  <Text style={{ color: t.muted, lineHeight: 20 }}>To publish timings and broadcast for this masjid, ask to manage it. Our team checks with the masjid first.</Text>
+                  <View style={styles.row}>
+                    <Button label="Ask to manage this masjid" icon="shield" kind="secondary" onPress={askToManage} />
+                  </View>
+                  {claimError ? <Text style={{ color: t.live }}>{claimError}</Text> : null}
+                </View>
+              )
+            ) : null}
+          </>
+        ) : adding ? (
+          <AddMasjid
+            onDone={(id, name) => {
+              setAdding(false);
+              set({ name, masjidId: undefined });
+              setNotice(`“${name}” was sent for approval. It appears in the directory once our team has checked it.`);
+            }}
+          />
         ) : (
           <>
             <Field label="Find your masjid in the directory" value={dirQuery} onChangeText={setDirQuery} placeholder="Type its name" hint="Linking shows your timings and live khutbah on the masjid’s page." />
             {matches.map(({ m }, i) => (
-              <ListRow key={m.id} icon="mosque" title={m.name} subtitle={m.address ?? m.city} onPress={() => (set({ masjidId: m.id, city: p.city || m.city }), setDirQuery(''))} last={i === matches.length - 1} />
+              <ListRow key={m.id} icon="mosque" title={m.name} subtitle={m.address ?? m.city} onPress={() => (show(m.id), setDirQuery(''))} last={i === matches.length - 1} />
             ))}
+            {notice ? <Text style={{ color: t.ok, lineHeight: 20 }}>{notice}</Text> : null}
+            {signedIn ? (
+              <View style={styles.row}>
+                <Button label="My masjid isn’t listed: add it" icon="mosque" kind="secondary" onPress={() => setAdding(true)} />
+              </View>
+            ) : (
+              <Text style={{ color: t.faint, fontSize: 12 }}>Not listed? Sign in above to add it.</Text>
+            )}
           </>
         )}
       </Card>
@@ -212,25 +304,40 @@ export default function MosqueDashboard() {
       </Card>
 
       <View style={[styles.row, { alignItems: 'center' }]}>
-        <Button label="Save" icon="check" onPress={save} />
-        <Text style={{ color: saved === 'error' ? t.live : t.muted }} accessibilityLiveRegion="polite">
+        <Button label={canPublish ? 'Save and publish' : 'Save'} icon="check" onPress={save} />
+        <Text style={{ color: saved === 'error' ? t.live : t.muted, flexShrink: 1 }} accessibilityLiveRegion="polite">
           {saved === 'published'
             ? 'Saved, and shown on the masjid’s page for everyone.'
             : saved === 'saved'
-              ? p.masjidId
-                ? 'Saved on this device. Sign in below to show it on the masjid’s page.'
-                : 'Saved on this device. Link your masjid in the directory to show it there.'
+              ? !p.masjidId
+                ? 'Saved on this device. Link your masjid in the directory to show it there.'
+                : !signedIn
+                  ? 'Saved on this device. Sign in to show it on the masjid’s page.'
+                  : 'Saved on this device. It is published once you manage this masjid.'
               : saved === 'error'
-                ? 'Couldn’t save. Try again.'
+                ? saveError || 'Couldn’t save. Try again.'
                 : Object.keys(errors).length
                   ? 'Please fix the fields marked in red.'
                   : ''}
         </Text>
       </View>
-      <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Signed in, your timings are published on the masjid’s page. Mosque accounts for your whole committee come next.</Text>
+
+      {signedIn && linked && isAdmin && canPublish ? (
+        <>
+          <SectionTitle>Committee</SectionTitle>
+          <Committee masjidId={linked.id} me={account?.user.id} />
+        </>
+      ) : null}
+
+      {signedIn && isSuper ? (
+        <>
+          <SectionTitle>Requests waiting for approval</SectionTitle>
+          <Requests />
+        </>
+      ) : null}
 
       <SectionTitle>Past broadcasts</SectionTitle>
-      {auth === 'ok' ? (
+      {signedIn ? (
         history === null ? (
           <Text style={{ color: t.muted }}>Loading…</Text>
         ) : history.length === 0 ? (
@@ -243,19 +350,14 @@ export default function MosqueDashboard() {
                 icon={h.live ? 'live' : 'clock'}
                 title={`${h.title} · ${h.mosque}`}
                 subtitle={`${new Date(h.startedAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${h.lines} sentences${h.endedAt ? ` · ${formatClock(h.endedAt - h.startedAt)}` : h.live ? ' · live now' : ' · interrupted'} · ${h.code}`}
+                onPress={() => router.push({ pathname: '/live/[code]', params: { code: h.code } })}
                 last={i === Math.min(history.length, 20) - 1}
               />
             ))}
           </Card>
         )
-      ) : auth === 'denied' ? (
-        <Card style={{ gap: 10 }}>
-          <Text style={{ color: t.muted, lineHeight: 20 }}>Sign in with the khutbah server’s admin token to see past broadcasts.</Text>
-          <Field label="Admin token" value={tokenInput} onChangeText={setTokenInput} secureTextEntry autoCapitalize="none" autoCorrect={false} onSubmitEditing={signIn} />
-          <Button label="Sign in" icon="shield" kind="secondary" onPress={signIn} />
-        </Card>
       ) : (
-        <Text style={{ color: t.muted }}>{auth === 'checking' ? 'Checking the khutbah server…' : 'Past broadcasts are kept by the khutbah server, which isn’t reachable here.'}</Text>
+        <Text style={{ color: t.muted }}>{status === 'offline' ? 'Past broadcasts are kept by the khutbah server, which isn’t reachable here.' : 'Sign in to see past broadcasts.'}</Text>
       )}
     </Page>
   );

@@ -1,17 +1,42 @@
 # PROJECT_STATUS.md
 
-**Current phase:** Phase 1 (UI/UX and live demo) is built and tested as of 1 Dec 2026 and **awaiting review**. Phase 2 has not started; it needs the user's approval and the decisions listed in [ROADMAP.md](ROADMAP.md#recommended-phase-2-scope-database-and-backend).
+**Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
-**Last verified checkpoint (Phase 1, not yet committed):**
-- Typecheck is clean.
-- Regression results:
-  - broadcast-check: 40 checks, all pass, on two runs.
-  - nav-check and listen-check (full) pass.
-  - All 204 responsive screens are clean (34 screens × 6 sizes).
-  - The error sweep is clean (37 routes × 3 languages).
-  - The offline evals are unchanged.
-- The real-recognition e2e was not re-run: `listener.ts` was not changed in Phase 1.
-- The live site (GitHub Pages) still runs the build before `40a21ca`. Deploying needs the user's OK. Mosque broadcasting needs the demo server, which Pages doesn't have.
+**Last verified checkpoint (1 Dec 2026):** Phase 1 is committed locally (`d10fed0`, not pushed); Phase 2 is not committed yet. Test results: typecheck clean; API tests 17/17; broadcast-check 56/56 (three runs, including the 15 new account checks); nav-check and listen-check (full) pass; all 204 responsive screens clean; error sweep clean on two runs in a row (37 routes × 3 languages; before the fix, the masjid page sometimes timed out waiting for OpenStreetMap's map server, so the sweep now stands in a blank map, and the app adds the map only after the page loads); live site sweep clean (the site is unchanged). The offline speech evals were not re-run: the recognition and verse-matching code did not change.
+
+## Phase 2: what was built (1 Dec 2026)
+
+| Item | Where | Notes |
+|---|---|---|
+| Postgres + pgvector | `app/server/pg.mjs`, `migrations/001_init.*.sql` | Any Postgres through `DATABASE_URL`; otherwise PGlite (Postgres 18 in WebAssembly) in `server/data/pg`. Tables: data sources and licences, users, masjids (OSM layer + masjid-added), committees, published profiles, sign-in codes, sessions, broadcasts, transcript sentences (original + normalised + search column), translation memory, notes, review queue (`verifications`), audit log. Migrations run up and down |
+| Accounts and roles | `server/auth.mjs`, app `lib/account.ts`, `components/sign-in-card.tsx` | One-time codes to email or phone (hashed; tries and rates limited). Roles member / reviewer / super-admin; masjid committees (admin, member). `ADMIN_TOKEN` kept as the operator's break-glass sign-in. Delivery of codes is pluggable: development shows or logs them |
+| Directory, claims, review queue | `server/directory.mjs`, app `components/mosque-admin.tsx`, `/mosque` | OSM layer loaded at start-up. A committee asks to manage a masjid or adds a missing one; a super-admin approves (recorded with who, when, why). Admins add and remove committee members. Approved masjid-added entries appear in the directory with their own attribution |
+| Broadcasts in the database | `server/broadcast.mjs` | Only a masjid's committee (or a super-admin) can broadcast for it. Every sentence is stored as it happens. Live broadcasts come back after a restart (the console reconnects and resends its queue, nothing duplicated). Ended broadcasts open by their code from the database |
+| Search | `GET /api/search`, library `/khutbahs` | Arabic without harakat (Arabic stemmer), English (stemmed) and every translation. The library shows "From mosque broadcasts". Opening an ended broadcast no longer saves it as "heard" unless asked |
+| API hardening | `server/http.mjs`, `index.mjs` | Size limits and validation on every route, JSON errors, per-IP rate limits, CORS limited in production, one JSON log line per request, `/healthz`, graceful shutdown; production refuses to start without `AUTH_SECRET` |
+| Backups | `server/backup.mjs`, `cli.mjs` | PGlite: daily gzipped copy, keep 7; `node cli.mjs restore FILE`. Hosted: the provider's backups, plus `pg_dump` when installed |
+| Phase 1 data moved | `server/import-sqlite.mjs` | 10 broadcasts, 29 sentences and 1 published profile moved from SQLite; anonymous diagnostics stay in SQLite (B-5) |
+| Tests and CI | `server/test/*.test.mjs` (17), `chrome/broadcast-check.mjs` (+15 account checks), `.github/workflows/ci.yml` | CI runs typecheck, API tests and three browser suites on every push (not run yet: it needs a push) |
+| Settings | `app/.env.example`, `npm run server:dev`, `npm run test:server` | Every server setting listed, no secrets |
+
+**Also fixed in this round:**
+- **Server bug (since the first Listen version):** the server's Arabic normaliser removed every letter, so every Arabic sentence shared one translation-memory key. With a translation key set, the first stored translation could have been served for later sentences. Fixed, with a test. The local memory was empty, so nothing wrong was stored.
+- The five code-review leftovers:
+  - Qibla in landscape.
+  - Translations arriving after leaving the Listen screen are added to the saved khutbah.
+  - The Qur'an reading place is written when the page is hidden.
+  - Reminders re-check blocked notifications every time one is turned on.
+  - The desktop stall watchdog falls back to the phone rule when the loudness meter fails.
+- The directory, masjid page, TV screen and khutbah library are now in Hindi, Urdu and Roman Urdu (53 new interface strings, machine-written, not yet reviewed by a native speaker).
+
+**Phase 2 known issues and limits:**
+- **Not hosted.** The database is PGlite on this computer; the live site (GitHub Pages) still has no backend. Hosting needs the user's choice (P-2).
+- **Sign-in codes are not sent anywhere yet:** a development server shows them on screen (`server:dev`) or in its log. Production refuses to send them until email or SMS delivery is chosen and set up.
+- **The console and mosque dashboard are English-only.** Listener screens are translated.
+- **Rate limits live in memory** (one server). A second server instance would need a shared store.
+- **The CI workflow has not run yet** (it runs after a push).
+- **pgvector is enabled but unused** until Phase 4 (embeddings).
+- **No reviewer screens yet** for content (Qur'an, hadith, phrasebook): the review queue holds masjid requests only. Content review is Phase 3.
 
 ## Phase 1: what was built (1 Dec 2026)
 
@@ -82,9 +107,9 @@
 | Duas, learn, calendar, qibla, tasbih, reminders, prayer times | Hand-written content, Hijri calendar grid, live compass, adhan-js. | Working; QA'd 30 Nov. The phrasebook is "not yet reviewed" by a scholar. |
 | Bayans | Links to YouTube search pages. | Placeholder. |
 | Masjid directory | Phase 1: `/masjids`, 35 OSM masjids (Ahmedabad and Surat), published timings, live-now. | Seed only; most masjids must add themselves. |
-| Mosque admin dashboard | Phase 1: `/mosque` and `/console`. | Demo auth (shared admin token). |
-| Accounts / auth | None; no sign-up is needed. | Missing (needed for mosque admins). |
-| Central database | SQLite translation memory only. | **No PostgreSQL**, no content database, no search index. |
+| Mosque admin dashboard | Phase 1: `/mosque` and `/console`. Phase 2: accounts, committees, claims, review queue. | Working locally; not hosted. |
+| Accounts / auth | Phase 2: sign-in by one-time code (email or phone), roles, masjid committees. Listeners need no account. | Working locally; code delivery (email/SMS) not chosen yet. |
+| Central database | Phase 2: PostgreSQL (PGlite locally, any Postgres via `DATABASE_URL`), migrations, transcript search. Diagnostics stay in SQLite. | Not hosted yet; content (Qur'an, hadith) not ingested yet (Phase 3). |
 | Islamic AI assistant / RAG | None. Notes come from the model with no retrieval. | **Missing.** |
 
 ### Architecture strengths to keep

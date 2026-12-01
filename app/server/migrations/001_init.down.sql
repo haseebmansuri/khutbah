@@ -1,0 +1,14 @@
+drop table if exists audit_log;
+drop table if exists verifications;
+drop table if exists notes;
+drop table if exists translation_memory;
+drop table if exists transcript_segments;
+drop table if exists live_sessions;
+drop table if exists auth_sessions;
+drop table if exists sign_in_codes;
+drop table if exists masjid_profiles;
+drop table if exists masjid_members;
+drop table if exists masjids;
+drop table if exists users;
+drop table if exists data_sources;
+drop extension if exists vector;

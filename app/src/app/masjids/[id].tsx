@@ -6,8 +6,9 @@ import { Icon } from '@/components/icon';
 import { Text } from '@/components/text';
 import { Button, Card, ExternalLink, Page, PageTitle, SectionTitle } from '@/components/ui';
 import { useSettings } from '@/lib/languages';
-import { DIRECTORY, distanceKm, findMasjid, formatKm, liveAt, mapLinks, timingsFor } from '@/lib/masjids';
+import { DIRECTORY, distanceKm, findMasjid, formatKm, liveAt, mapLinks, timingsFor, useDirectory } from '@/lib/masjids';
 import { activeSessions, formatTime, useMasjidProfiles, useMosqueProfile, type ActiveSession } from '@/lib/mosque';
+import { useT, useUiLocale } from '@/lib/i18n';
 import { radius, useTheme } from '@/lib/theme';
 import { NotFound } from '../+not-found';
 
@@ -21,12 +22,23 @@ const PRAYERS = [
 
 export default function MasjidPage() {
   const t = useTheme();
+  const T = useT();
+  const locale = useUiLocale();
   const { id } = useLocalSearchParams<{ id: string }>();
+  useDirectory();
   const m = findMasjid(String(id));
   const { place } = useSettings().settings;
   const { profile } = useMosqueProfile();
   const published = useMasjidProfiles();
   const [live, setLive] = useState<ActiveSession[]>([]);
+  // The OpenStreetMap frame is added once the page has loaded: a slow map server must not hold the page.
+  const [pageLoaded, setPageLoaded] = useState(Platform.OS !== 'web' || (typeof document !== 'undefined' && document.readyState === 'complete'));
+  useEffect(() => {
+    if (pageLoaded || typeof window === 'undefined') return;
+    const done = () => setPageLoaded(true);
+    window.addEventListener('load', done);
+    return () => window.removeEventListener('load', done);
+  }, [pageLoaded]);
   useEffect(() => {
     let on = true;
     const poll = () => activeSessions().then((s) => on && setLive(s));
@@ -50,62 +62,71 @@ export default function MasjidPage() {
       <Stack.Screen options={{ title: m.name }} />
       <PageTitle title={m.name} subtitle={[m.localName, m.nameUr, m.nameGu].filter(Boolean).join(' · ') || undefined} />
       <Text style={{ color: t.muted, marginTop: -6 }}>
-        {[m.address, m.city, km !== null && km < 100 ? `${formatKm(km)} away` : null].filter(Boolean).join(' · ')}
+        {[m.address, m.city, km !== null && km < 100 ? T('{d} away', { d: formatKm(km) }) : null].filter(Boolean).join(' · ')}
       </Text>
 
       {session ? (
         <Card style={[styles.live, { borderColor: t.live }]}>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
             <View style={[styles.dot, { backgroundColor: t.live }]} />
-            <Text style={{ color: t.live, fontWeight: '700', letterSpacing: 1 }}>LIVE NOW</Text>
+            <Text style={{ color: t.live, fontWeight: '700', letterSpacing: 1 }}>{T('LIVE NOW')}</Text>
           </View>
           <Text style={{ color: t.text, fontWeight: '700', fontSize: 17 }}>{session.title}</Text>
-          <Text style={{ color: t.muted }}>{session.listeners} listening · translated into {session.languages.length} languages</Text>
-          <Button label="Follow the khutbah" icon="live" onPress={() => router.push({ pathname: '/live/[code]', params: { code: session.code } })} />
+          <Text style={{ color: t.muted }}>{T('{n} listening · translated into {k} languages', { n: session.listeners, k: session.languages.length })}</Text>
+          <Button label={T('Follow the khutbah')} icon="live" onPress={() => router.push({ pathname: '/live/[code]', params: { code: session.code } })} />
         </Card>
       ) : null}
 
-      <SectionTitle>Jumu‘ah and jama‘at</SectionTitle>
+      <SectionTitle>{T('Jumu‘ah and jama‘at')}</SectionTitle>
       {times ? (
         <Card style={{ gap: 10 }}>
-          <Row label="Jumu‘ah" value={times.jumuah.filter(Boolean).map(formatTime).join(' · ') || '—'} strong />
+          <Row label={T('Jumu‘ah')} value={times.jumuah.filter(Boolean).map(formatTime).join(' · ') || '—'} strong />
           {PRAYERS.map(([k, label]) => (
-            <Row key={k} label={label} value={times.jamaat[k] ? formatTime(times.jamaat[k]) : '—'} />
+            <Row key={k} label={T(label)} value={times.jamaat[k] ? formatTime(times.jamaat[k]) : '—'} />
           ))}
-          {times.imam ? <Row label="Imam / khateeb" value={times.imam} /> : null}
-          <Text style={{ color: t.faint, fontSize: 12 }}>Added by the masjid{times.updatedAt ? ` · updated ${new Date(times.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}.</Text>
+          {times.imam ? <Row label={T('Imam / khateeb')} value={times.imam} /> : null}
+          <Text style={{ color: t.faint, fontSize: 12 }}>
+            {T('Added by the masjid')}
+            {times.updatedAt ? ` · ${T('updated {date}', { date: new Date(times.updatedAt).toLocaleDateString(locale, { day: 'numeric', month: 'short' }) })}` : ''}.
+          </Text>
         </Card>
       ) : (
         <Card style={{ gap: 8 }}>
-          <Text style={{ color: t.text }}>This masjid hasn’t added its timings yet.</Text>
-          <Text style={{ color: t.muted, lineHeight: 20 }}>We don’t guess jama‘at times. If you look after this masjid, add them in the mosque dashboard.</Text>
-          <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push({ pathname: '/mosque', params: { masjid: m.id } })} />
+          <Text style={{ color: t.text }}>{T('This masjid hasn’t added its timings yet.')}</Text>
+          <Text style={{ color: t.muted, lineHeight: 20 }}>{T('We don’t guess jama‘at times. If you look after this masjid, add them in the mosque dashboard.')}</Text>
+          <Button label={T('Mosque dashboard')} icon="mosque" kind="secondary" onPress={() => router.push({ pathname: '/mosque', params: { masjid: m.id } })} />
         </Card>
       )}
       {times?.facilities.length ? (
         <>
-          <SectionTitle>Facilities</SectionTitle>
+          <SectionTitle>{T('Facilities')}</SectionTitle>
           <Text style={{ color: t.text, lineHeight: 22 }}>{times.facilities.join(' · ')}</Text>
         </>
       ) : null}
 
-      <SectionTitle>Location</SectionTitle>
+      <SectionTitle>{T('Location')}</SectionTitle>
       {Platform.OS === 'web' ? (
         <View style={[styles.map, { borderColor: t.border }]}>
-          <iframe title={`Map of ${m.name}`} src={links.embed} style={{ border: 0, width: '100%', height: '100%' }} loading="lazy" />
+          {pageLoaded ? <iframe title={`Map of ${m.name}`} src={links.embed} style={{ border: 0, width: '100%', height: '100%' }} loading="lazy" /> : null}
         </View>
       ) : null}
       <View style={styles.row}>
-        <Button label="Directions" icon="compass" onPress={() => open(links.directions)} />
-        <Button label="Open map" icon="external" kind="secondary" onPress={() => open(links.osm)} />
-        {m.website ? <Button label="Website" icon="globe" kind="secondary" onPress={() => open(m.website!)} /> : null}
+        <Button label={T('Directions')} icon="compass" onPress={() => open(links.directions)} />
+        <Button label={T('Open map')} icon="external" kind="secondary" onPress={() => open(links.osm)} />
+        {m.website ? <Button label={T('Website')} icon="globe" kind="secondary" onPress={() => open(m.website!)} /> : null}
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 8 }}>
         <Icon name="info" size={16} color={t.faint} />
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18, flex: 1 }}>
-          Name and location {DIRECTORY.attribution} (<ExternalLink href={DIRECTORY.copyright}>{DIRECTORY.licence}</ExternalLink>).{' '}
-          {m.osm ? <ExternalLink href={m.osm}>Fix it on OpenStreetMap</ExternalLink> : null}
+          {m.source === 'masjid' ? (
+            T('Name and location added by the masjid’s committee and checked by our team.')
+          ) : (
+            <>
+              Name and location {DIRECTORY.attribution} (<ExternalLink href={DIRECTORY.copyright}>{DIRECTORY.licence}</ExternalLink>).{' '}
+              {m.osm ? <ExternalLink href={m.osm}>{T('Fix it on OpenStreetMap')}</ExternalLink> : null}
+            </>
+          )}
         </Text>
       </View>
     </Page>

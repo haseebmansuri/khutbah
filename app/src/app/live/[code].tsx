@@ -114,9 +114,12 @@ export default function Live() {
     return id;
   };
 
-  // A khutbah that ends on its own is saved automatically.
+  // A khutbah that ends while you follow it is saved automatically. One opened after it ended
+  // (from the library or an old link) is only saved when you ask.
+  const followedLive = useRef(false);
+  if (live.status === 'live') followedLive.current = true;
   useEffect(() => {
-    if (live.status === 'ended' && live.finals.length && !savedId) save(live.finals).catch(() => {});
+    if (live.status === 'ended' && followedLive.current && live.finals.length && !savedId) save(live.finals).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [live.status]);
 
@@ -210,8 +213,14 @@ export default function Live() {
           <View style={[styles.done, { backgroundColor: t.card, borderColor: t.gold, margin: 0 }]}>
             <Icon name="check" size={22} color={t.ok} />
             <Text style={{ color: t.text, fontWeight: '700', fontSize: 16, textAlign: 'center' }}>Khutbah ended{savedId ? ' and saved' : ''}</Text>
-            <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>Your notes have the full transcript, the verses quoted, key lessons and one thing to act on this week.</Text>
-            {savedId && <Button label="See notes & lessons" icon="book" onPress={() => router.replace({ pathname: '/notes/[id]', params: { id: savedId } })} />}
+            <Text style={{ color: t.muted, textAlign: 'center', lineHeight: 20 }}>
+              {savedId || followedLive.current ? 'Your notes have the full transcript, the verses quoted, key lessons and one thing to act on this week.' : 'The transcript is below. Save it to keep it on this device with notes and lessons.'}
+            </Text>
+            {savedId ? (
+              <Button label="See notes & lessons" icon="book" onPress={() => router.replace({ pathname: '/notes/[id]', params: { id: savedId } })} />
+            ) : !followedLive.current && live.finals.length ? (
+              <Button label="Save to my khutbahs" icon="bookmark" onPress={() => void save(live.finals).catch(() => {})} />
+            ) : null}
           </View>
           <Panel label={arabicLabel}>
             <LiveArabic finals={live.finals} />

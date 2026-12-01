@@ -6,64 +6,42 @@
 // and khutbah formulas on the device, and sends each sentence. The server shows the Arabic to every
 // listener at once, then translates it into the mosque's languages (translation memory, then the
 // model) and sends each translation when it is ready, so slow translation never holds the live
-// text back. Sessions live in memory; their history (and transcript) is kept in SQLite.
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { db } from './db.mjs';
-import { LANGUAGE_NAMES, translateText } from './translate.mjs';
+// text back (DECISIONS A-8).
+//
+// Live sessions are kept in memory for speed and written to Postgres as they happen
+// (live_sessions, transcript_segments). After a server restart, broadcasts still running are
+// restored, so the console reconnects with its key and resends what it queued; an ended broadcast
+// can still be opened by its code, from the database.
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
-db.exec(`
-  create table if not exists live_sessions (
-    code text primary key, mosque text not null, masjid_id text, title text not null, imam text,
-    languages text not null, started_at integer not null, ended_at integer, lines integer not null default 0,
-    transcript text
-  );
-`);
-const putRow = db.prepare('insert into live_sessions (code, mosque, masjid_id, title, imam, languages, started_at) values (?, ?, ?, ?, ?, ?, ?)');
-const saveRow = db.prepare('update live_sessions set lines = ?, transcript = ?, ended_at = ? where code = ?');
-const listRows = db.prepare('select code, mosque, masjid_id as masjidId, title, imam, languages, started_at as startedAt, ended_at as endedAt, lines from live_sessions order by started_at desc limit 100');
+import { normalizeArabic } from './arabic.mjs';
+import { requireMasjid } from './auth.mjs';
+import { fail, logError, str } from './http.mjs';
+import { audit, one, q } from './store.mjs';
+import { LANGUAGE_NAMES, translateText } from './translate.mjs';
 
 const LIMITS = { mosque: 120, title: 160, imam: 80, ar: 4000, partial: 2000 };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: easy to read out and type
-const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const keyHash = (key) => createHash('sha256').update(String(key)).digest('hex');
 
-/** code -> session. Each: public fields, the console's key, what was said, who is connected. */
+/** code -> session. Each: public fields, what was said, who is connected. */
 const live = new Map();
 
-/** True when the request may manage sessions: ADMIN_TOKEN (app/.env) in the x-admin-token header, or no token set (local demo). */
-export function adminOk(req) {
-  const token = process.env.ADMIN_TOKEN;
-  if (!token) return true;
-  const a = Buffer.from(String(req.headers['x-admin-token'] ?? ''));
-  const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 const publicSession = (s) => ({ code: s.code, mosque: s.mosque, masjidId: s.masjidId, title: s.title, imam: s.imam, languages: s.languages, onHold: s.onHold });
+const rowSession = (row) => ({ code: row.code, mosque: row.mosque, masjidId: row.masjid_id ?? undefined, title: row.title, imam: row.imam ?? undefined, languages: row.languages });
 
-function newCode() {
+async function newCode() {
   for (;;) {
-    const bytes = randomBytes(6);
-    const code = [...bytes].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
-    if (code !== 'DEMO01' && !live.has(code)) return code;
+    const code = [...randomBytes(6)].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+    if (code !== 'DEMO01' && !live.has(code) && !(await one('select 1 from live_sessions where code = $1', [code]))) return code;
   }
 }
 
-/** POST /api/live-sessions {mosque, title, imam?, masjidId?, languages[]} -> {code, key, session}. */
-export function createSession(b) {
-  const languages = (Array.isArray(b.languages) ? b.languages : []).filter((l) => l in LANGUAGE_NAMES);
-  const mosque = str(b.mosque, LIMITS.mosque);
-  const title = str(b.title, LIMITS.title) || 'Jumu‘ah khutbah';
-  if (!mosque) return { status: 400, error: 'mosque is needed' };
-  if (!languages.length) return { status: 400, error: 'choose at least one language' };
-  const s = {
-    code: newCode(),
-    key: randomBytes(18).toString('base64url'),
-    mosque,
-    title,
-    imam: str(b.imam, LIMITS.imam) || undefined,
-    masjidId: str(b.masjidId, 40) || undefined,
-    languages,
-    startedAt: Date.now(),
+function memorySession(row) {
+  return {
+    ...rowSession(row),
+    keyHash: row.console_key_hash,
+    startedAt: new Date(row.started_at).getTime(),
     finals: [],
     partial: '',
     nextId: 1,
@@ -73,23 +51,93 @@ export function createSession(b) {
     ended: false,
     listeners: new Set(),
     consoles: new Set(),
+    writes: Promise.resolve(),
   };
-  // One live khutbah per masjid: a new one ends any earlier broadcast left running there.
-  if (s.masjidId) for (const old of live.values()) if (old.masjidId === s.masjidId && !old.ended) endSession(old);
-  live.set(s.code, s);
-  putRow.run(s.code, s.mosque, s.masjidId ?? null, s.title, s.imam ?? null, JSON.stringify(languages), s.startedAt);
-  return { code: s.code, key: s.key, session: publicSession(s) };
 }
 
-/** Live and recently ended sessions, for the directory's "live now" and the join screen. */
+/** Database writes for one session happen in order (a sentence is stored before its translation). */
+function write(s, fn) {
+  s.writes = s.writes.then(fn).catch((e) => logError(`saving broadcast ${s.code}`, e));
+  return s.writes;
+}
+
+/**
+ * POST /api/live-sessions {mosque, title, imam?, masjidId?, languages[]} -> {code, key, session}.
+ * A broadcast for a masjid needs one of its committee (or a super-admin); one without a masjid
+ * needs a super-admin.
+ */
+export async function createSession(a, b) {
+  const languages = (Array.isArray(b.languages) ? b.languages : []).filter((l) => l in LANGUAGE_NAMES);
+  const mosque = str(b.mosque, LIMITS.mosque);
+  const title = str(b.title, LIMITS.title) || 'Jumu‘ah khutbah';
+  const masjidId = str(b.masjidId, 40) || undefined;
+  if (!mosque) fail(400, 'mosque is needed');
+  if (!languages.length) fail(400, 'choose at least one language');
+  if (masjidId) {
+    const m = await one(`select status from masjids where id = $1`, [masjidId]);
+    if (!m || m.status !== 'listed') fail(404, 'No such masjid in the directory.');
+    await requireMasjid(a, masjidId);
+  } else if (!a.isSuper) fail(403, 'Choose the masjid you manage.');
+  const key = randomBytes(18).toString('base64url');
+  const row = await one(
+    `insert into live_sessions (code, masjid_id, mosque, title, imam, languages, console_key_hash, started_by)
+     values ($1, $2, $3, $4, $5, $6, $7, $8) returning *`,
+    [await newCode(), masjidId ?? null, mosque, title, str(b.imam, LIMITS.imam) || null, JSON.stringify(languages), keyHash(key), a.user?.id ?? null],
+  );
+  const s = memorySession(row);
+  // One live khutbah per masjid: a new one ends any earlier broadcast left running there (A-9).
+  if (s.masjidId) for (const old of live.values()) if (old.masjidId === s.masjidId && !old.ended) endSession(old);
+  live.set(s.code, s);
+  await audit(a, 'broadcast.start', s.code, { masjidId });
+  return { code: s.code, key, session: publicSession(s) };
+}
+
+/** Live sessions, for the directory's "live now" and the join screen. */
 export const activeSessions = () =>
   [...live.values()].filter((s) => !s.ended).map((s) => ({ ...publicSession(s), startedAt: s.startedAt, listeners: s.listeners.size }));
 
-/** Session history for the mosque dashboard (admin only). */
-export const sessionHistory = () =>
-  listRows.all().map((r) => ({ ...r, languages: JSON.parse(r.languages), live: live.has(r.code) && !live.get(r.code).ended }));
+/** Session history for the mosque dashboard: every masjid for a super-admin, else the caller's masjids. */
+export async function sessionHistory(a, masjidId) {
+  const params = [];
+  const where = [];
+  if (masjidId) where.push(`s.masjid_id = $${params.push(masjidId)}`);
+  if (!a.isSuper) where.push(`s.masjid_id in (select masjid_id from masjid_members where user_id = $${params.push(a.user?.id ?? null)} and status = 'active')`);
+  const rows = await q(
+    `select s.code, s.mosque, s.masjid_id as "masjidId", s.title, s.imam, s.languages, s.started_at as "startedAt", s.ended_at as "endedAt",
+            (select count(*)::int from transcript_segments t where t.session_code = s.code) as lines
+     from live_sessions s ${where.length ? `where ${where.join(' and ')}` : ''} order by s.started_at desc limit 100`,
+    params,
+  );
+  return rows.map((r) => ({
+    ...r,
+    imam: r.imam ?? undefined,
+    masjidId: r.masjidId ?? undefined,
+    startedAt: new Date(r.startedAt).getTime(),
+    endedAt: r.endedAt ? new Date(r.endedAt).getTime() : undefined,
+    live: live.has(r.code) && !live.get(r.code).ended,
+  }));
+}
 
-export const hasSession = (code) => live.has(code);
+const findRow = (code) => one('select code, mosque, masjid_id, title, imam, languages from live_sessions where code = $1', [code]);
+
+/** GET /api/live/:code for a mosque session: live, or ended (also from the database). */
+export async function findSession(code) {
+  const s = live.get(code);
+  if (s) return s.ended ? { ...publicSession(s), ended: true } : publicSession(s);
+  const row = await findRow(code);
+  return row ? { ...rowSession(row), ended: true } : null;
+}
+
+/** Everything said in a session, as listeners receive it. */
+async function storedSegments(code) {
+  const rows = await q('select seq, cid, at_seconds, ar, tr, pieces, verses, recited from transcript_segments where session_code = $1 order by seq', [code]);
+  let prev = 0;
+  return rows.map((r) => {
+    const seg = { id: r.seq, start: prev, end: r.at_seconds, ar: r.ar, tr: r.tr ?? {}, pieces: r.pieces ?? undefined, verses: r.verses ?? undefined, recited: r.recited, done: true, cid: r.cid ?? undefined };
+    prev = r.at_seconds;
+    return seg;
+  });
+}
 
 const send = (ws, msg) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
 function toListeners(s, msg) {
@@ -97,30 +145,20 @@ function toListeners(s, msg) {
   for (const ws of s.listeners) if (ws.readyState === ws.OPEN) ws.send(data);
 }
 const viewers = (s) => s.consoles.forEach((ws) => send(ws, { type: 'viewers', n: s.listeners.size }));
+const outward = ({ cid, ...seg }) => seg;
 
-let saveTimer = null;
-const dirty = new Set();
-/** The transcript is written at most every 2 s (and at the end), not on every sentence. */
-function persist(s, now = false) {
-  dirty.add(s);
-  const flush = () => {
-    saveTimer = null;
-    for (const x of dirty) saveRow.run(x.finals.length, JSON.stringify(x.finals.map(({ id, ar, tr, verses, recited }) => ({ id, ar, tr, verses, recited }))), x.endedAt ?? null, x.code);
-    dirty.clear();
-  };
-  if (now) {
-    if (saveTimer) clearTimeout(saveTimer);
-    return flush();
-  }
-  saveTimer ??= setTimeout(flush, 2000);
-}
-
-/** A listener (phone or TV) joined: everything said so far, then every new word. */
-export function joinListener(ws, code) {
+/** A listener (phone or TV) joined: everything said so far, then every new word. False when the code is unknown. */
+export async function joinListener(ws, code) {
   const s = live.get(code);
-  if (!s) return false;
+  if (!s) {
+    // An ended broadcast, from the database: its transcript, marked ended.
+    const row = await findRow(code);
+    if (!row) return false;
+    send(ws, { type: 'hello', session: rowSession(row), finals: (await storedSegments(code)).map(outward), ended: true });
+    return true;
+  }
   s.listeners.add(ws);
-  send(ws, { type: 'hello', session: publicSession(s), finals: s.finals, ended: s.ended });
+  send(ws, { type: 'hello', session: publicSession(s), finals: s.finals.map(outward), ended: s.ended });
   if (s.partial && !s.ended) send(ws, { type: 'partial', id: s.nextId, ar: s.partial });
   viewers(s);
   ws.on('close', () => {
@@ -133,14 +171,18 @@ export function joinListener(ws, code) {
 /** The imam's console. Returns false when the code or key is wrong. */
 export function joinConsole(ws, code, key) {
   const s = live.get(code);
-  if (!s || typeof key !== 'string') return false;
-  const a = Buffer.from(key);
-  const b = Buffer.from(s.key);
+  if (!s || typeof key !== 'string' || key.length > 200) return false;
+  const a = Buffer.from(keyHash(key));
+  const b = Buffer.from(s.keyHash);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
   s.consoles.add(ws);
+  s.lastConsole = Date.now();
   send(ws, { type: 'welcome', session: publicSession(s), lines: s.finals.length, ended: s.ended, translator: s.languages });
   viewers(s);
-  ws.on('close', () => s.consoles.delete(ws));
+  ws.on('close', () => {
+    s.consoles.delete(ws);
+    s.lastConsole = Date.now();
+  });
   ws.on('message', (raw) => {
     let msg;
     try {
@@ -184,7 +226,13 @@ function onConsole(s, ws, msg) {
       s.finals.push(seg);
       toListeners(s, { type: 'final', segment: seg });
       send(ws, { type: 'ack', cid, id: seg.id });
-      persist(s);
+      write(s, () =>
+        q(
+          `insert into transcript_segments (session_code, seq, cid, at_seconds, ar, ar_norm, tr, pieces, verses, recited) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+           on conflict (session_code, seq) do nothing`,
+          [s.code, seg.id, cid || null, seg.end, seg.ar, normalizeArabic(seg.ar), JSON.stringify(seg.tr), seg.pieces ? JSON.stringify(seg.pieces) : null, seg.verses ? JSON.stringify(seg.verses) : null, seg.recited],
+        ),
+      );
       if (!seg.done) void translateSegment(s, seg);
       return;
     }
@@ -203,9 +251,28 @@ function endSession(s) {
   s.endedAt = Date.now();
   s.partial = '';
   toListeners(s, { type: 'ended' });
-  persist(s, true);
-  // Late joiners see "ended" for a while; then the code is free again.
+  write(s, () => q('update live_sessions set ended_at = now() where code = $1 and ended_at is null', [s.code]));
+  // Late joiners see "ended" from memory for a while; after that, from the database.
   setTimeout(() => live.delete(s.code), 6 * 3600_000).unref?.();
+}
+
+/**
+ * After a restart: broadcasts that were running come back (their consoles reconnect with their
+ * keys and resend what they queued); ones started more than 12 hours ago are closed.
+ */
+export async function restoreSessions() {
+  await q(`update live_sessions set ended_at = now() where ended_at is null and started_at < now() - interval '12 hours'`);
+  const rows = await q('select * from live_sessions where ended_at is null');
+  for (const row of rows) {
+    const s = memorySession(row);
+    s.finals = await storedSegments(s.code);
+    for (const f of s.finals) if (f.cid) s.seen.add(f.cid);
+    s.nextId = (s.finals.at(-1)?.id ?? 0) + 1;
+    s.context = s.finals.slice(-4).map((f) => f.ar);
+    s.lastConsole = Date.now();
+    live.set(s.code, s);
+  }
+  return rows.length;
 }
 
 // A broadcast whose console has been gone for 3 hours (browser closed, never ended) is ended.
@@ -233,8 +300,11 @@ async function translateSegment(s, seg) {
   Object.assign(seg.tr, out);
   seg.done = true;
   toListeners(s, { type: 'tr', id: seg.id, tr: out, done: true });
-  persist(s);
+  if (Object.keys(out).length) write(s, () => q('update transcript_segments set tr = $3 where session_code = $1 and seq = $2', [s.code, seg.id, JSON.stringify(seg.tr)]));
 }
+
+/** Waits for every pending database write (tests, shutdown). */
+export const flushWrites = () => Promise.all([...live.values()].map((s) => s.writes));
 
 // What the console sends is checked and trimmed: it reaches every listener's screen.
 function cleanTr(tr, languages) {
@@ -254,4 +324,24 @@ function cleanVerses(verses) {
     .filter((v) => v && /^\d{1,3}:\d{1,3}$/.test(v.key))
     .map((v) => ({ key: v.key, surahName: str(v.surahName, 60) || undefined, tr: cleanTr(v.tr, Object.keys(LANGUAGE_NAMES)) }));
   return out.length ? out : undefined;
+}
+
+// ---- search over what was said (the khutbah library) --------------------------------------
+
+/** GET /api/search?q=&masjid= : sentences from mosque broadcasts, Arabic (harakat-insensitive) or any translation. */
+export async function searchTranscripts(text, { masjidId, limit = 30 } = {}) {
+  const query = String(text ?? '').trim().slice(0, 200);
+  if (query.length < 2) return [];
+  const ar = normalizeArabic(query);
+  const params = [query, ar || query];
+  const tsq = `(websearch_to_tsquery('english', $1) || websearch_to_tsquery('simple', $1) || websearch_to_tsquery('arabic', $2))`;
+  const where = [`t.search @@ ${tsq}`];
+  if (masjidId) where.push(`s.masjid_id = $${params.push(masjidId)}`);
+  const rows = await q(
+    `select s.code, s.title, s.mosque, s.masjid_id as "masjidId", s.imam, s.started_at as "startedAt", t.seq, t.ar, t.tr, t.verses
+     from transcript_segments t join live_sessions s on s.code = t.session_code
+     where ${where.join(' and ')} order by ts_rank(t.search, ${tsq}) desc, s.started_at desc limit ${Math.min(Math.max(Number(limit) || 30, 1), 100)}`,
+    params,
+  );
+  return rows.map((r) => ({ ...r, masjidId: r.masjidId ?? undefined, imam: r.imam ?? undefined, verses: r.verses ?? undefined, startedAt: new Date(r.startedAt).getTime() }));
 }

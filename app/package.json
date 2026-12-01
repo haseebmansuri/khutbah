@@ -56,7 +56,9 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "server": "npm --prefix server start",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "server:dev": "npm --prefix server run dev",
+    "test:server": "npm --prefix server test"
   },
   "private": true
 }

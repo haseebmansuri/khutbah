@@ -10,6 +10,9 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let problems = 0;
 for (const lang of LANGS) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  // The masjid page's OpenStreetMap frame is someone else's server: when it is slow its tiles keep the
+  // network busy and "networkidle" never comes. This sweep is about our errors, so it gets an empty page.
+  await ctx.route(/openstreetmap\.org\/export\/embed/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>map</title>' }));
   await ctx.addInitScript((l) => localStorage.setItem('khutbah.settings.v1', JSON.stringify({ onboarded: true, language: l, place: { name: 'Mumbai', lat: 19.076, lng: 72.8777, tz: 'Asia/Kolkata' } })), lang);
   for (const route of ROUTES) {
     const page = await ctx.newPage();

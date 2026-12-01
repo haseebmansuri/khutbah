@@ -100,13 +100,13 @@ function useCompass(): Compass {
     const absolute = 'ondeviceorientationabsolute' in window;
     const onAbsolute = (e: OrientEvent) => {
       if (e.alpha == null || e.beta == null || e.gamma == null) return;
-      push((compassHeading(e.alpha, e.beta, e.gamma) + screenAngle()) % 360);
+      push(compassHeading(e.alpha, e.beta, e.gamma, screenAngle()));
     };
     const onOrient = (e: OrientEvent) => {
       // iPhone: already a compass heading (magnetic north), tilt-compensated by iOS.
       if (typeof e.webkitCompassHeading === 'number' && e.webkitCompassHeading >= 0) return push((e.webkitCompassHeading + screenAngle()) % 360, e.webkitCompassAccuracy ?? null);
       // Others: only events tied to the earth's frame are a compass; relative ones would point anywhere.
-      if (e.absolute && e.alpha != null && e.beta != null && e.gamma != null) push((compassHeading(e.alpha, e.beta, e.gamma) + screenAngle()) % 360);
+      if (e.absolute && e.alpha != null && e.beta != null && e.gamma != null) push(compassHeading(e.alpha, e.beta, e.gamma, screenAngle()));
     };
     if (absolute) w.addEventListener('deviceorientationabsolute', onAbsolute);
     else w.addEventListener('deviceorientation', onOrient);

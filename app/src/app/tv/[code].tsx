@@ -7,6 +7,7 @@ import { FollowScroll, LiveArabic, LiveTranslation, TV_PALETTE } from '@/compone
 import { QrCode } from '@/components/qr-code';
 import { Text } from '@/components/text';
 import { LANGUAGES, useSettings } from '@/lib/languages';
+import { useT } from '@/lib/i18n';
 import { joinLink } from '@/lib/links';
 import { useLiveCaptions } from '@/lib/use-live-captions';
 
@@ -18,6 +19,7 @@ import { useLiveCaptions } from '@/lib/use-live-captions';
 export default function TvScreen() {
   const { code, lang } = useLocalSearchParams<{ code: string; lang?: string }>();
   const { language } = useSettings();
+  const T = useT();
   const [shown, setShown] = useState(() => (lang && LANGUAGES.some((l) => l.code === lang) ? lang : language.code));
   const live = useLiveCaptions(String(code ?? '').toUpperCase());
   const { width, height } = useWindowDimensions();
@@ -35,7 +37,7 @@ export default function TvScreen() {
   const offered = LANGUAGES.filter((l) => !live.session?.languages || live.session.languages.includes(l.code));
   const ended = live.status === 'ended' || live.status === 'waiting';
   const onAir = live.status === 'live' && !live.session?.onHold;
-  const statusText = live.error ? live.error : ended ? 'Khutbah ended · جزاكم الله خيرا' : live.session?.onHold ? 'Paused' : live.status === 'live' ? 'Live' : live.status === 'reconnecting' ? 'Reconnecting…' : 'Connecting…';
+  const statusText = live.error ? live.error : ended ? `${T('Khutbah ended')} · جزاكم الله خيرا` : live.session?.onHold ? T('Paused') : live.status === 'live' ? T('Live') : live.status === 'reconnecting' ? T('Reconnecting…') : T('Connecting…');
   const qrSize = Math.round(Math.min(landscape ? width * 0.16 : width * 0.32, 300));
   const dark = { bg: '#0b1f1a', side: '#10302a', text: '#f3efe3', muted: '#9fb7ae', gold: '#d7c58f' };
 
@@ -55,7 +57,7 @@ export default function TvScreen() {
       </View>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <QrCode value={joinLink(String(code).toUpperCase())} size={qrSize} label="Scan to follow the khutbah on your phone" />
-        <Text style={{ color: dark.text, fontSize: base * 0.55, textAlign: 'center' }}>Scan to follow in your language</Text>
+        <Text style={{ color: dark.text, fontSize: base * 0.55, textAlign: 'center' }}>{T('Scan to follow in your language')}</Text>
         <Text style={{ color: dark.gold, fontSize: base * 0.8, fontWeight: '700', letterSpacing: 3 }}>{String(code).toUpperCase()}</Text>
       </View>
     </View>
@@ -74,7 +76,7 @@ export default function TvScreen() {
         </View>
         {live.finals.length === 0 && !live.partial ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-            <Text style={{ color: dark.muted, fontSize: base, textAlign: 'center' }}>{ended ? 'The khutbah has ended.' : 'The khutbah will appear here when the imam begins.'}</Text>
+            <Text style={{ color: dark.muted, fontSize: base, textAlign: 'center' }}>{ended ? T('The khutbah has ended.') : T('The khutbah will appear here when the imam begins.')}</Text>
           </View>
         ) : (
           <>

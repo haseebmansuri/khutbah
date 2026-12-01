@@ -2,7 +2,7 @@
 
 Phases run one at a time. **Each phase stops for the user's approval before the next one starts** (AGENTS.md §17).
 
-Status: Phase 0 ✅ (1 Dec 2026). Phase 1 ✅ built and tested (1 Dec 2026), awaiting review. Phase 2 ⏸ awaiting approval (recommended scope at the end).
+Status: Phase 0 ✅ (1 Dec 2026). Phase 1 ✅ built and tested (1 Dec 2026). Phase 2 ✅ built and tested without a paid provider (1 Dec 2026, on the user's "do everything"); hosting and sign-in delivery wait for the user's decisions (below). Phase 3 not started.
 
 ## Proposed architecture (target)
 
@@ -86,7 +86,14 @@ Build on the existing app and demo server. No Postgres yet. Seed data is local J
 
 Out of Phase 1: Postgres, real auth, server ASR, paid APIs, data swaps, RAG, model training.
 
-## Recommended Phase 2 scope (database and backend)
+## Phase 2 (database and backend): built 1 Dec 2026
+
+What was built is in [PROJECT_STATUS.md](PROJECT_STATUS.md) and the design choices in [DECISIONS.md](DECISIONS.md) (B-1 to B-7). Not done, because each needs a decision or money:
+- **Hosting** the database and backend (Supabase / Neon; Fly.io / Render). The code takes any Postgres through `DATABASE_URL`.
+- **Sending sign-in codes** by email or SMS (provider and account). Until then a server shows the code only in development.
+- The CI workflow (`.github/workflows/ci.yml`) runs only after a push to GitHub.
+
+### The scope as recommended before it was built
 
 Goal: everything a mosque does is stored safely, shared across devices, and protected by real accounts, ready for a hosted pilot.
 
@@ -102,11 +109,21 @@ Goal: everything a mosque does is stored safely, shared across devices, and prot
 5. **Move the demo server's stores to Postgres:** SQLite translation memory, sessions and profiles. The live WebSocket relay stays in Node (P-1).
 6. **API tests and a CI run** of typecheck plus the regression scripts on every push.
 
-**Decisions needed before Phase 2:**
+**Decisions still needed (Phase 2 was built without them):**
 - **Hosting:** Supabase Pro ~$25/month (Postgres + auth + backups), or Neon free/usage-based + our own auth.
 - **Sign-in for mosques:** email link or phone OTP.
 - Whether to also **host the backend** in Phase 2 so the public site can run live broadcasts (Fly.io / Render, ~$7–15/month), or keep that for Phase 6.
 - P-3, P-4 (quality A/B tests, ~$1–2) and P-6 (licensing clean-up) are still open.
+
+## Recommended Phase 3 scope (ingestion and verification)
+
+Needs P-6 (licensing) first: which Qur'an translations, tafsir and hadith editions to keep, replace or remove.
+1. **Data sources and licences as rows** (`data_sources` exists): every Qur'an, translation, tafsir, hadith and dua row names its source, licence and status.
+2. **Qur'an from Tanzil**, verbatim with its notice, checked byte for byte; translations from QuranEnc editions, unmodified (P-6 c, d).
+3. **Hadith** with collection, number, grade and translator (or the Sunnah.com API) (P-6 e).
+4. **Reviewer queue for content:** scholars review verses, hadith and phrasebook lines (the `verifications` table grows new kinds); "reviewed by" shown in the app.
+5. **Mosque khutbahs into the library** only with the masjid's permission (a setting per masjid).
+6. **OSM refresh** script for Gujarat with a diff for review.
 
 ## Risks and costs
 

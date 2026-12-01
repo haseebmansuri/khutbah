@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react';
+
 import seed from '@/data/masjids-gujarat.json';
 
+import { API_URL, HAS_SERVER } from './config';
 import type { MosqueProfile } from './mosque';
 import type { ActiveSession } from './mosque';
 
@@ -22,11 +25,44 @@ export type Masjid = {
   website?: string;
   /** The OpenStreetMap object this entry comes from. */
   osm?: string;
+  /** 'masjid': added by the masjid's committee and approved (not from OpenStreetMap). */
+  source?: 'osm' | 'masjid';
 };
 
 export const DIRECTORY = seed as { attribution: string; copyright: string; licence: string; fetched: string; masjids: Masjid[] };
-export const MASJIDS: Masjid[] = DIRECTORY.masjids;
+/** The OpenStreetMap layer (bundled, works offline), plus masjids their committees added (from the server). */
+export const MASJIDS: Masjid[] = [...DIRECTORY.masjids];
 export const CITIES = [...new Set(MASJIDS.map((m) => m.city))];
+
+let version = 0;
+let fetched = false;
+const subscribers = new Set<(v: number) => void>();
+
+/** Re-renders when masjids added by their committees arrive from the server. Returns a version for memo deps. */
+export function useDirectory() {
+  const [v, setV] = useState(version);
+  useEffect(() => {
+    subscribers.add(setV);
+    if (!fetched && HAS_SERVER) {
+      fetched = true;
+      fetch(`${API_URL}/api/masjids?source=masjid`, { signal: AbortSignal.timeout(5000) })
+        .then((r) => (r.ok ? r.json() : []))
+        .then((list: Masjid[]) => {
+          let added = 0;
+          for (const m of list) if (!MASJIDS.some((x) => x.id === m.id)) (MASJIDS.push({ ...m, source: 'masjid' }), added++);
+          for (const c of new Set(list.map((m) => m.city))) if (!CITIES.includes(c)) CITIES.push(c);
+          if (added) subscribers.forEach((f) => f(++version));
+        })
+        .catch(() => {
+          fetched = false;
+        });
+    }
+    return () => {
+      subscribers.delete(setV);
+    };
+  }, []);
+  return v;
+}
 
 export const findMasjid = (id: string) => MASJIDS.find((m) => m.id === id);
 
