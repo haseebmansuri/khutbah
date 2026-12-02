@@ -28,19 +28,22 @@ An independent code review of the two commits found 3 ways for anyone to crash t
 - no `'error'` listener on sockets, so any frame over 64 KB crashed it;
 - a console message of `null`.
 
-It also fixed the admin-token comparison, which threw on non-ASCII input and leaked the token's length. **Still open from that review, to decide or fix next:**
-- `TRUST_PROXY` reads the left-most `X-Forwarded-For` value, which the client controls, so rate limits can be bypassed.
-- Anyone can use up an imam's 5 sign-in codes an hour and lock them out before Jumu'ah. The cap should count per identifier and IP.
-- The code-attempt counter is read, then written separately. Parallel guesses on hosted Postgres can get more than 5 tries.
-- A broadcast ended elsewhere (a second Start, or the 3-hour timer) never tells its console. The imam's console keeps showing LIVE.
-- The server acks a sentence before it is stored, so a failed write loses it.
-- Taking an address out of `SUPER_ADMINS` doesn't demote that account.
-- Pressing End while offline drops the end and the last sentences.
-- Listeners close the socket at "ended", so the last sentence's translation never arrives.
-- A restart drops translations in progress and the paused state.
-- Dev mode is on unless `NODE_ENV=production`.
-- Restore moves the live data aside before checking the backup file.
-- `pg_dump` receives the DB password on its command line.
+It also fixed the admin-token comparison, which threw on non-ASCII input and leaked the token's length.
+
+**The other 12 review findings, fixed 3 Dec 2026.** The server tests went from 19 to 25; the new ones are marked "test". nav-check, listen-check and broadcast-check pass against the new server.
+1. **Proxy IP.** `TRUST_PROXY=N` now takes the N-th `X-Forwarded-For` entry from the right: the one the proxy added. Before, it took the left-most entry, which the client writes. (test)
+2. **Sign-in lock-out.** The hourly cap now counts per address *and* network (5), plus 15 from everywhere. Any valid code works, so a stranger's request doesn't cancel the imam's code. Migration `002` adds `ip_hash`. (test)
+   - Still possible: someone using 3 or more networks can use up the 15. That is the limit of what can be done without stricter checks.
+3. **Code guesses.** A guess is counted and checked in one database statement, and a code can be used only once. Parallel guesses can no longer get more than 5 tries.
+4. **Ended elsewhere.** When a broadcast ends (its own End, a newer broadcast at the masjid, or the 3-hour timer), the server tells every console and closes it. The console shows why it ended. A console reopening an ended broadcast is told the same. (test)
+5. **Saved before acknowledged.** A sentence is acknowledged only after it is stored. A failed write is not acknowledged, so the console resends it and the write is retried.
+6. **SUPER_ADMINS.** It is checked on every request, so taking an address off the list demotes it at once, including existing sign-ins. (test)
+7. **End while offline.** After End, the console keeps reconnecting until the server confirms the end. It says "Sending the last sentences…" until then, and keeps the resume key.
+8. **Last translations after the end.** Listeners stay connected after "ended" until every sentence has its translations, for up to 90 s.
+9. **Restart.** A paused broadcast stays paused (`live_sessions.on_hold`). Sentences whose translation was still running are translated again after the restart. (test)
+10. **Development mode.** A hosted database (`DATABASE_URL`) without `NODE_ENV=development` counts as production, so it needs `AUTH_SECRET` and gets strict CORS. Development sign-in codes are shown only to this computer or the local network. (test)
+11. **Restore.** The backup is checked in memory first. If the restore still fails, the previous database is put back. (test)
+12. **Backup password.** `pg_dump` gets the database password through `PGPASSWORD`, not on its command line.
 
 **Previous checkpoint (1 Dec 2026):** Test results: typecheck clean; API tests 17/17; broadcast-check 56/56 (three runs, including the 15 new account checks); nav-check and listen-check (full) pass; all 204 responsive screens clean; error sweep clean on two runs in a row (37 routes × 3 languages; before the fix, the masjid page sometimes timed out waiting for OpenStreetMap's map server, so the sweep now stands in a blank map, and the app adds the map only after the page loads); live site sweep clean (the site is unchanged). The offline speech evals were not re-run: the recognition and verse-matching code did not change.
 

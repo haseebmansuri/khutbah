@@ -40,7 +40,15 @@ export async function backupNow(db, dir = BACKUP_DIR) {
     return file;
   }
   const file = join(dir, `khutbah-${stamp()}.dump`);
-  const r = spawnSync('pg_dump', ['--format=custom', `--file=${file}`, process.env.DATABASE_URL], { stdio: 'inherit' });
+  // The password goes in PGPASSWORD, not on the command line, where any user of the machine
+  // could read it in the process list.
+  const url = new URL(process.env.DATABASE_URL);
+  const password = decodeURIComponent(url.password);
+  url.password = '';
+  const r = spawnSync('pg_dump', ['--format=custom', `--file=${file}`, `--dbname=${url.href}`], {
+    stdio: 'inherit',
+    env: { ...process.env, ...(password ? { PGPASSWORD: password } : {}) },
+  });
   if (r.error || r.status !== 0) throw new Error('pg_dump is not installed or failed; rely on the provider’s backups');
   return file;
 }

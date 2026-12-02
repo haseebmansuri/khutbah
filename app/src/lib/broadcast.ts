@@ -43,12 +43,20 @@ export function sentencePreparer() {
   };
 }
 
-export type ConsoleState = 'connecting' | 'online' | 'offline' | 'denied';
-type Handlers = { state: (s: ConsoleState) => void; viewers: (n: number) => void; welcome?: (s: LiveSession) => void };
+export type ConsoleState = 'connecting' | 'online' | 'offline' | 'denied' | 'ended';
+type Handlers = {
+  state: (s: ConsoleState) => void;
+  viewers: (n: number) => void;
+  welcome?: (s: LiveSession) => void;
+  /** The server ended the broadcast: this console's End, a newer broadcast at the masjid, or the 3-hour timer. */
+  ended?: () => void;
+};
 
 /**
  * The console's connection. Reconnects by itself; sentences sent while offline are kept and
- * resent in order (the server takes each one once), so a network drop loses nothing.
+ * resent in order (the server takes each one once), so a network drop loses nothing. After
+ * End it keeps trying until the server confirms the end, so an End pressed while offline still
+ * gets the last sentences and the end through.
  */
 export function connectConsole(code: string, key: string, h: Handlers) {
   let ws: WebSocket | null = null;
@@ -57,7 +65,16 @@ export function connectConsole(code: string, key: string, h: Handlers) {
   let n = 0;
   const unacked: { cid: string; msg: string }[] = [];
   let ending = false;
+  let serverEnded = false;
   const stamp = Date.now().toString(36);
+  const onEnded = () => {
+    if (serverEnded) return;
+    serverEnded = true;
+    closed = true;
+    clearTimeout(retry);
+    h.state('ended');
+    h.ended?.();
+  };
 
   const open = () => {
     h.state('connecting');
@@ -81,8 +98,10 @@ export function connectConsole(code: string, key: string, h: Handlers) {
         if (i >= 0) unacked.splice(i, 1);
       } else if (m.type === 'viewers' && typeof m.n === 'number') h.viewers(m.n);
       else if (m.type === 'welcome' && m.session) h.welcome?.(m.session);
+      else if (m.type === 'ended') onEnded();
     };
     sock.onclose = (e) => {
+      if (e.code === 4410) return onEnded();
       if (closed) return;
       if (e.code === 4403) return h.state('denied');
       h.state('offline');
@@ -109,6 +128,8 @@ export function connectConsole(code: string, key: string, h: Handlers) {
     },
     /** Sentences not yet confirmed by the server. */
     pending: () => unacked.length,
+    /** Whether the server has confirmed the end. */
+    isEnded: () => serverEnded,
     close: () => {
       closed = true;
       clearTimeout(retry);

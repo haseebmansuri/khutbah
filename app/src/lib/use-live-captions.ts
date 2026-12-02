@@ -96,10 +96,18 @@ export function useLiveCaptions(code: string): LiveControl {
     return () => ctl.current.close?.();
   }, [code]);
 
-  // Once it has ended there is nothing more for this listener on this code; stop listening.
+  // Once it has ended there is nothing more for this listener on this code; stop listening, but
+  // only after the last sentences' translations have arrived (they follow the Arabic), or 90 s.
+  const translating = state.finals.some((f) => f.done === false);
   useEffect(() => {
-    if (state.status === 'ended') ctl.current.close?.();
-  }, [state.status]);
+    if (state.status !== 'ended') return;
+    if (!translating) {
+      ctl.current.close?.();
+      return;
+    }
+    const timer = setTimeout(() => ctl.current.close?.(), 90_000);
+    return () => clearTimeout(timer);
+  }, [state.status, translating]);
 
   return {
     ...state,

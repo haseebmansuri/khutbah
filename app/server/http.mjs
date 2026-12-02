@@ -1,6 +1,6 @@
 // Small HTTP helpers shared by every route: JSON responses with CORS and safe headers, request
 // bodies with a size limit, per-IP rate limits, errors with a status, and one log line per request.
-const PROD = process.env.NODE_ENV === 'production';
+import { PROD } from './mode.mjs';
 
 /** CORS_ORIGINS="https://a.example,https://b.example". Unset: any origin in development, none in production. */
 function allowedOrigin(req) {
@@ -72,11 +72,19 @@ export function body(req, max = 1e6) {
   });
 }
 
-/** The caller's IP: the socket's, or the first X-Forwarded-For hop when TRUST_PROXY=1 (behind a host's proxy). */
+/**
+ * The caller's IP: the socket's, or, behind TRUST_PROXY=N proxies (usually 1: the host's), the
+ * address the nearest of them saw. Each proxy appends to X-Forwarded-For, so that is the N-th
+ * entry from the right; anything to its left was written by the client and can be faked.
+ */
 export function clientIp(req) {
-  if (process.env.TRUST_PROXY === '1') {
-    const fwd = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim();
-    if (fwd) return fwd;
+  const hops = Number(process.env.TRUST_PROXY ?? 0);
+  if (hops > 0) {
+    const fwd = String(req.headers['x-forwarded-for'] ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (fwd.length) return fwd[Math.max(0, fwd.length - hops)];
   }
   return req.socket?.remoteAddress ?? '?';
 }

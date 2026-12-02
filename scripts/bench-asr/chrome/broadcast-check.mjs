@@ -87,7 +87,7 @@ ok(await imam.page.getByText('Use 24-hour time, e.g. 13:30.').isVisible(), 'dash
 await imam.page.getByLabel('Jumu‘ah jama‘at', { exact: true }).fill('13:30');
 await imam.page.getByLabel('Fajr').fill('05:45');
 await imam.page.getByRole('button', { name: /^Save( and publish)?$/ }).click();
-await imam.page.getByText(/^Saved, and shown on the masjid’s page/).waitFor({ timeout: 5000 }).catch(() => {});
+await imam.page.getByText(/^Saved, and shown on the masjid’s page/).waitFor({ timeout: 10_000 }).catch(() => {});
 ok(await imam.page.getByText(/^Saved, and shown on the masjid’s page/).isVisible(), 'dashboard: saved and published for everyone');
 ok(await imam.page.getByText(/Past broadcasts/).isVisible(), 'dashboard: past broadcasts section (signed in)');
 

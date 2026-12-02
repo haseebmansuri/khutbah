@@ -20,9 +20,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { fail, limit } from './http.mjs';
+import { isPrivateIp, PROD } from './mode.mjs';
 import { one, q } from './store.mjs';
 
-const PROD = process.env.NODE_ENV === 'production';
 if (PROD && !process.env.AUTH_SECRET) throw new Error('AUTH_SECRET must be set in production');
 /** Development without AUTH_SECRET: a random secret kept in server/data/.auth-secret (git-ignored), so sign-ins survive restarts. */
 function devSecret() {
@@ -37,7 +37,10 @@ const SECRET = process.env.AUTH_SECRET || devSecret();
 const CODE_TTL_MIN = 10;
 const SESSION_DAYS = 30;
 const MAX_TRIES = 5;
+// Codes per hour for one address from one network, and from everywhere. Counting per network
+// means a stranger asking for an imam's codes can't use up the imam's own allowance.
 const CODES_PER_HOUR = 5;
+const CODES_PER_HOUR_ALL = 15;
 
 const hash = (s) => createHash('sha256').update(SECRET).update('\0').update(s).digest('hex');
 // Compares fixed-length digests, so non-ASCII input can't throw and the secret's length doesn't leak.
@@ -77,12 +80,22 @@ export async function startSignIn(b, ip) {
   const id = normalizeIdentifier(b.identifier);
   if (!id) fail(400, 'Enter an email address or a mobile number.');
   limit('auth-start-ip', ip, 20, 3600_000);
-  const recent = await one(`select count(*)::int as n from sign_in_codes where identifier = $1 and created_at > now() - interval '1 hour'`, [id.value]);
-  if (recent.n >= CODES_PER_HOUR) fail(429, 'Too many codes asked for. Try again in an hour.');
+  const ipHash = hash(`ip:${ip}`);
+  const recent = await one(
+    `select count(*)::int as n, count(*) filter (where ip_hash = $2)::int as mine
+     from sign_in_codes where identifier = $1 and created_at > now() - interval '1 hour'`,
+    [id.value, ipHash],
+  );
+  if (recent.mine >= CODES_PER_HOUR || recent.n >= CODES_PER_HOUR_ALL) fail(429, 'Too many codes asked for. Try again in an hour.');
   const code = String(randomInt(0, 1e6)).padStart(6, '0');
   await deliver(id, code);
-  await q(`insert into sign_in_codes (identifier, code_hash, expires_at) values ($1, $2, now() + interval '${CODE_TTL_MIN} minutes')`, [id.value, hash(`${id.value}:${code}`)]);
-  const echo = (process.env.AUTH_DEV_ECHO === '1' || process.argv.includes('--dev-codes')) && !PROD;
+  await q(`insert into sign_in_codes (identifier, code_hash, expires_at, ip_hash) values ($1, $2, now() + interval '${CODE_TTL_MIN} minutes', $3)`, [
+    id.value,
+    hash(`${id.value}:${code}`),
+    ipHash,
+  ]);
+  // Development only, and only to this computer or the local network: the code in the reply.
+  const echo = (process.env.AUTH_DEV_ECHO === '1' || process.argv.includes('--dev-codes')) && !PROD && isPrivateIp(ip);
   return { sent: true, kind: id.kind, to: mask(id.value), ...(echo ? { devCode: code } : {}) };
 }
 
@@ -92,20 +105,26 @@ export async function verifySignIn(b, ip) {
   const code = String(b.code ?? '').replace(/\D/g, '');
   if (!id || code.length !== 6) fail(400, 'Enter the 6-digit code.');
   limit('auth-verify-ip', ip, 30, 600_000);
-  const row = await one(
-    `select id, code_hash, attempts from sign_in_codes
-     where identifier = $1 and used_at is null and expires_at > now() order by created_at desc limit 1`,
+  // Every code still valid counts (someone else asking for a code doesn't cancel yours).
+  const rows = await q(
+    `select id, code_hash from sign_in_codes
+     where identifier = $1 and used_at is null and expires_at > now() order by created_at desc limit ${CODES_PER_HOUR_ALL}`,
     [id.value],
   );
-  if (!row) fail(400, 'That code has expired. Ask for a new one.');
-  if (row.attempts >= MAX_TRIES) fail(429, 'Too many wrong codes. Ask for a new one.');
-  await q('update sign_in_codes set attempts = attempts + 1 where id = $1', [row.id]);
-  if (!same(row.code_hash, hash(`${id.value}:${code}`))) fail(400, 'That code is not right.');
-  await q('update sign_in_codes set used_at = now() where id = $1', [row.id]);
+  if (!rows.length) fail(400, 'That code has expired. Ask for a new one.');
+  // A guess is counted and checked in one statement, so parallel guesses can't exceed the limit.
+  const counted = await one(`update sign_in_codes set attempts = attempts + 1 where id = $1 and attempts < $2 and used_at is null returning id`, [rows[0].id, MAX_TRIES]);
+  if (!counted) fail(429, 'Too many wrong codes. Ask for a new one.');
+  const given = hash(`${id.value}:${code}`);
+  const match = rows.find((r) => same(r.code_hash, given));
+  if (!match) fail(400, 'That code is not right.');
+  // Used once: a second request with the same code loses the race here.
+  const used = await one('update sign_in_codes set used_at = now() where id = $1 and used_at is null returning id', [match.id]);
+  if (!used) fail(400, 'That code has already been used. Ask for a new one.');
 
   const user = await findOrCreateUser(id);
-  const supers = (process.env.SUPER_ADMINS ?? '').split(',').map((s) => normalizeIdentifier(s)?.value).filter(Boolean);
-  const role = supers.includes(id.value) ? 'super_admin' : user.role;
+  // SUPER_ADMINS is the only source of the role: an address taken off the list is demoted.
+  const role = isListedSuper(id.value) ? 'super_admin' : user.role === 'super_admin' ? 'member' : user.role;
   const name = typeof b.name === 'string' && b.name.trim() && !user.name ? b.name.trim().slice(0, 80) : user.name;
   await q('update users set last_sign_in = now(), role = $2, name = $3 where id = $1', [user.id, role, name]);
   const token = randomBytes(32).toString('base64url');
@@ -149,7 +168,16 @@ export async function actor(req) {
   );
   if (!u) return null;
   if (u.stale) await q('update auth_sessions set last_seen = now() where token_hash = $1', [hash(token)]);
-  return { kind: 'user', user: u, isSuper: u.role === 'super_admin' };
+  // Checked against SUPER_ADMINS on every request, so removing an address takes effect at once.
+  const isSuper = u.role === 'super_admin' && (isListedSuper(u.email) || isListedSuper(u.phone));
+  return { kind: 'user', user: isSuper || u.role !== 'super_admin' ? u : { ...u, role: 'member' }, isSuper };
+}
+
+/** Whether this email or phone is in SUPER_ADMINS (read each time: the setting can change). */
+function isListedSuper(value) {
+  if (!value) return false;
+  const v = normalizeIdentifier(value)?.value;
+  return !!v && (process.env.SUPER_ADMINS ?? '').split(',').some((s) => normalizeIdentifier(s)?.value === v);
 }
 
 export async function requireActor(req) {

@@ -47,7 +47,9 @@ function memorySession(row) {
     nextId: 1,
     context: [],
     seen: new Set(),
-    onHold: false,
+    // Sentences whose database write failed, by client id: a resend retries the write.
+    unsaved: new Map(),
+    onHold: row.on_hold === true,
     ended: false,
     listeners: new Set(),
     consoles: new Set(),
@@ -55,10 +57,40 @@ function memorySession(row) {
   };
 }
 
-/** Database writes for one session happen in order (a sentence is stored before its translation). */
+/**
+ * Database writes for one session happen in order (a sentence is stored before its translation).
+ * Resolves true when this write succeeded, false when it failed (logged; the chain carries on).
+ */
 function write(s, fn) {
-  s.writes = s.writes.then(fn).catch((e) => logError(`saving broadcast ${s.code}`, e));
-  return s.writes;
+  const done = s.writes.then(fn).then(
+    () => true,
+    (e) => {
+      logError(`saving broadcast ${s.code}`, e);
+      return false;
+    },
+  );
+  s.writes = done;
+  return done;
+}
+
+/**
+ * Stores a sentence, then tells the console it is safe: the console drops a sentence from its
+ * resend queue only on this ack, so nothing acknowledged can be lost. A failed write is not
+ * acknowledged; the console resends it and the write is tried again.
+ */
+function saveSegment(s, seg, ws) {
+  return write(s, () =>
+    q(
+      `insert into transcript_segments (session_code, seq, cid, at_seconds, ar, ar_norm, tr, pieces, verses, recited) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       on conflict (session_code, seq) do nothing`,
+      [s.code, seg.id, seg.cid ?? null, seg.end, seg.ar, normalizeArabic(seg.ar), JSON.stringify(seg.tr), seg.pieces ? JSON.stringify(seg.pieces) : null, seg.verses ? JSON.stringify(seg.verses) : null, seg.recited],
+    ),
+  ).then((ok) => {
+    if (ok) {
+      if (seg.cid) s.unsaved.delete(seg.cid);
+      send(ws, { type: 'ack', cid: seg.cid, id: seg.id });
+    } else if (seg.cid) s.unsaved.set(seg.cid, seg);
+  });
 }
 
 /**
@@ -175,6 +207,12 @@ export function joinConsole(ws, code, key) {
   const a = Buffer.from(keyHash(key));
   const b = Buffer.from(s.keyHash);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  // Already ended (here or elsewhere): the console shows that rather than staying "live".
+  if (s.ended) {
+    send(ws, { type: 'ended' });
+    ws.close(4410, 'ended');
+    return true;
+  }
   s.consoles.add(ws);
   s.lastConsole = Date.now();
   send(ws, { type: 'welcome', session: publicSession(s), lines: s.finals.length, ended: s.ended, translator: s.languages });
@@ -208,7 +246,13 @@ function onConsole(s, ws, msg) {
     case 'final': {
       // The console resends sentences it sent while offline; each client id is taken once.
       const cid = str(msg.cid, 40);
-      if (cid && s.seen.has(cid)) return send(ws, { type: 'ack', cid });
+      if (cid && s.seen.has(cid)) {
+        // Taken before: retry its write if that failed, else ack once it is stored.
+        const unsaved = s.unsaved.get(cid);
+        if (unsaved) void saveSegment(s, unsaved, ws);
+        else void s.writes.then(() => send(ws, { type: 'ack', cid }));
+        return;
+      }
       const ar = str(msg.ar, LIMITS.ar);
       if (!ar) return;
       if (cid) s.seen.add(cid);
@@ -222,25 +266,21 @@ function onConsole(s, ws, msg) {
         pieces: cleanPieces(msg.pieces),
         verses: cleanVerses(msg.verses),
         recited: msg.recited === true,
+        cid: cid || undefined,
       };
       seg.done = seg.recited || s.languages.every((l) => seg.tr[l]);
       s.partial = '';
       s.finals.push(seg);
-      toListeners(s, { type: 'final', segment: seg });
-      send(ws, { type: 'ack', cid, id: seg.id });
-      write(s, () =>
-        q(
-          `insert into transcript_segments (session_code, seq, cid, at_seconds, ar, ar_norm, tr, pieces, verses, recited) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-           on conflict (session_code, seq) do nothing`,
-          [s.code, seg.id, cid || null, seg.end, seg.ar, normalizeArabic(seg.ar), JSON.stringify(seg.tr), seg.pieces ? JSON.stringify(seg.pieces) : null, seg.verses ? JSON.stringify(seg.verses) : null, seg.recited],
-        ),
-      );
+      toListeners(s, { type: 'final', segment: outward(seg) });
+      void saveSegment(s, seg, ws);
       if (!seg.done) void translateSegment(s, seg);
       return;
     }
     case 'hold':
       s.onHold = msg.on === true;
       toListeners(s, { type: 'hold', on: s.onHold });
+      // Kept, so a paused broadcast is still paused after a server restart.
+      write(s, () => q('update live_sessions set on_hold = $2 where code = $1', [s.code, s.onHold]));
       return;
     case 'end':
       return endSession(s);
@@ -253,7 +293,14 @@ function endSession(s) {
   s.endedAt = Date.now();
   s.partial = '';
   toListeners(s, { type: 'ended' });
-  write(s, () => q('update live_sessions set ended_at = now() where code = $1 and ended_at is null', [s.code]));
+  // The consoles too: ended by its own End, a newer broadcast at the same masjid, or the
+  // 3-hour timer. After the pending writes, so every ack reaches the console first.
+  void write(s, () => q('update live_sessions set ended_at = now() where code = $1 and ended_at is null', [s.code])).then(() => {
+    for (const ws of s.consoles) {
+      send(ws, { type: 'ended' });
+      ws.close(4410, 'ended');
+    }
+  });
   // Late joiners see "ended" from memory for a while; after that, from the database.
   setTimeout(() => live.delete(s.code), 6 * 3600_000).unref?.();
 }
@@ -268,11 +315,16 @@ export async function restoreSessions() {
   for (const row of rows) {
     const s = memorySession(row);
     s.finals = await storedSegments(s.code);
-    for (const f of s.finals) if (f.cid) s.seen.add(f.cid);
+    for (const f of s.finals) {
+      if (f.cid) s.seen.add(f.cid);
+      // A translation still running when the server stopped is done again.
+      f.done = f.recited || s.languages.every((l) => f.tr[l]);
+    }
     s.nextId = (s.finals.at(-1)?.id ?? 0) + 1;
     s.context = s.finals.slice(-4).map((f) => f.ar);
     s.lastConsole = Date.now();
     live.set(s.code, s);
+    for (const f of s.finals) if (!f.done) void translateSegment(s, f);
   }
   return rows.length;
 }

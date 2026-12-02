@@ -138,17 +138,18 @@ function socket(url) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ALL_MIGRATIONS = ['001_init', '002_signin_ip_hold'];
 const OSM_A = 'osm-w323895529'; // Ahmed Shah Mosque (Ahmedabad), from the OSM layer
 const OSM_B = 'osm-w605637928';
 
 describe('migrations', () => {
   test('run up, down and up again on an empty database', async () => {
     const db = await connect({ url: '', dir: 'memory://' });
-    assert.deepEqual(await migrateUp(db), ['001_init']);
+    assert.deepEqual(await migrateUp(db), ALL_MIGRATIONS);
     assert.deepEqual(await migrateUp(db), [], 'nothing to apply twice');
-    assert.deepEqual(await migrateDown(db, 1), ['001_init']);
+    assert.deepEqual(await migrateDown(db, ALL_MIGRATIONS.length), [...ALL_MIGRATIONS].reverse());
     assert.equal((await db.query(`select count(*)::int as n from information_schema.tables where table_name = 'masjids'`))[0].n, 0);
-    assert.deepEqual(await migrateUp(db), ['001_init']);
+    assert.deepEqual(await migrateUp(db), ALL_MIGRATIONS);
     assert.ok((await migrationStatus(db)).every((m) => m.applied));
     await db.close();
   });
@@ -167,7 +168,7 @@ describe('the API', () => {
     const h = await call('GET', '/healthz');
     assert.equal(h.status, 200);
     assert.equal(h.body.db, 'pglite');
-    assert.deepEqual(h.body.migrations, ['001_init']);
+    assert.deepEqual(h.body.migrations, ALL_MIGRATIONS);
     const caps = await call('GET', '/api/capabilities');
     assert.equal(caps.body.signIn, true);
     assert.equal(caps.body.translate, false);
@@ -376,6 +377,23 @@ describe('the API', () => {
     con.close();
   });
 
+  test('a console is told when its broadcast ends; an ended broadcast says so to a console', async () => {
+    const { code, key } = (await call('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+    const url = `${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`;
+    const a = await socket(url);
+    await a.next((m) => m.type === 'welcome');
+    const b = await socket(url);
+    await b.next((m) => m.type === 'welcome');
+    a.send({ type: 'final', cid: 'e1', ar: 'الحمد لله', tr: { en: 'Praise be to Allah' } });
+    await a.next((m) => m.type === 'ack' && m.cid === 'e1');
+    b.send({ type: 'end' }); // ended from another console (as by a newer broadcast or the 3-hour timer)
+    await a.next((m) => m.type === 'ended');
+    assert.equal((await a.next((m) => m.type === '__closed')).code, 4410);
+    const late = await socket(url);
+    await late.next((m) => m.type === 'ended');
+    assert.equal((await late.next((m) => m.type === '__closed')).code, 4410);
+  });
+
   test('CORS: any origin in development', async () => {
     const r = await call('GET', '/api/masjids?city=Surat', { headers: { origin: 'https://anywhere.example' } });
     assert.equal(r.headers.get('access-control-allow-origin'), '*');
@@ -442,6 +460,93 @@ describe('restarts and backups', () => {
     assert.equal((await db.query(`select count(*)::int as n from transcript_segments`))[0].n, 2);
     assert.equal((await db.query(`select profile from masjid_profiles where masjid_id = $1`, [OSM_B]))[0].profile.jumuah[0], '13:15');
     await db.close();
+  });
+
+  test('a broken backup file is refused and the database is left alone', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const { writeFileSync } = await import('node:fs');
+    const bad = join(backups, 'broken.tar.gz');
+    writeFileSync(bad, 'not a backup');
+    const r = spawnSync(process.execPath, [CLI, 'restore', bad], { env: { ...process.env, PGLITE_DIR: dir, DATABASE_URL: '' }, encoding: 'utf8' });
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /not a usable backup/);
+    const db = await connect({ url: '', dir });
+    assert.equal((await db.query(`select count(*)::int as n from transcript_segments`))[0].n, 2, 'the data is still there');
+    await db.close();
+  });
+
+  test('after a restart: still paused, unfinished translations done; SUPER_ADMINS alone makes a super-admin', async () => {
+    const model = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: 'Be patient and persevere.' } }] }));
+      });
+    });
+    await new Promise((r) => model.listen(0, r));
+    try {
+      // No translator yet: the sentence is stored untranslated, then the broadcast is paused.
+      let srv = await start({ PGLITE_DIR: dir });
+      let call = api(srv.url);
+      const boss = await signIn(call, SUPER);
+      const { code, key } = (await call('POST', '/api/live-sessions', { token: boss, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+      const con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+      await con.next((m) => m.type === 'welcome');
+      con.send({ type: 'final', cid: 'p1', ar: 'اصبروا وصابروا' });
+      await con.next((m) => m.type === 'ack' && m.cid === 'p1');
+      con.send({ type: 'hold', on: true });
+      await wait(300);
+      con.close();
+      await srv.stop();
+
+      // Back with a translator, and with the super-admin taken off the list.
+      srv = await start({ PGLITE_DIR: dir, LOCAL_LLM_URL: `http://localhost:${model.address().port}/v1`, SUPER_ADMINS: '' });
+      call = api(srv.url);
+      const lis = await socket(`${srv.ws}/live/${code}`);
+      const hello = await lis.next((m) => m.type === 'hello');
+      assert.equal(hello.session.onHold, true, 'still paused after the restart');
+      const en = hello.finals[0].tr.en ?? (await lis.next((m) => m.type === 'tr' && m.id === 1, 10_000)).tr.en;
+      assert.equal(en, 'Be patient and persevere.', 'the sentence was translated after the restart');
+      lis.close();
+      const me = await call('GET', '/api/me', { token: boss });
+      assert.equal(me.body.user.role, 'member', 'no longer a super-admin');
+      assert.equal((await call('GET', '/api/admin/verifications', { token: boss })).status, 403);
+      await srv.stop();
+    } finally {
+      model.close();
+    }
+  });
+});
+
+describe('sign-in abuse', () => {
+  let srv;
+  let call;
+  before(async () => {
+    // Behind one proxy: the right-most X-Forwarded-For entry is the caller.
+    srv = await start({ TRUST_PROXY: '1' });
+    call = api(srv.url);
+  });
+  after(() => srv?.stop());
+  const from = (ip) => ({ 'x-forwarded-for': ip });
+  const ask = (identifier, ip) => call('POST', '/api/auth/start', { body: { identifier }, headers: from(ip) });
+
+  test('a stranger can’t use up an address’s codes or cancel its code', async () => {
+    const imam = '+919800000001';
+    for (let i = 0; i < 4; i++) assert.equal((await ask(imam, '10.0.0.5')).status, 200);
+    const mine = await ask(imam, '10.0.0.9');
+    assert.equal(mine.status, 200, 'the imam still gets a code');
+    assert.equal((await ask(imam, '10.0.0.5')).status, 200, 'a stranger asks again, after the imam');
+    assert.equal((await ask(imam, '10.0.0.5')).status, 429, 'the stranger is capped');
+    assert.equal((await ask(imam, '10.9.9.9, 10.0.0.5')).status, 429, 'a faked left-most X-Forwarded-For entry is ignored');
+    const ok = await call('POST', '/api/auth/verify', { body: { identifier: imam, code: mine.body.devCode }, headers: from('10.0.0.9') });
+    assert.equal(ok.status, 200, 'the imam’s own code still works after a newer one was asked for');
+  });
+
+  test('development codes are shown only to this computer or the local network', async () => {
+    const pub = await ask('someone@example.org', '203.0.113.7');
+    assert.equal(pub.status, 200);
+    assert.equal(pub.body.devCode, undefined);
+    assert.match((await ask('someone@example.org', '192.168.1.20')).body.devCode, /^\d{6}$/);
   });
 });
 
@@ -517,5 +622,9 @@ describe('production settings', () => {
 
   test('refuses to start without AUTH_SECRET', async () => {
     await assert.rejects(start({ NODE_ENV: 'production', AUTH_SECRET: '' }), /AUTH_SECRET/);
+  });
+
+  test('a hosted database without NODE_ENV counts as production', async () => {
+    await assert.rejects(start({ DATABASE_URL: 'postgres://user:pw@127.0.0.1:1/khutbah', AUTH_SECRET: '' }), /AUTH_SECRET/);
   });
 });

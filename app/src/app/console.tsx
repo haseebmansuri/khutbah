@@ -57,6 +57,9 @@ export default function Console() {
   const [mic, setMic] = useState<Mic>('off');
   const [micError, setMicError] = useState('');
   const [onHold, setOnHold] = useState(false);
+  // How it ended: this console's End (waiting for the server to confirm, then confirmed), or the server.
+  const [ending, setEnding] = useState<'sending' | 'done' | 'by-server' | null>(null);
+  const endingRef = useRef(false);
   const [finals, setFinals] = useState<Segment[]>([]);
   const [partial, setPartial] = useState('');
   const [now, setNow] = useState(Date.now());
@@ -161,7 +164,30 @@ export default function Console() {
   const goLive = (s: Stored) => {
     setSession(s);
     setPhase('live');
-    connection.current = connectConsole(s.code, s.key, { state: setConn, viewers: setViewers });
+    endingRef.current = false;
+    setEnding(null);
+    connection.current = connectConsole(s.code, s.key, {
+      state: setConn,
+      viewers: setViewers,
+      // Picked up again after a reload while paused: stay paused.
+      welcome: (live) => {
+        if (!live.onHold || endingRef.current) return;
+        stopMic.current?.();
+        stopMic.current = null;
+        setPartial('');
+        heldMs.current.since = Date.now();
+        setOnHold(true);
+      },
+      ended: () => {
+        stopMic.current?.();
+        stopMic.current = null;
+        setPartial('');
+        // This console's End confirmed, or ended by the server (a newer broadcast at this masjid, or the 3-hour timer).
+        setEnding(endingRef.current ? 'done' : 'by-server');
+        setPhase('ended');
+        void AsyncStorage.removeItem(RESUME_KEY).catch(() => {});
+      },
+    });
     startMic();
   };
 
@@ -205,11 +231,11 @@ export default function Console() {
       stopMic.current = null;
       setPartial('');
       await chain.current;
+      endingRef.current = true;
+      // The connection stays open (and reconnects if offline) until the server confirms the end,
+      // so the last sentences and the end are never dropped. The resume key goes only then.
+      if (!connection.current?.isEnded()) setEnding('sending');
       connection.current?.end();
-      // Give the last sentences a moment to reach the server before closing.
-      const c = connection.current;
-      setTimeout(() => c?.close(), 4000);
-      await AsyncStorage.removeItem(RESUME_KEY).catch(() => {});
       setPhase('ended');
     }, 'End khutbah');
 
@@ -266,11 +292,23 @@ export default function Console() {
     return (
       <Shell title="Imam console">
         <Card>
-          <Icon name="check" size={26} color={t.ok} />
+          <Icon name={ending === 'sending' ? 'alert' : 'check'} size={26} color={ending === 'sending' ? t.gold : t.ok} />
           <Text style={[styles.h2, { color: t.text }]}>Khutbah ended · {formatClock(Date.now() - session.startedAt - heldMs.current.total)}</Text>
-          <Text style={{ color: t.muted, lineHeight: 22 }}>{finals.length} sentences were sent to listeners. Each listener’s phone saved the khutbah with its notes.</Text>
+          {ending === 'sending' ? (
+            <Text style={{ color: t.muted, lineHeight: 22 }}>
+              {conn === 'denied'
+                ? 'The server no longer has this broadcast, so the last sentences could not be sent.'
+                : `Sending the last sentences and the end to the server${conn === 'online' ? '…' : ' (no network yet, it keeps trying)…'} Keep this page open until it says they arrived.`}
+            </Text>
+          ) : ending === 'by-server' ? (
+            <Text style={{ color: t.muted, lineHeight: 22 }}>
+              The server ended this broadcast: another broadcast was started for this masjid, or this one had no console for 3 hours. Listeners see that it has ended. {finals.length} sentences were sent.
+            </Text>
+          ) : (
+            <Text style={{ color: t.muted, lineHeight: 22 }}>{finals.length} sentences arrived. Each listener’s phone saved the khutbah with its notes.</Text>
+          )}
           <View style={styles.row}>
-            <Button label="Start another khutbah" icon="mic" onPress={() => { setFinals([]); setSession(null); setViewers(0); setOnHold(false); heldMs.current = { total: 0, since: 0 }; prepare.current = sentencePreparer(); setPhase('setup'); }} />
+            <Button label="Start another khutbah" icon="mic" onPress={() => { connection.current?.close(); setEnding(null); setFinals([]); setSession(null); setViewers(0); setOnHold(false); heldMs.current = { total: 0, since: 0 }; prepare.current = sentencePreparer(); setPhase('setup'); }} />
             <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
           </View>
         </Card>

@@ -7,7 +7,7 @@
 //   node cli.mjs restore FILE       replace the PGlite database with a backup
 //   node cli.mjs import-sqlite      copy Phase 1 data (translation memory, notes, broadcasts, timings) from data/khutbah.db
 import './env.mjs';
-import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 
 import { backupNow } from './backup.mjs';
 import { connect, migrateDown, migrateUp, migrationStatus, PGLITE_DIR } from './pg.mjs';
@@ -18,11 +18,28 @@ const [cmd, arg] = process.argv.slice(2);
 if (cmd === 'restore') {
   if (process.env.DATABASE_URL) throw new Error('restore is for PGlite; for hosted Postgres use the provider’s restore or pg_restore');
   if (!arg || !existsSync(arg)) throw new Error('usage: node cli.mjs restore FILE.tar.gz');
-  if (existsSync(PGLITE_DIR)) renameSync(PGLITE_DIR, `${PGLITE_DIR}-before-restore-${Date.now()}`);
-  const db = await connect({ loadDataDir: new Blob([readFileSync(arg)]) });
-  const n = await db.query('select count(*)::int as n from masjids');
-  console.log(`restored ${arg}: ${n[0].n} masjids`);
-  await db.close();
+  const data = readFileSync(arg);
+  // Check the backup in memory first: a broken file must not cost the live database.
+  try {
+    const check = await connect({ url: '', dir: 'memory://', loadDataDir: new Blob([data]) });
+    await check.query('select count(*)::int as n from masjids');
+    await check.close();
+  } catch (e) {
+    throw new Error(`${arg} is not a usable backup (${e.message}); nothing was changed`);
+  }
+  const aside = `${PGLITE_DIR}-before-restore-${Date.now()}`;
+  if (existsSync(PGLITE_DIR)) renameSync(PGLITE_DIR, aside);
+  try {
+    const db = await connect({ url: '', loadDataDir: new Blob([data]) });
+    const n = await db.query('select count(*)::int as n from masjids');
+    console.log(`restored ${arg}: ${n[0].n} masjids (the previous database is in ${aside})`);
+    await db.close();
+  } catch (e) {
+    // Put the previous database back.
+    rmSync(PGLITE_DIR, { recursive: true, force: true });
+    if (existsSync(aside)) renameSync(aside, PGLITE_DIR);
+    throw new Error(`restore failed (${e.message}); the previous database is back in place`);
+  }
   process.exit(0);
 }
 
