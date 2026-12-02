@@ -1,0 +1,9 @@
+{
+  "name": "bench-mt",
+  "private": true,
+  "type": "module",
+  "description": "Translation accuracy benchmark: free, open models on khutbah-style Arabic (see README.md)",
+  "dependencies": {
+    "@huggingface/transformers": "^3.8.1"
+  }
+}

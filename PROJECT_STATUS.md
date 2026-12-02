@@ -2,7 +2,47 @@
 
 **Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
-**Last verified checkpoint (1 Dec 2026):** Phase 1 is committed locally (`d10fed0`, not pushed); Phase 2 is not committed yet. Test results: typecheck clean; API tests 17/17; broadcast-check 56/56 (three runs, including the 15 new account checks); nav-check and listen-check (full) pass; all 204 responsive screens clean; error sweep clean on two runs in a row (37 routes × 3 languages; before the fix, the masjid page sometimes timed out waiting for OpenStreetMap's map server, so the sweep now stands in a blank map, and the app adds the map only after the page loads); live site sweep clean (the site is unchanged). The offline speech evals were not re-run: the recognition and verse-matching code did not change.
+**Free translation model (2 Dec 2026, user's "make a model, check accuracy before and after, free first, work in a loop"):**
+- Without a paid key the app translated **none** of the imam's own words.
+- The server now uses a free open model first: Gemma-4-E4B (Apache-2.0) through llama.cpp, `LOCAL_LLM_URL`, with 4 fixed examples per language plus glossary fixes.
+- On 40 real khutbah sentences (chrF++, from 0): English **56**, Urdu **48**, Hindi **41**, Roman Urdu **44**. It takes about 6 s a sentence on this laptop's CPU.
+- We also fine-tuned our own small model, khutbah-mt (opus-mt-ar-en, 0.4 s). English rises from 32 to 40. It is held back until P-6.
+- Eight free options were measured; see `scripts/bench-mt/RESULTS.md` and DECISIONS C-1 to C-3.
+- The server has a new test: 19/19 pass. The free path was checked end to end with the real model.
+- Open:
+  - a native and scholar check of the silver references;
+  - which Hindi register to use (formal or Hindustani);
+  - where the model runs for real users (P-2);
+  - the speech-recognition accuracy loop (next).
+
+**Full validation (2 Dec 2026):** Phases 1 and 2 are committed locally (`d10fed0`, `5799bea`), not pushed. Everything was re-run against a fresh static build:
+- Typecheck is clean.
+- API tests pass 18/18, including a new hostile-input test.
+- Browser suites: nav-check 36/36, listen-check 36/36, broadcast-check 56/56.
+- All 204 responsive screens are clean. The `notes` screen was re-run alone after the test tab crashed: it held one page open for 34 routes, so this was not an app fault.
+- The error sweep found 0 errors.
+- Offline evals match `RESULTS.md`: juma 3/3 and emotional 23/23 verses, end detection stops all 3 recordings, and tashkeel, vowel and phrase checks pass.
+
+An independent code review of the two commits found 3 ways for anyone to crash the server. All three are **fixed**, with a regression test:
+- a WebSocket upgrade with an unparseable URL;
+- no `'error'` listener on sockets, so any frame over 64 KB crashed it;
+- a console message of `null`.
+
+It also fixed the admin-token comparison, which threw on non-ASCII input and leaked the token's length. **Still open from that review, to decide or fix next:**
+- `TRUST_PROXY` reads the left-most `X-Forwarded-For` value, which the client controls, so rate limits can be bypassed.
+- Anyone can use up an imam's 5 sign-in codes an hour and lock them out before Jumu'ah. The cap should count per identifier and IP.
+- The code-attempt counter is read, then written separately. Parallel guesses on hosted Postgres can get more than 5 tries.
+- A broadcast ended elsewhere (a second Start, or the 3-hour timer) never tells its console. The imam's console keeps showing LIVE.
+- The server acks a sentence before it is stored, so a failed write loses it.
+- Taking an address out of `SUPER_ADMINS` doesn't demote that account.
+- Pressing End while offline drops the end and the last sentences.
+- Listeners close the socket at "ended", so the last sentence's translation never arrives.
+- A restart drops translations in progress and the paused state.
+- Dev mode is on unless `NODE_ENV=production`.
+- Restore moves the live data aside before checking the backup file.
+- `pg_dump` receives the DB password on its command line.
+
+**Previous checkpoint (1 Dec 2026):** Test results: typecheck clean; API tests 17/17; broadcast-check 56/56 (three runs, including the 15 new account checks); nav-check and listen-check (full) pass; all 204 responsive screens clean; error sweep clean on two runs in a row (37 routes × 3 languages; before the fix, the masjid page sometimes timed out waiting for OpenStreetMap's map server, so the sweep now stands in a blank map, and the app adds the map only after the page loads); live site sweep clean (the site is unchanged). The offline speech evals were not re-run: the recognition and verse-matching code did not change.
 
 ## Phase 2: what was built (1 Dec 2026)
 

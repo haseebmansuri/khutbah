@@ -34,6 +34,16 @@ Made under the user's "first do everything, then we will think about it". Each c
 | B-6 | **API hardening:** request size limits and validation on every route, JSON errors, per-IP rate limits in memory (one instance; no Redis, P-2), CORS open in development and limited to `CORS_ORIGINS` in production, one JSON log line per request (no IPs, bodies or query strings), `/healthz`, graceful shutdown. Production refuses to start without `AUTH_SECRET` and never shows development codes | Ready for a hosted pilot without extra services |
 | B-7 | **Backups:** PGlite writes a gzipped copy daily and keeps 7 (`server/data/backups`); restore with `node cli.mjs restore`. Hosted Postgres relies on the provider's daily backups and point-in-time recovery, plus `pg_dump` when installed | Tested: a backup restores with every row |
 
+## Free translation model, built 2 Dec 2026 (open to review)
+
+The user's rule (2 Dec): free first; pay only when nothing free works. Measured in `scripts/bench-mt` (RESULTS.md).
+
+| # | Choice | Why |
+|---|---|---|
+| C-1 | **Free translator first.** The server translates the imam's own sentences with an open model on our own machine, behind any OpenAI-style API (`LOCAL_LLM_URL`; llama.cpp `llama-server`). The paid Claude API is used only when no local model is set up. Notes after the khutbah still need Claude | Translating the imam's own words had no free option: without a key they stayed Arabic-only |
+| C-2 | **Model: Gemma-4-E4B** (Apache-2.0, Q4 GGUF, 5 GB), with 4 fixed phrasebook examples per language and the glossary fixes (`terms.mjs`). On real khutbah sentences, in chrF++: 56 English, 48 Urdu, 41 Hindi, 44 Roman Urdu. It takes about 6 s a sentence on this laptop's CPU | It scored best of the 8 free options tested, and is faster than the second best (Qwen3.5-4B) |
+| C-3 | **Our own model, kept as the on-device fallback:** khutbah-mt, opus-mt-ar-en fine-tuned on Qur'an and hadith (CC-BY-4.0 base). It is 77M parameters and takes 0.4 s. It scores 40 in English (the base model scores 32). Not in the app yet | It could run in the phone's browser with no server. Its training data includes translations whose licence is still under review (P-6), so it ships only after P-6 |
+
 ## Proposed (Phase 0 recommendations, awaiting approval)
 
 | # | Proposal | Evidence | Alternatives considered |

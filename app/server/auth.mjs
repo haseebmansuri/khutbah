@@ -40,7 +40,9 @@ const MAX_TRIES = 5;
 const CODES_PER_HOUR = 5;
 
 const hash = (s) => createHash('sha256').update(SECRET).update('\0').update(s).digest('hex');
-const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+// Compares fixed-length digests, so non-ASCII input can't throw and the secret's length doesn't leak.
+const digest = (s) => createHash('sha256').update(String(s)).digest();
+const same = (a, b) => timingSafeEqual(digest(a), digest(b));
 
 /** An email address (lower-cased) or a phone number in E.164 (10-digit Indian numbers get +91). */
 export function normalizeIdentifier(raw) {

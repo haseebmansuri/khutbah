@@ -57,3 +57,9 @@ app/server/data/backups/
 *.db-shm
 *.db-wal
 app/server/data/.auth-secret
+
+# Translation benchmark: downloaded models and tools, run output
+scripts/bench-mt/.tools/
+scripts/bench-mt/models/
+scripts/bench-mt/out/
+app/server/data/pg-live/

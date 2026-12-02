@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { connect as netConnect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -38,6 +40,7 @@ function start(env = {}) {
         BACKUPS: 'off',
         LOG: 'off',
         ANTHROPIC_API_KEY: '',
+        LOCAL_LLM_URL: '',
         KHUTBAH_DB: ':memory:',
         ...env,
       },
@@ -341,6 +344,38 @@ describe('the API', () => {
     lis.close();
   });
 
+  test('hostile input over WebSocket and headers does not take the server down', async () => {
+    const created = await call('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', title: 'Robust', languages: ['en'] } });
+    const { code, key } = created.body;
+    const con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    await con.next((m) => m.type === 'welcome');
+    // Valid JSON that is not an object.
+    for (const raw of ['null', '42', '[]', '"x"']) con.ws.send(raw);
+    // A frame over maxPayload, from a listener and from a second console.
+    const lis = await socket(`${srv.ws}/live/${code}`);
+    lis.ws.send('x'.repeat(100 * 1024));
+    await lis.next((m) => m.type === '__closed');
+    // An upgrade request whose URL can't be parsed.
+    await new Promise((resolve) => {
+      const port = Number(new URL(srv.url).port);
+      const sock = netConnect(port, 'localhost', () =>
+        sock.write(`GET http://[zz/live/X HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`),
+      );
+      sock.on('data', () => sock.destroy());
+      sock.on('error', () => {});
+      sock.on('close', resolve);
+      setTimeout(() => sock.destroy(), 1500);
+    });
+    // A non-ASCII admin token of the same length as the real one.
+    const odd = await call('POST', '/api/live-sessions', { headers: { 'x-admin-token': 'é'.repeat(ADMIN_TOKEN.length) }, body: { mosque: 'X', title: 'Y' } });
+    assert.ok(odd.status >= 400 && odd.status < 500, `status ${odd.status}`);
+    await wait(200);
+    assert.equal((await call('GET', '/healthz')).status, 200, 'the server is still up');
+    con.send({ type: 'final', cid: 'r1', ar: 'الحمد لله' });
+    await con.next((m) => m.type === 'ack' && m.cid === 'r1');
+    con.close();
+  });
+
   test('CORS: any origin in development', async () => {
     const r = await call('GET', '/api/masjids?city=Surat', { headers: { origin: 'https://anywhere.example' } });
     assert.equal(r.headers.get('access-control-allow-origin'), '*');
@@ -407,6 +442,53 @@ describe('restarts and backups', () => {
     assert.equal((await db.query(`select count(*)::int as n from transcript_segments`))[0].n, 2);
     assert.equal((await db.query(`select profile from masjid_profiles where masjid_id = $1`, [OSM_B]))[0].profile.jumuah[0], '13:15');
     await db.close();
+  });
+});
+
+describe('free local translation model', () => {
+  let srv;
+  let call;
+  let model;
+  const asked = [];
+  before(async () => {
+    // A stand-in for llama-server: an OpenAI-style chat endpoint on a random port.
+    model = createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => (body += d));
+      req.on('end', () => {
+        const j = JSON.parse(body);
+        asked.push(j);
+        // Noise from the recogniser gets a remark, not a translation.
+        const noise = j.messages.at(-1).content === 'ضجيج';
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ choices: [{ message: { content: noise ? '(No discernible speech detected)' : 'The Messenger of God said: be patient, peace be upon him.' } }] }));
+      });
+    });
+    await new Promise((r) => model.listen(0, r));
+    srv = await start({ LOCAL_LLM_URL: `http://localhost:${model.address().port}/v1` });
+    call = api(srv.url);
+  });
+  after(async () => {
+    await srv?.stop();
+    model?.close();
+  });
+
+  test('translates with the local model, fixes terms, then serves from memory', async () => {
+    const caps = await call('GET', '/api/capabilities');
+    assert.equal(caps.body.translate, true);
+    assert.equal(caps.body.model.using, 'local');
+    const first = await call('POST', '/api/translate', { body: { text: 'قال رسول الله اصبروا', lang: 'en', languageName: 'English' } });
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(first.body.text, 'The Messenger of Allah said: be patient, ﷺ');
+    assert.equal(first.body.source, 'model');
+    assert.match(asked[0].messages[0].content, /khutbah/);
+    assert.equal(asked[0].messages.at(-1).content, 'قال رسول الله اصبروا');
+    assert.equal(asked[0].messages.length, 1 + 8 + 1, 'system, 4 fixed examples, the line');
+    const again = await call('POST', '/api/translate', { body: { text: 'قال رسول الله اصبروا', lang: 'en', languageName: 'English' } });
+    assert.equal(again.body.source, 'memory');
+    assert.equal(asked.length, 1, 'the second request did not reach the model');
+    const noise = await call('POST', '/api/translate', { body: { text: 'ضجيج', lang: 'en', languageName: 'English' } });
+    assert.equal(noise.status, 502, 'a remark about the input is not shown as a translation');
   });
 });
 

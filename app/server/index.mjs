@@ -20,7 +20,7 @@ import { body, clientIp, fail, HttpError, json, limit, logError, logRequest, pre
 import { connect, migrateUp, migrationStatus } from './pg.mjs';
 import { notesKey, recallNotes, rememberNotes, stats, store } from './store.mjs';
 import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
-import { translateText } from './translate.mjs';
+import { translateText, translator, translatorStatus } from './translate.mjs';
 
 const db = await connect();
 store.db = db;
@@ -129,7 +129,7 @@ const requireSuper = async (req) => {
  */
 const routes = [
   ['GET', /^\/healthz$/, (req, res) => health(res)],
-  ['GET', /^\/api\/capabilities$/, async () => ({ translate: claude.available(), notes: claude.available(), model: claude.status(), memory: await stats(), signIn: signInAvailable() })],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: !!translator(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable() })],
   ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
   ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],
 
@@ -316,7 +316,14 @@ setInterval(() => {
 
 const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 wss.on('connection', (ws, req) => {
-  const url = new URL(req.url, 'http://x');
+  // Without an 'error' listener, a bad frame (too large, unmasked, invalid UTF-8) would crash the process.
+  ws.on('error', (e) => logError('websocket', e));
+  let url;
+  try {
+    url = new URL(req.url, 'http://x');
+  } catch {
+    return ws.close(4400, 'bad url');
+  }
   // The imam's console: /broadcast/CODE?key=KEY
   const bc = url.pathname.match(/^\/broadcast\/(\w+)$/)?.[1]?.toUpperCase();
   if (bc) {

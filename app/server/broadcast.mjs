@@ -196,6 +196,8 @@ export function joinConsole(ws, code, key) {
 }
 
 function onConsole(s, ws, msg) {
+  // JSON.parse accepts null, numbers and arrays; only objects are messages.
+  if (!msg || typeof msg !== 'object' || Array.isArray(msg)) return;
   if (s.ended && msg.type !== 'end') return;
   switch (msg.type) {
     case 'partial': {
