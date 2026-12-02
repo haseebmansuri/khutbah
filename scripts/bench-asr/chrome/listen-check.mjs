@@ -12,8 +12,17 @@ const BASE = (process.argv[2] ?? 'http://localhost:8081').replace(/\/$/, '');
 const QUICK = process.argv.includes('quick');
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Mobile Safari/537.36';
 let failed = 0;
+// A crash (a timeout, a missing element) is reported the same way.
+for (const ev of ['uncaughtException', 'unhandledRejection'])
+  process.on(ev, (e) => {
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=listen-check.mjs crashed::${String(e?.message ?? e).split('\n')[0]}`);
+    console.error(e);
+    process.exit(1);
+  });
 const ok = (cond, name, detail = '') => {
   if (!cond) failed++;
+  // On GitHub, a failed check is also an annotation, readable without signing in.
+  if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=listen-check.mjs::${name}${detail !== '' ? ` (${String(detail).replace(/\r?\n/g, ' ')})` : ''}`);
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ` (${detail})` : ''}`);
 };
 

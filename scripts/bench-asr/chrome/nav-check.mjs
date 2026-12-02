@@ -10,8 +10,17 @@ import { chromium } from 'playwright-core';
 const BASE = (process.argv[2] ?? 'http://localhost:8096/khutbah').replace(/\/$/, '');
 const AHMEDABAD = { name: 'Ahmedabad', lat: 23.0225, lng: 72.5714 };
 let failed = 0;
+// A crash (a timeout, a missing element) is reported the same way.
+for (const ev of ['uncaughtException', 'unhandledRejection'])
+  process.on(ev, (e) => {
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=nav-check.mjs crashed::${String(e?.message ?? e).split('\n')[0]}`);
+    console.error(e);
+    process.exit(1);
+  });
 const ok = (cond, name, detail = '') => {
   if (!cond) failed++;
+  // On GitHub, a failed check is also an annotation, readable without signing in.
+  if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=nav-check.mjs::${name}${detail !== '' ? ` (${String(detail).replace(/\r?\n/g, ' ')})` : ''}`);
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${detail ? ` (${detail})` : ''}`);
 };
 const path = (page) => new URL(page.url()).pathname.replace(/^\/khutbah/, '') || '/';

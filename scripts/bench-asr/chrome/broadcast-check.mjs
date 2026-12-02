@@ -11,8 +11,17 @@ import { chromium } from 'playwright-core';
 const BASE = (process.argv[2] ?? 'http://localhost:8081').replace(/\/$/, '');
 const TOKEN = (readFileSync(new URL('../../../app/.env', import.meta.url), 'utf8').match(/^ADMIN_TOKEN=(.*)$/m)?.[1] ?? '').trim();
 let failed = 0;
+// A crash (a timeout, a missing element) is reported the same way.
+for (const ev of ['uncaughtException', 'unhandledRejection'])
+  process.on(ev, (e) => {
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=broadcast-check.mjs crashed::${String(e?.message ?? e).split('\n')[0]}`);
+    console.error(e);
+    process.exit(1);
+  });
 const ok = (cond, name, detail = '') => {
   if (!cond) failed++;
+  // On GitHub, a failed check is also an annotation, readable without signing in.
+  if (!cond && process.env.GITHUB_ACTIONS) console.log(`::error title=broadcast-check.mjs::${name}${detail !== '' ? ` (${String(detail).replace(/\r?\n/g, ' ')})` : ''}`);
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${detail !== '' ? ` (${detail})` : ''}`);
 };
 
