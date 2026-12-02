@@ -72,10 +72,13 @@ jobs:
       - name: Mosque broadcast and accounts
         run: node chrome/broadcast-check.mjs http://localhost:8096/khutbah
         working-directory: scripts/bench-asr
+      # Each check runs even when an earlier one failed, so one run shows every failure.
       - name: Navigation
+        if: ${{ !cancelled() }}
         run: node chrome/nav-check.mjs http://localhost:8096/khutbah
         working-directory: scripts/bench-asr
       - name: Listen with my phone
+        if: ${{ !cancelled() }}
         run: node chrome/listen-check.mjs http://localhost:8096/khutbah
         working-directory: scripts/bench-asr
       - name: Server log

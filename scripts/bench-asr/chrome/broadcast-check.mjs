@@ -157,12 +157,14 @@ await tv.page.getByRole('tab', { name: 'اردو' }).click();
 ok(/\(3:102\)/.test(await text(tv.page)), 'TV: switches to Urdu');
 
 // ---- 6. Pause and resume
+// Wait for the outcome (up to 5 s) rather than a fixed time: CI machines are slower.
+const paused = phone.page.getByText(/The mosque has paused the broadcast/);
 await imam.page.getByRole('button', { name: 'Pause' }).click();
-await phone.page.waitForTimeout(700);
-ok(await phone.page.getByText(/The mosque has paused the broadcast/).isVisible(), 'phone: told when the mosque pauses');
+await paused.waitFor({ timeout: 5000 }).catch(() => {});
+ok(await paused.isVisible(), 'phone: told when the mosque pauses');
 await imam.page.getByRole('button', { name: 'Resume' }).click();
-await phone.page.waitForTimeout(700);
-ok(!(await phone.page.getByText(/The mosque has paused the broadcast/).count()), 'phone: carries on when the mosque resumes');
+await paused.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+ok(!(await paused.count()), 'phone: carries on when the mosque resumes');
 
 // ---- 7. The masjid page shows it live; the poster points at the masjid page
 await phone.page.goto(masjidUrl);
@@ -172,7 +174,13 @@ ok((await text(phone.page)).includes('1:30 pm'), 'masjid page on another phone: 
 await phone.page.getByRole('button', { name: 'Follow the khutbah' }).click();
 await phone.page.waitForURL(new RegExp(`/live/${code}`), { waitUntil: 'commit' });
 await phone.page.getByText('KHUTBAH · ARABIC').waitFor();
-ok(strip(await text(phone.page)).includes('عباد الله اوصيكم'), 'phone: rejoining shows everything said so far');
+// What was said so far arrives just after the page appears: give it up to 8 s.
+let rejoined = '';
+for (let t = Date.now(); Date.now() - t < 8000; await phone.page.waitForTimeout(250)) {
+  rejoined = strip(await text(phone.page));
+  if (rejoined.includes('عباد الله اوصيكم')) break;
+}
+ok(rejoined.includes('عباد الله اوصيكم'), 'phone: rejoining shows everything said so far');
 const poster = await tv.ctx.newPage();
 await poster.goto(`${BASE}/poster/${code}`);
 await poster.getByText(/Follow the khutbah in your language/).waitFor();
