@@ -40,9 +40,17 @@ export function setChosenVoices(v: Record<string, string>) {
 
 export function loadVoices(): Promise<Voice[]> {
   if (cache) return Promise.resolve(cache);
-  loading ??= Speech.getAvailableVoicesAsync()
-    .then((v) => (cache = v))
-    .catch(() => (cache = []));
+  // A browser with no voices installed never fires the "voices changed" event expo-speech
+  // waits for, so read-aloud would wait forever. After 3 s, go on with the default voice.
+  // Voices that arrive later still replace the empty list.
+  if (!loading) {
+    const real = Speech.getAvailableVoicesAsync().then(
+      (v) => (cache = v),
+      () => [] as Voice[],
+    );
+    const giveUp = new Promise<Voice[]>((resolve) => setTimeout(() => resolve([]), 3000));
+    loading = Promise.race([real, giveUp]).then((v) => (cache ??= v));
+  }
   return loading;
 }
 

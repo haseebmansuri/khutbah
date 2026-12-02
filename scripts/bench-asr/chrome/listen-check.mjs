@@ -83,6 +83,8 @@ function recordSpeech() {
   window.__spoken = [];
   const synth = window.speechSynthesis;
   if (synth) synth.speak = (u) => window.__spoken.push(u.text);
+  // A browser with no voices installed (as on CI's Linux): read aloud must still speak.
+  if (synth) synth.getVoices = () => [];
 }
 
 async function open({ ua, settings = {}, init = [] } = {}) {
