@@ -12,7 +12,7 @@ import { api } from '@/lib/api';
 import { formatHijri, fridayTopic, HIJRI_MONTHS, JUMUAH_SUNNAHS, JUMUAH_TOPICS, MOON_NOTE, toHijri, upcomingDays, type Upcoming } from '@/lib/content/calendar';
 import { useT, useUiLocale } from '@/lib/i18n';
 import { useSettings } from '@/lib/languages';
-import { radius, useTheme } from '@/lib/theme';
+import { radius, TAB_SPACE, useTheme } from '@/lib/theme';
 import { formatClock, useSavedKhutbahs } from '@/lib/sessions';
 import type { KhutbahSummary } from '@/lib/types';
 
@@ -43,8 +43,8 @@ export default function KhutbahTab() {
   }, []);
 
   return (
-    <Page contentStyle={{ paddingTop: insets.top + 20 }}>
-      <PageTitle title={T('Khutbah')} subtitle={T('Follow the khutbah in your language, live or recorded, and know what this time of the year is about.')} />
+    <Page contentStyle={{ paddingTop: insets.top + 20, paddingBottom: TAB_SPACE }}>
+      <PageTitle kicker={T('The khutbah')} title={T('Live')} subtitle={T('Follow the khutbah in your language, live or recorded, and know what this time of the year is about.')} />
 
       <View style={[styles.live, { backgroundColor: t.hero }]}>
         <Pattern color={t.gold} opacity={0.2} />

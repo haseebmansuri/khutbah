@@ -49,7 +49,7 @@ async function open(now) {
   const { ctx, page, errors } = await open(FRIDAY);
   await page.goto(`${BASE}/`);
   ok(await seen(page, 'How is your heart today?'), 'home shows the heart card');
-  ok(await seen(page, 'The sunnahs of Friday'), 'friday checklist on a Friday');
+  ok(await seen(page, 'Your Friday, step by step'), 'friday checklist on a Friday');
   await shot(page, '01-home-friday');
 
   await page.getByRole('checkbox', { name: 'Ghusl before Jumuʿah' }).click();
@@ -78,8 +78,10 @@ async function open(now) {
   await page.getByRole('button', { name: 'Close' }).click();
   // Values inside translated text are wrapped in direction marks (⁦…⁩).
   ok(await seen(page, /Today you named: \W*Anxious/), 'home remembers today’s feeling');
-  await page.getByRole('button', { name: /Your private notes \(\W*1\W*\)/ }).click();
-  ok(await seen(page, 'Exams next week'), 'private note listed on home');
+  await page.getByRole('tab', { name: 'You' }).click();
+  ok(await seen(page, 'Your sky'), 'You tab opens');
+  ok(await seen(page, 'Exams next week'), 'private note listed on You');
+  await page.getByRole('tab', { name: 'Today' }).click();
 
   await page.getByRole('button', { name: 'More feelings →' }).click();
   await seen(page, 'Name the feeling. Naming it is the first step to easing it.');
@@ -104,7 +106,19 @@ async function open(now) {
   const { ctx, page, errors } = await open(THURSDAY);
   await page.goto(`${BASE}/`);
   ok(await seen(page, 'How is your heart today?'), 'thursday home loads');
-  ok(!(await seen(page, 'The sunnahs of Friday', 1500)), 'no friday checklist on Thursday');
+  ok(!(await seen(page, 'Your Friday, step by step', 1500)), 'no friday checklist on Thursday');
+  const tabs = [];
+  for (const name of ['Today', 'Live', 'Qur’an', 'Dhikr', 'You']) if ((await page.getByRole('tab', { name, exact: true }).count()) === 1) tabs.push(name);
+  ok(tabs.length === 5, 'five tabs: Today, Live, Qur’an, Dhikr, You', tabs.join(', '));
+  await page.getByRole('tab', { name: 'Dhikr', exact: true }).click();
+  await page.waitForURL(/\/dhikr/);
+  ok(await seen(page, 'After every salah'), 'Dhikr tab opens the tasbih');
+  await page.getByRole('tab', { name: 'You', exact: true }).click();
+  await page.getByRole('tab', { name: 'Night', exact: true }).click();
+  await page.waitForTimeout(500);
+  const bg = await page.evaluate(() => [...document.querySelectorAll('[role="tablist"]')].map((e) => getComputedStyle(e).backgroundColor).join(' '));
+  ok(/17, 28, 24/.test(bg), 'You > Theme > Night turns the app to night colours', bg);
+  await page.getByRole('tab', { name: 'Day', exact: true }).click();
   ok(errors.length === 0, 'no page errors (thursday)', errors.join(' | '));
   await ctx.close();
 }
@@ -114,10 +128,10 @@ async function open(now) {
   const { ctx, page, errors } = await open(THURSDAY);
   await page.goto(`${BASE}/tasbih`);
   ok(await seen(page, 'After every salah'), 'tasbih opens on after salah');
-  ok(await seen(page, 'Counts are fixed for this dhikr, as narrated.'), 'sequence counts are locked');
+  ok(await seen(page, /Counts follow the sunnah/) && !(await page.getByRole('button', { name: '11 times' }).count()), 'sequence counts are locked');
   const ring = page.getByRole('button', { name: /^Count / });
   for (let i = 0; i < 33; i++) await ring.click();
-  ok(await seen(page, /✓ SubḥānAllāh · 33/), 'after 33 the sequence moves to the next line');
+  ok((await page.getByLabel('Done: SubḥānAllāh 33').count()) === 1, 'after 33 the sequence moves to the next line');
   ok((await ring.getAttribute('aria-label'))?.includes('Alḥamdulillāh'), 'second line is Alḥamdulillāh', await ring.getAttribute('aria-label'));
   await shot(page, '04-tasbih-sequence');
 

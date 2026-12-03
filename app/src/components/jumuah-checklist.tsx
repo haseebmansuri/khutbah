@@ -5,7 +5,7 @@ import Animated, { FadeInDown, LinearTransition } from 'react-native-reanimated'
 import { tick } from '@/lib/haptics';
 import { useT } from '@/lib/i18n';
 import { dayKey, deviceStore } from '@/lib/local-store';
-import { radius, shadow, useTheme } from '@/lib/theme';
+import { radius, useTheme } from '@/lib/theme';
 import { Icon } from './icon';
 import { Display, Text } from './text';
 
@@ -37,10 +37,10 @@ export function JumuahChecklist() {
   };
 
   return (
-    <Animated.View entering={FadeInDown.duration(500)} layout={LinearTransition} style={[styles.card, shadow, { backgroundColor: t.card, borderColor: t.gold }]}>
+    <Animated.View entering={FadeInDown.duration(500)} layout={LinearTransition} style={[styles.card, { backgroundColor: t.card, borderColor: t.night ? 'rgba(216,184,106,0.35)' : t.border }]}>
       <View style={{ gap: 4 }}>
-        <Text style={{ color: t.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1.3 }}>{T('JUMUʿAH MUBĀRAK')}</Text>
-        <Display style={{ color: t.text, fontSize: 24 }}>{all ? T('May Allah accept it from you') : T('The sunnahs of Friday')}</Display>
+        <Text style={{ color: t.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>{T('JUMUʿAH')}</Text>
+        <Display style={{ color: t.text, fontSize: 24 }}>{all ? T('May Allah accept it from you') : T('Your Friday, step by step')}</Display>
       </View>
       <View style={[styles.track, { backgroundColor: t.goldSoft }]} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: ITEMS.length, now: done.length }}>
         <Animated.View layout={LinearTransition} style={[styles.fill, { width: `${(done.length / ITEMS.length) * 100}%`, backgroundColor: t.gold }]} />
@@ -74,6 +74,6 @@ const styles = StyleSheet.create({
   fill: { height: 6, borderRadius: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   tap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
-  box: { width: 24, height: 24, borderRadius: 8, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  box: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   go: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

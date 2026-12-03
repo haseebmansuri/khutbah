@@ -13,7 +13,7 @@ import { JUZ, SUNNAH_READINGS } from '@/lib/content/juz';
 import { data, normalizeArabic, useData, type SurahInfo } from '@/lib/data';
 import { toggleBookmark, useQuranProgress } from '@/lib/quran-progress';
 import { useT } from '@/lib/i18n';
-import { fonts, radius, useTheme } from '@/lib/theme';
+import { fonts, radius, TAB_SPACE, useTheme } from '@/lib/theme';
 
 const OFTEN_READ: [number, string][] = [[36, 'Yasin'], [55, 'Ar-Rahman'], [56, 'Al-Waqi‘ah'], [1, 'Al-Fatihah']];
 
@@ -154,7 +154,7 @@ export default function Quran() {
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 8 }}>
-      <PageTitle title={T('The Noble Qur’an')} subtitle={T('114 surahs with Arabic, transliteration and translation in English, Hindi, Urdu, Bengali, Malayalam and Tamil. Listen ayah by ayah.')} />
+      <PageTitle kicker={T('Read and listen')} title={T('Qur’an')} subtitle={T('114 surahs with Arabic, transliteration and translation in English, Hindi, Urdu, Bengali, Malayalam and Tamil. Listen ayah by ayah.')} />
       <View style={[styles.search, { backgroundColor: t.card, borderColor: t.border }]}>
         <Icon name="search" size={18} color={t.faint} />
         <TextInput value={query} onChangeText={setQuery} placeholder={T('Surah name, number, 2:255, or Arabic words')} placeholderTextColor={t.faint} style={[styles.input, { color: t.text, fontFamily: fonts.body }]} accessibilityLabel="Search the Qur’an" />
@@ -179,11 +179,11 @@ export default function Quran() {
               const now = friday && r.friday;
               return (
                 <Animated.View key={r.id} entering={FadeInRight.delay(i * 70).duration(450)}>
-                  <Pressable accessibilityRole="link" onPress={() => openSurah(r.surah, r.ayah)} style={({ pressed }) => [styles.sunnah, { backgroundColor: now ? t.hero : t.card, borderColor: now ? t.gold : t.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+                  <Pressable accessibilityRole="link" onPress={() => openSurah(r.surah, r.ayah)} style={({ pressed }) => [styles.sunnah, { backgroundColor: now ? t.goldSoft : t.card, borderColor: now ? t.gold : t.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
                     <Text style={{ color: t.gold, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>{(now ? T('Today · Jumuʿah') : T(r.when)).toUpperCase()}</Text>
-                    <Display style={{ color: now ? t.heroText : t.text, fontSize: 19 }}>{r.title}</Display>
-                    <Text style={{ color: now ? t.heroMuted : t.muted, fontSize: 13, lineHeight: 18 }} numberOfLines={3}>{T(r.why)}</Text>
-                    <Text style={{ color: now ? t.heroMuted : t.faint, fontSize: 11, marginTop: 'auto' }} numberOfLines={2}>{r.src}</Text>
+                    <Display style={{ color: t.text, fontSize: 19 }}>{r.title}</Display>
+                    <Text style={{ color: t.muted, fontSize: 13, lineHeight: 18 }} numberOfLines={3}>{T(r.why)}</Text>
+                    <Text style={{ color: t.faint, fontSize: 11, marginTop: 'auto' }} numberOfLines={2}>{r.src}</Text>
                   </Pressable>
                 </Animated.View>
               );
@@ -283,7 +283,7 @@ export default function Quran() {
   return (
     <FlatList
       style={{ backgroundColor: t.background }}
-      contentContainerStyle={[column, { padding: 18, paddingTop: insets.top + 20, paddingBottom: 48 }]}
+      contentContainerStyle={[column, { padding: 18, paddingTop: insets.top + 20, paddingBottom: TAB_SPACE }]}
       data={list}
       keyExtractor={(s) => String(s.n)}
       ListHeaderComponent={header}

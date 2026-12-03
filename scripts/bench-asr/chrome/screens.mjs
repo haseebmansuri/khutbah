@@ -24,6 +24,8 @@ const ROUTES = [
   ['qibla', '/qibla'],
   ['tasbih', '/tasbih'],
   ['heart', '/heart'],
+  ['dhikr-tab', '/dhikr'],
+  ['you-tab', '/you'],
   ['bayans', '/bayans'],
   ['welcome', '/welcome'],
   ['quran-reader', '/quran/25'],

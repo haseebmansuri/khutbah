@@ -37,7 +37,7 @@ async function open(settings = {}, init) {
 }
 const home = async (page) => {
   await page.goto(`${BASE}/`);
-  await page.getByText('NEXT JUMU‘AH').waitFor();
+  await page.getByText('How is your heart today?').waitFor();
 };
 const title = (page) => page.locator('text=/\\d{4} AH$/').first().textContent();
 
@@ -45,12 +45,12 @@ const title = (page) => page.locator('text=/\\d{4} AH$/').first().textContent();
 {
   const { ctx, page, errors } = await open();
   await home(page);
-  await page.getByRole('link', { name: /Calendar Islamic days/ }).click();
+  await page.getByRole('link', { name: 'Calendar', exact: true }).first().click();
   await page.waitForURL(/\/calendar$/);
   ok(path(page) === '/calendar', 'Home > Calendar tile opens the calendar', path(page));
 
   await home(page);
-  await page.getByText('A FITTING TOPIC THIS WEEK').click();
+  await page.getByText(/A fitting topic this week/).click();
   await page.waitForURL(/\/calendar\/[\w-]+$/);
   ok(/^\/calendar\/[\w-]+$/.test(path(page)), 'Home > topic of the week opens its page', path(page));
   ok(!(await page.getByText(/not found/i).count()), 'topic page is not "not found"');
@@ -66,9 +66,9 @@ const title = (page) => page.locator('text=/\\d{4} AH$/').first().textContent();
   ok(path(page) === '/jumuah', 'Home > Recent khutbahs > All', path(page));
 
   await home(page);
-  await page.getByRole('tab', { name: /Khutbah/ }).first().click();
+  await page.getByRole('tab', { name: /Live/ }).first().click();
   await page.waitForURL(/\/jumuah$/);
-  ok(path(page) === '/jumuah', 'Khutbah tab', path(page));
+  ok(path(page) === '/jumuah', 'Live tab', path(page));
   // A khutbah card reads "<title> / <speaker> · <mosque>".
   await page.getByRole('link').filter({ hasText: ' · ' }).first().click().catch(() => {});
   await page.waitForURL(/\/recorded\/[\w-]+$/, { timeout: 5000 }).catch(() => {});

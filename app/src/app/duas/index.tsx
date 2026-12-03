@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glyph } from '@/components/glyph';
 import { Icon } from '@/components/icon';
@@ -72,7 +71,6 @@ const fold = (s: string) =>
 export default function Duas() {
   const t = useTheme();
   const T = useT();
-  const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const q = fold(query.trim());
   const has = (slug: string, ...s: string[]) => !q || [...s, WORDS[slug] ?? ''].some((x) => fold(x).includes(q));
@@ -81,7 +79,7 @@ export default function Duas() {
   const cats = DUA_CATEGORIES.filter((c) => has(c.slug, c.title, c.intro));
 
   return (
-    <Page contentStyle={{ paddingTop: insets.top + 20 }}>
+    <Page contentStyle={{ paddingTop: 8 }}>
       <PageTitle title={T('Duas & comfort')} subtitle={T('Qur’an, duas and bayans for how you feel, where you are in life, and every moment of the day.')} />
       <View style={[styles.search, { backgroundColor: t.card, borderColor: t.border }]}>
         <Icon name="search" size={18} color={t.faint} />

@@ -2,6 +2,13 @@
 
 **Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
+**The demo's look across the whole app (4 Dec 2026, user's "demo UI UX in our app, exact"):**
+- Tabs are now **Today · Live · Qur'an · Dhikr · You** in a floating glass bar. Duas and Learn moved to `/duas` and `/learn` (reached from Today's tiles and You > More). `/tasbih` links open the Dhikr tab.
+- Colours follow the sky: the night palette (green-black and lantern gold) runs from Maghrib to sunrise, using the real prayer times for the chosen city. You > Theme sets Auto, Day or Night.
+- Today: a sky that changes through the day (stars, sun or moon, swaying lanterns at night, mosque skyline), the next prayer with a live countdown, the day's prayer arc, the Jumuʿah card, the Friday checklist, the heart check-in, the ayah of the day, tiles and "continue reading".
+- You: "Your sky" (each saved khutbah is a star), counts, the heart's week and private notes, theme and language, and links to everything else.
+- Tests: wellbeing-check (now also tabs and theme), nav-check and listen-check pass on the dev server; wellbeing-check and nav-check pass on the Pages build.
+
 **Design prototype built into the app (4 Dec 2026, user's "turn the demo into full app so we will go live"):**
 - **How is your heart today?** Home card with six feelings, "More feelings" (14 in four families), the week's check-ins and private notes. `/heart`: strength (a little / quite a lot / too much), then a verse revealed word by word, a dua, a hadith, one small step, breathing with dhikr, a private journal, and "How do you feel now?". "Too much", and grief, loneliness or overwhelm, show the Tele MANAS helpline (14416). Everything stays on the device.
 - **Tasbih:** a library of 17 dhikr by occasion (for now, after salah, morning, evening, Jumuʿah, sleep, hard times, any time, Ramadan, Dhul-Ḥijjah), each with its virtue and source. Counts 7/11/33/99/100/1000/no limit or your own; fixed sequences stay as narrated. After salah offers both 33·33·33+1 (Muslim 597) and 33·33·34 (Muslim 596). The 80 salawat after Asr on Friday says its narration is graded weak by many scholars.

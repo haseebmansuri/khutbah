@@ -7,7 +7,7 @@ import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, usePathname, useSegments, type ErrorBoundaryProps } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Pressable, useColorScheme, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { ReminderSync } from '@/components/reminder-sync';
@@ -15,7 +15,7 @@ import { Display, Text } from '@/components/text';
 import { useT } from '@/lib/i18n';
 import { SettingsProvider, useSettings } from '@/lib/languages';
 import { setConsent, setContext, setRoute, startTelemetry, trackError } from '@/lib/telemetry';
-import { fonts, useTheme } from '@/lib/theme';
+import { fonts, LookProvider, useTheme } from '@/lib/theme';
 
 startTelemetry();
 
@@ -90,7 +90,8 @@ function AppStack() {
       <Stack.Screen name="bayans" options={{ title: T('Bayans') }} />
       <Stack.Screen name="settings" options={{ title: T('Settings') }} />
       <Stack.Screen name="qibla" options={{ title: T('Qibla') }} />
-      <Stack.Screen name="tasbih" options={{ title: T('Tasbih') }} />
+      <Stack.Screen name="duas/index" options={{ title: T('Duas & comfort'), headerTitle: '' }} />
+      <Stack.Screen name="learn/index" options={{ title: T('Learn'), headerTitle: '' }} />
       <Stack.Screen name="heart" options={{ headerShown: false, title: T('How is your heart?'), animation: 'fade' }} />
       <Stack.Screen name="reminders" options={{ title: T('Reminders') }} />
       <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
@@ -134,8 +135,6 @@ function FirstRun() {
 }
 
 export default function RootLayout() {
-  const scheme = useColorScheme();
-  const t = useTheme();
   const [loaded, error] = useFonts({
     Amiri_400Regular,
     Amiri_700Bold,
@@ -148,16 +147,26 @@ export default function RootLayout() {
   });
   if (!loaded && !error) return null;
 
-  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+  return (
+    <SettingsProvider>
+      <LookProvider>
+        <Themed />
+      </LookProvider>
+    </SettingsProvider>
+  );
+}
+
+/** Day or night, following the sky (or the reader's choice in You). */
+function Themed() {
+  const t = useTheme();
+  const base = t.night ? DarkTheme : DefaultTheme;
   return (
     <ThemeProvider value={{ ...base, colors: { ...base.colors, background: t.background, card: t.background, primary: t.accent, text: t.text, border: t.border } }}>
-      <SettingsProvider>
-        <StatusBar style="auto" />
-        <FirstRun />
-        <Diagnostics />
-        <ReminderSync />
-        <AppStack />
-      </SettingsProvider>
+      <StatusBar style={t.night ? 'light' : 'dark'} />
+      <FirstRun />
+      <Diagnostics />
+      <ReminderSync />
+      <AppStack />
     </ThemeProvider>
   );
 }

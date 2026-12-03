@@ -1,58 +1,93 @@
-import { useColorScheme } from 'react-native';
+import { createContext, createElement, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-// Beige parchment, deep emerald and antique gold.
+import { useSettings } from './languages';
+import { prayerTimes } from './prayer';
+
+// Day: warm parchment and deep emerald. Night: green-black and lantern gold.
+// The app follows the sky: night from Maghrib until sunrise, unless the reader picks Day or Night.
 const palette = {
   light: {
-    background: '#F5EFE3',
-    card: '#FFFCF5',
-    cardAlt: '#F0E8D6',
-    text: '#1C2A22',
-    muted: '#5C6A5E',
-    faint: '#98988A',
+    background: '#F6EEDF',
+    card: '#FFFDF8',
+    cardAlt: '#FBF7EE',
+    text: '#1F2A24',
+    muted: '#6E6B5C',
+    faint: '#9A9585',
     accent: '#1E5A43',
     /** Recited Qur'an inside the khutbah paragraphs (verified text and its translation). */
     quran: '#17664A',
     accentDark: '#123D2D',
-    accentSoft: '#E2E9DA',
-    accentText: '#FFFCF5',
-    gold: '#A8812C',
-    goldSoft: '#F2E5C4',
-    border: '#E3D8C0',
+    accentSoft: '#E5E8D6',
+    accentText: '#FBF7EE',
+    gold: '#9A7428',
+    goldSoft: '#F1DFAE',
+    border: '#E4D8BF',
     live: '#B4442C',
     ok: '#2F7A4F',
     warn: '#A86B12',
-    hero: '#123D2D',
-    heroText: '#F5EFE3',
+    hero: '#0F2520',
+    heroText: '#F5F1E6',
     heroMuted: '#BFD0BF',
+    /** The floating tab bar. */
+    bar: 'rgba(251,247,238,0.92)',
   },
   dark: {
-    background: '#0D1813',
-    card: '#14231C',
-    cardAlt: '#101E17',
-    text: '#F2EADA',
-    muted: '#AEB9A9',
-    faint: '#748376',
-    accent: '#7DBE9B',
-    quran: '#8FD3AE',
-    accentDark: '#A8D5BB',
-    accentSoft: '#1C3428',
-    accentText: '#0D1813',
-    gold: '#D9B86A',
-    goldSoft: '#2E2814',
-    border: '#24382D',
+    background: '#0C1512',
+    card: '#15231D',
+    cardAlt: '#111C18',
+    text: '#ECE6D6',
+    muted: '#93A096',
+    faint: '#66746B',
+    accent: '#D8B86A',
+    quran: '#E2C77F',
+    accentDark: '#E6CD8E',
+    accentSoft: '#2B2B1C',
+    accentText: '#17130A',
+    gold: '#D8B86A',
+    goldSoft: '#3A3320',
+    border: '#26352D',
     live: '#E9785E',
     ok: '#7CC59A',
     warn: '#E2B04F',
-    hero: '#0A2A1E',
-    heroText: '#F2EADA',
+    hero: '#0A1622',
+    heroText: '#F5F1E6',
     heroMuted: '#A9BDAD',
+    bar: 'rgba(17,28,24,0.9)',
   },
 };
 
-export type Theme = typeof palette.light;
+export type Theme = typeof palette.light & { night: boolean };
+
+const DAY: Theme = { ...palette.light, night: false };
+const NIGHT: Theme = { ...palette.dark, night: true };
+
+/** Hours (local, decimal) of sunrise and Maghrib today; a rough default before a city is chosen. */
+export function sunHours(place: { lat: number; lng: number; name: string } | null, madhab: 'hanafi' | 'shafi', now = new Date()) {
+  if (!place) return { rise: 6.9, set: 18.25 };
+  const times = prayerTimes(place, madhab, now);
+  const h = (d: Date) => d.getHours() + d.getMinutes() / 60;
+  return { rise: h(times[1].time), set: h(times[4].time) };
+}
+
+const LookContext = createContext<{ theme: Theme; now: Date } | null>(null);
+
+/** Follows the clock and the reader's choice (Auto, Day or Night). Wrap the app in it, inside SettingsProvider. */
+export function LookProvider({ children }: { children: ReactNode }) {
+  const { settings } = useSettings();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const { rise, set } = sunHours(settings.place, settings.madhab, now);
+  const night = settings.appearance === 'night' || (settings.appearance !== 'day' && (hour < rise || hour >= set));
+  const value = useMemo(() => ({ theme: night ? NIGHT : DAY, now }), [night, now]);
+  return createElement(LookContext.Provider, { value }, children);
+}
 
 export function useTheme(): Theme {
-  return useColorScheme() === 'dark' ? palette.dark : palette.light;
+  return useContext(LookContext)?.theme ?? DAY;
 }
 
 export const fonts = {
@@ -77,3 +112,6 @@ export const shadow = {
   shadowOffset: { width: 0, height: 6 },
   elevation: 2,
 } as const;
+
+/** Room at the bottom of a tab screen for the floating tab bar. */
+export const TAB_SPACE = 120;

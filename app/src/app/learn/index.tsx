@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/text';
 import { Button, Card, ListRow, Page, PageTitle, SectionTitle } from '@/components/ui';
@@ -23,14 +22,13 @@ const BOOK_NOTE: Record<string, string> = {
 export default function Learn() {
   const t = useTheme();
   const T = useT();
-  const insets = useSafeAreaInsets();
   const [tries, setTries] = useState(0);
   const books = useData(() => data.hadithBooks(), [tries]);
   const order = ['nawawi', 'qudsi', 'dehlawi', 'bukhari', 'muslim'];
   const sorted = [...(books.value ?? [])].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
 
   return (
-    <Page contentStyle={{ paddingTop: insets.top + 20 }}>
+    <Page contentStyle={{ paddingTop: 8 }}>
       <PageTitle title={T('Learn')} subtitle={T('Hadith books, the basics of the deen, the 99 Names, the prophets, and bayans from trusted scholars.')} />
 
       <SectionTitle>{T('Hadith books')}</SectionTitle>

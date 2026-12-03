@@ -41,6 +41,8 @@ export type Settings = {
   harakat: boolean;
   showArabic: boolean;
   showTranslit: boolean;
+  /** Colours: follow the sky (night from Maghrib to sunrise), or always day or night. */
+  appearance: 'auto' | 'day' | 'night';
   /** Qur'an reader: show the translation (off for Arabic only). */
   showTranslation: boolean;
   /** Qur'an reader: hide the Arabic after its first word, to recite from memory. */
@@ -78,6 +80,7 @@ const DEFAULTS: Settings = {
   showArabic: true,
   showTranslit: true,
   showTranslation: true,
+  appearance: 'auto',
   memorise: false,
   repeat: 1,
   onboarded: false,

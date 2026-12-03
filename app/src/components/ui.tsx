@@ -22,12 +22,13 @@ export function Page({ children, contentStyle, ...rest }: ScrollViewProps & { ch
 }
 
 /** Big serif page title with an optional line under it. */
-export function PageTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function PageTitle({ title, subtitle, right, kicker }: { title: string; subtitle?: string; right?: ReactNode; kicker?: string }) {
   const t = useTheme();
   return (
     <View style={{ gap: 6, marginBottom: 4 }}>
+      {kicker ? <Text style={{ color: t.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.6, marginBottom: -4 }}>{kicker.toUpperCase()}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Display style={{ color: t.text, fontSize: 34, lineHeight: 42 }}>{title}</Display>
+        <Display style={{ color: t.text, fontSize: kicker ? 38 : 34, lineHeight: kicker ? 46 : 42 }}>{title}</Display>
         {right}
       </View>
       {subtitle ? <Text style={{ color: t.muted, fontSize: 15, lineHeight: 22 }}>{subtitle}</Text> : null}

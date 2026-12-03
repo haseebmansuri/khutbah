@@ -47,6 +47,8 @@ const PATHS = {
   coins: '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82"/>',
   scroll: '<path d="M8 21h12a2 2 0 0 0 2-2v-2H10v2a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v3h4"/><path d="M19 17V5a2 2 0 0 0-2-2H4"/>',
   kaaba: '<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10M3 10l9 4 9-4"/>',
+  beads: '<circle cx="13.9" cy="3.3" r="1.3"/><circle cx="17.3" cy="5.2" r="1.3"/><circle cx="19.2" cy="8.6" r="1.3"/><circle cx="19.2" cy="12.4" r="1.3"/><circle cx="17.3" cy="15.8" r="1.3"/><circle cx="6.7" cy="15.8" r="1.3"/><circle cx="4.8" cy="12.4" r="1.3"/><circle cx="4.8" cy="8.6" r="1.3"/><circle cx="6.7" cy="5.2" r="1.3"/><circle cx="10.1" cy="3.3" r="1.3"/><path d="M12 18v4"/><circle cx="12" cy="18" r="1.4"/>',
+  star: '<polygon points="12 2.5 14.9 8.4 21.4 9.3 16.7 13.9 17.8 20.4 12 17.3 6.2 20.4 7.3 13.9 2.6 9.3 9.1 8.4 12 2.5"/>',
   sparkle: '<path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17l.7 2 2 .7-2 .7L19 22l-.7-1.6-2-.7 2-.7z"/>',
   stop: '<rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 12l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/>',

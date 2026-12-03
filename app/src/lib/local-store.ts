@@ -34,7 +34,8 @@ export function deviceStore<T extends object>(key: string, initial: T) {
     const [v, setV] = useState(state);
     useEffect(() => {
       listeners.add(setV);
-      load().then(setV);
+      // Read the value after loading, not what the first load returned: it may have changed since.
+      load().then(() => setV(state));
       return () => {
         listeners.delete(setV);
       };
