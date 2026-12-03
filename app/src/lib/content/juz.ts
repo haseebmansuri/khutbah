@@ -1,0 +1,42 @@
+/** The thirty juz: where each begins and the words it is known by. */
+export const JUZ: { n: number; name: string; surah: number; ayah: number }[] = [
+  [1, 'Alif Lām Mīm', 1, 1],
+  [2, 'Sayaqūl', 2, 142],
+  [3, 'Tilka ar-Rusul', 2, 253],
+  [4, 'Lan Tanālū', 3, 93],
+  [5, 'Wal-Muḥṣanāt', 4, 24],
+  [6, 'Lā Yuḥibbullāh', 4, 148],
+  [7, 'Wa Idhā Samiʿū', 5, 82],
+  [8, 'Wa Law Annanā', 6, 111],
+  [9, 'Qāl al-Malaʾ', 7, 88],
+  [10, 'Waʿlamū', 8, 41],
+  [11, 'Yaʿtadhirūn', 9, 93],
+  [12, 'Wa Mā Min Dābbah', 11, 6],
+  [13, 'Wa Mā Ubarriʾu', 12, 53],
+  [14, 'Rubamā', 15, 1],
+  [15, 'Subḥān alladhī', 17, 1],
+  [16, 'Qāl Alam', 18, 75],
+  [17, 'Iqtaraba', 21, 1],
+  [18, 'Qad Aflaḥa', 23, 1],
+  [19, 'Wa Qāl alladhīna', 25, 21],
+  [20, 'Amman Khalaq', 27, 56],
+  [21, 'Utlu Mā Ūḥiya', 29, 46],
+  [22, 'Wa Man Yaqnut', 33, 31],
+  [23, 'Wa Mā Liya', 36, 28],
+  [24, 'Fa Man Aẓlam', 39, 32],
+  [25, 'Ilayhi Yuraddu', 41, 47],
+  [26, 'Ḥā Mīm', 46, 1],
+  [27, 'Qāla Fa Mā Khaṭbukum', 51, 31],
+  [28, 'Qad Samiʿallāh', 58, 1],
+  [29, 'Tabārak alladhī', 67, 1],
+  [30, 'ʿAmma', 78, 1],
+].map(([n, name, surah, ayah]) => ({ n: n as number, name: name as string, surah: surah as number, ayah: ayah as number }));
+
+/** Readings the Sunnah encourages, with when and why. */
+export const SUNNAH_READINGS: { id: string; when: string; title: string; why: string; src: string; surah: number; ayah?: number; friday?: boolean }[] = [
+  { id: 'kahf', when: 'Every Friday', title: 'Al-Kahf', why: 'A light for you between the two Fridays.', src: 'al-Ḥākim; graded authentic by al-Albānī', surah: 18, friday: true },
+  { id: 'mulk', when: 'Every night', title: 'Al-Mulk', why: 'It interceded for its reader until he was forgiven.', src: 'Tirmidhi 2891', surah: 67 },
+  { id: 'baqarah-end', when: 'At night', title: 'Last two verses of Al-Baqarah', why: 'Enough for whoever recites them at night.', src: 'Bukhari 5009', surah: 2, ayah: 285 },
+  { id: 'kursi', when: 'After each salah', title: 'Āyat al-Kursī', why: 'Nothing but death stands between its reader and Paradise.', src: 'an-Nasāʾī, al-Kubrā 9928', surah: 2, ayah: 255 },
+  { id: 'ikhlas', when: 'Any time', title: 'Al-Ikhlāṣ', why: 'Equal to a third of the Qur’an.', src: 'Bukhari 5015', surah: 112 },
+];

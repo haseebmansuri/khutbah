@@ -23,6 +23,10 @@ type Props = {
   footer?: ReactNode;
   /** Extra buttons next to share, e.g. play this ayah. */
   actions?: ReactNode;
+  /** Qur'an reader: Arabic only. */
+  hideTranslation?: boolean;
+  /** Qur'an reader: show only the first word until the reader taps to check themselves. */
+  memorise?: boolean;
 };
 
 /**
@@ -32,12 +36,15 @@ type Props = {
  * Memoized so a long surah doesn't re-render every mounted row on each scroll or
  * audio tick: give it a stable onPress, and memoize footer and actions.
  */
-export const VerseRow = memo(function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onPress, shareText, footer, actions }: Props) {
+export const VerseRow = memo(function VerseRow({ number, ar, translit, tr, active, dimmed, shaded, onPress, shareText, footer, actions, hideTranslation, memorise }: Props) {
   const t = useTheme();
   const { language, settings } = useSettings();
   const { text, fallback } = pickTranslation(tr, language.code);
   const translationLang = fallback ? 'en' : language.code;
   const [note, setNote] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  useEffect(() => setRevealed(false), [memorise]);
+  const hidden = !!memorise && !revealed && !!ar;
 
   // "Copied" and the like only need to be read once.
   useEffect(() => {
@@ -57,11 +64,24 @@ export const VerseRow = memo(function VerseRow({ number, ar, translit, tr, activ
             </Star>
           </View>
         )}
-        {settings.showArabic && ar ? <ArabicText style={{ flex: 1 }}>{ar}</ArabicText> : <View style={{ flex: 1 }} />}
+        {settings.showArabic && ar ? (
+          hidden ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Reveal this ayah" onPress={() => setRevealed(true)} style={{ flex: 1, alignItems: 'flex-end', gap: 6 }}>
+              <ArabicText>{ar.split(' ')[0]} …</ArabicText>
+              <View style={[styles.reveal, { borderColor: t.gold }]}>
+                <Text style={{ color: t.gold, fontWeight: '700', fontSize: 12 }}>Recite it, then tap to check · {ar.split(' ').length} words</Text>
+              </View>
+            </Pressable>
+          ) : (
+            <ArabicText style={{ flex: 1 }}>{ar}</ArabicText>
+          )
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
       </View>
-      {settings.showTranslit && translit ? <Text style={[styles.translit, { color: t.muted }]}>{translit}</Text> : null}
-      {text ? <TranslationText lang={translationLang}>{text}</TranslationText> : null}
-      {fallback && text ? <Text style={[styles.fallback, { color: t.faint }]}>Not yet in {language.label}, showing English</Text> : null}
+      {settings.showTranslit && translit && !hidden ? <Text style={[styles.translit, { color: t.muted }]}>{translit}</Text> : null}
+      {text && !hideTranslation ? <TranslationText lang={translationLang}>{text}</TranslationText> : null}
+      {fallback && text && !hideTranslation ? <Text style={[styles.fallback, { color: t.faint }]}>Not yet in {language.label}, showing English</Text> : null}
       {(footer || shareText || actions) && (
         <View style={styles.footer}>
           <View style={styles.footerMain}>{footer}</View>
@@ -100,4 +120,5 @@ const styles = StyleSheet.create({
   footerMain: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   share: { padding: 4 },
   note: { fontSize: 13, textAlign: 'right' },
+  reveal: { borderWidth: 1, borderStyle: 'dashed', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
 });

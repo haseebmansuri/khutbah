@@ -94,14 +94,17 @@ export function useClockPlayback(duration: number): Playback {
 }
 
 /** Plays a surah ayah by ayah and moves on to the next one. `stop` resets to the start. */
-export function useRecitation(urlFor: (ayah: number) => string, count: number) {
+export function useRecitation(urlFor: (ayah: number) => string, count: number, repeat = 1) {
   const player = useAudioPlayer(null, { updateInterval: 300 });
   const status = useAudioPlayerStatus(player);
   const [ayah, setAyah] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const wantPlay = useRef(false);
+  /** How many times the current ayah has played through. */
+  const plays = useRef(0);
 
   const start = (n: number) => {
+    plays.current = 0;
     setFailed(false);
     setAyah(n);
     wantPlay.current = true;
@@ -111,7 +114,13 @@ export function useRecitation(urlFor: (ayah: number) => string, count: number) {
 
   useEffect(() => {
     if (status.didJustFinish && ayah !== null) {
-      if (ayah < count) start(ayah + 1);
+      plays.current += 1;
+      if (plays.current < repeat) {
+        player
+          .seekTo(0)
+          .then(() => player.play())
+          .catch(() => {});
+      } else if (ayah < count) start(ayah + 1);
       else {
         wantPlay.current = false;
         setAyah(null);

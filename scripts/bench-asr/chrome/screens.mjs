@@ -23,6 +23,7 @@ const ROUTES = [
   ['reminders', '/reminders'],
   ['qibla', '/qibla'],
   ['tasbih', '/tasbih'],
+  ['heart', '/heart'],
   ['bayans', '/bayans'],
   ['welcome', '/welcome'],
   ['quran-reader', '/quran/25'],

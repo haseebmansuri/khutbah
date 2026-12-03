@@ -90,7 +90,7 @@ export default function Duas() {
 
       {!q && (
         <Card style={{ padding: 0, marginTop: 14 }}>
-          <ListRow icon="sparkle" title={T('Tasbih counter')} subtitle={T('SubhanAllah, Alhamdulillah, Allahu Akbar and more, with a gentle buzz on each count')} onPress={() => router.push('/tasbih')} last />
+          <ListRow icon="sparkle" title={T('Tasbih counter')} subtitle={T('Dhikr for after salah, morning, evening, Jumuʿah and hard times, with any count you choose')} onPress={() => router.push('/tasbih')} last />
         </Card>
       )}
 

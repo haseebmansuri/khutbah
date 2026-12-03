@@ -2,6 +2,14 @@
 
 **Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
+**Design prototype built into the app (4 Dec 2026, user's "turn the demo into full app so we will go live"):**
+- **How is your heart today?** Home card with six feelings, "More feelings" (14 in four families), the week's check-ins and private notes. `/heart`: strength (a little / quite a lot / too much), then a verse revealed word by word, a dua, a hadith, one small step, breathing with dhikr, a private journal, and "How do you feel now?". "Too much", and grief, loneliness or overwhelm, show the Tele MANAS helpline (14416). Everything stays on the device.
+- **Tasbih:** a library of 17 dhikr by occasion (for now, after salah, morning, evening, Jumuʿah, sleep, hard times, any time, Ramadan, Dhul-Ḥijjah), each with its virtue and source. Counts 7/11/33/99/100/1000/no limit or your own; fixed sequences stay as narrated. After salah offers both 33·33·33+1 (Muslim 597) and 33·33·34 (Muslim 596). The 80 salawat after Asr on Friday says its narration is graded weak by many scholars.
+- **Qur'an:** Sunnah readings (Al-Kahf first on Friday), Surah / Juz / Saved tabs, and an "Aa" panel: both / Arabic only / translation only, transliteration, memorise, repeat each ayah 1/3/5×, text size.
+- **Friday:** a Jumuʿah checklist on Home and a salawat banner in the tasbih, only on Fridays.
+- Tests: typecheck clean; new `chrome/wellbeing-check.mjs` 51/51 on the dev server and the Pages build; nav-check passes; error sweep includes `/heart` and `/tasbih` links.
+- Open: no scholar has reviewed the new duas, hadith references and dhikr counts; the new strings are English only in Hindi and Urdu mode.
+
 **Free translation model (2 Dec 2026, user's "make a model, check accuracy before and after, free first, work in a loop"):**
 - Without a paid key the app translated **none** of the imam's own words.
 - The server now uses a free open model first: Gemma-4-E4B (Apache-2.0) through llama.cpp, `LOCAL_LLM_URL`, with 4 fixed examples per language plus glossary fixes.

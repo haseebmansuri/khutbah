@@ -4,7 +4,7 @@
 import { chromium } from 'playwright-core';
 
 const BASE = (process.argv[2] ?? 'https://haseebmansuri.github.io/khutbah').replace(/\/$/, '');
-const ROUTES = ['/', '/jumuah', '/quran', '/duas', '/learn', '/settings', '/join', '/reminders', '/qibla', '/tasbih', '/bayans', '/welcome', '/calendar', '/calendar/ashura', '/calendar/ramadan', '/quran/1', '/quran/2?ayah=255', '/hadith/nawawi', '/hadith/nawawi/1', '/duas/morning-evening', '/learn/pillars', '/learn/names', '/library/sad', '/recorded/sincerity-of-intention', '/live/DEMO01', '/listen', '/tv/DEMO01', '/masjids', '/masjids/osm-w323895529', '/mosque', '/console', '/poster/DEMO01', '/khutbahs', '/credits', '/nope'];
+const ROUTES = ['/', '/jumuah', '/quran', '/duas', '/learn', '/settings', '/join', '/reminders', '/qibla', '/tasbih', '/tasbih?d=salawat-ummi', '/heart', '/heart?mood=grieving', '/bayans', '/welcome', '/calendar', '/calendar/ashura', '/calendar/ramadan', '/quran/1', '/quran/2?ayah=255', '/hadith/nawawi', '/hadith/nawawi/1', '/duas/morning-evening', '/learn/pillars', '/learn/names', '/library/sad', '/recorded/sincerity-of-intention', '/live/DEMO01', '/listen', '/tv/DEMO01', '/masjids', '/masjids/osm-w323895529', '/mosque', '/console', '/poster/DEMO01', '/khutbahs', '/credits', '/nope'];
 const LANGS = ['en', 'hi', 'ur'];
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 let problems = 0;

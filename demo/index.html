@@ -653,6 +653,182 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 .rm .closure .cl-sun{opacity:1;transform:none}
 .rm .closure.on .cl-sun{animation:fadein2 .4s}
 
+
+/* ───────────── Heart, Qur'an reading, dhikr library, Jumuʿah ───────────── */
+.f-restless{background:#6E9C93}.f-heavy{background:#737AA0}.f-far{background:#C08A8F}.f-light{background:#E6BC6E}
+.chips button i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.chips button.more{border-style:dashed;color:var(--p-muted)}
+
+.heartm{display:block;padding:0;text-align:center}
+.hm-scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;z-index:2}
+.hm-scroll::-webkit-scrollbar{display:none}
+.hm-step{min-height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:100px 22px 44px}
+.hm-step.moment-step{justify-content:flex-start;padding-top:96px}
+.hm-step.enter > *{animation:blurin calc(700ms*var(--m)) cubic-bezier(.05,.7,.1,1) backwards}
+.hm-step.enter > *:nth-child(2){animation-delay:calc(90ms*var(--m))}.hm-step.enter > *:nth-child(3){animation-delay:calc(180ms*var(--m))}
+.rm .hm-step.enter > *{animation-name:fadein2}
+.hm-close{z-index:4}
+.hm-title{font:400 25px/1.25 var(--font-d);margin:10px 0 6px;max-width:22ch;color:#FFF6DC}
+.hm-intro{font:400 17px/1.4 var(--font-d);color:#FFF6DC;margin:0 0 14px;opacity:.9}
+.hm-intro:empty{display:none}
+#hm-fams{width:100%;display:flex;flex-direction:column;gap:18px;margin-top:22px;text-align:left}
+.fam b{display:flex;align-items:center;gap:8px;font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;opacity:.8;margin-bottom:8px;font-weight:600}
+.fam b i{width:9px;height:9px;border-radius:50%}
+.heartm .chips button{background:#ffffff12;border-color:#ffffff2a;color:#F7F1E3}
+.heartm .chips button:hover{border-color:#F2D58F}
+.int{display:flex;flex-direction:column;gap:10px;width:100%;margin-top:22px}
+.int button{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:#ffffff12;border:1px solid #ffffff2a;color:#F7F1E3;font:400 18px var(--font-d);text-align:left;transition:background .2s,border-color .2s}
+.int button:hover{border-color:#F2D58F}
+.int button[aria-pressed="true"]{background:#F2D58F2e;border-color:#F2D58F}
+.lv{display:flex;gap:4px;align-items:flex-end}
+.lv i{width:6px;border-radius:3px;background:#F2D58F}
+.lv i:nth-child(1){height:8px}.lv i:nth-child(2){height:13px}.lv i:nth-child(3){height:18px}
+.lv i.o{background:#ffffff33}
+.int.row3{flex-direction:row;margin-top:10px}
+.int.row3 button{flex:1;justify-content:center;font-size:15px;padding:12px 4px}
+.hcard{width:100%;text-align:left;background:#ffffff10;border:1px solid #ffffff22;border-radius:22px;padding:16px;margin-top:12px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.heartm #hm-cards .hcard{animation:blurin calc(800ms*var(--m)) cubic-bezier(.05,.7,.1,1) backwards;animation-delay:calc(var(--d,0)*1ms*var(--m))}
+.rm .heartm #hm-cards .hcard{animation-name:fadein2;animation-delay:0s}
+.hcard.center-c{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.hcard.support{border-color:#F2D58F66;background:#F2D58F14}
+.hc-k{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.72;font-weight:600}
+.hc-ar{font-family:var(--font-q);font-size:24px;direction:rtl;text-align:right;line-height:2;margin:6px 0 0;color:#FFF6DC}
+.hc-tl{font-style:italic;opacity:.75;margin:2px 0 4px;font-size:13.5px;line-height:1.45}
+.hc-en{font:400 16.5px/1.45 var(--font-d);margin:6px 0 6px}
+.hcard small{display:block;opacity:.62;font-size:12px}
+.hc-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.hc-btn{background:#F2D58F;color:#1A1408;font-weight:700;font-size:13px;padding:9px 16px;border-radius:99px}
+.hc-btn.ghost{background:#ffffff1c;color:#F7F1E3}
+.hc-btn[aria-pressed="true"]{background:#A8DDBD;color:#0F2418}
+.hcard textarea{display:block;width:100%;min-height:84px;border-radius:14px;border:1px solid #ffffff2e;background:#00000033;color:#F7F1E3;font:14px/1.45 var(--font-b);padding:10px 12px;margin:10px 0;resize:none}
+.hcard textarea::placeholder{color:#F7F1E399}
+.hcard .b-ring{margin:6px 0}
+.hfeel{margin-top:18px}
+.hfeel-r{opacity:0;transition:opacity calc(500ms*var(--m))}
+.hfeel-r.in{opacity:1}
+.hfeel-r:empty{display:none}
+#hm-save{margin:6px 0 4px}
+
+/* Qur'an: sunnah readings, tabs, reading settings */
+.sunnah{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:6px 20px 10px;scroll-snap-type:x mandatory}
+.sunnah::-webkit-scrollbar{display:none}
+.sun-c{flex:none;width:200px;scroll-snap-align:start;text-align:left;padding:14px;border-radius:20px;background:var(--p-card);border:1px solid var(--p-line);display:flex;flex-direction:column;gap:4px}
+.sun-c.now{background:color-mix(in srgb, var(--p-gold) 14%, var(--p-card));border-color:color-mix(in srgb, var(--p-gold) 55%, transparent)}
+.sun-c .sw{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--p-gold)}
+.sun-c b{font:400 17px/1.2 var(--font-d);color:var(--p-ink)}
+.sun-c small{font-size:12.5px;color:var(--p-muted);line-height:1.4}
+.sun-c small.src{font-size:11px;opacity:.8}
+.qtabs{margin:4px 20px 0}
+.qtabs button{flex:1}
+.empty{padding:28px 18px;text-align:center;color:var(--p-muted);font-size:13.5px;line-height:1.5}
+#r-set span{font:400 15px var(--font-d);color:var(--p-ink)}
+#r-set[aria-expanded="true"]{background:var(--p-accent)}
+#r-set[aria-expanded="true"] span{color:var(--p-on)}
+.r-head{gap:8px}
+.r-head .play{padding:9px 13px 9px 10px}
+.rset{position:absolute;left:12px;right:12px;top:calc(100% + 4px);z-index:6;background:var(--p-card);border:1px solid var(--p-line);border-radius:20px;padding:4px 14px;box-shadow:0 18px 40px -16px #00000080;transform-origin:85% 0;animation:popin calc(var(--bouncy-ms)*var(--m)) var(--bouncy)}
+.rs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--p-line);font-size:14px}
+.rs-row:last-child{border-bottom:0}
+.rs-row > span small{display:block;font-size:11.5px;color:var(--p-muted)}
+.qa{font-size:calc(27px*var(--ls)*var(--qs,1))}
+#verses.vmode-tr .qa,#verses.vmode-tr .qtl{display:none}
+#verses.vmode-tr .qe{font:400 18px/1.6 var(--font-d);color:var(--p-ink);padding-left:30px}
+#verses.vmode-tr .qe b{font:600 12px var(--font-b);color:var(--p-gold);display:block;margin-bottom:2px}
+#verses.vmode-ar .qe{display:none}
+.qtl{margin:2px 0 4px;font-size:13.5px;font-style:italic;color:var(--p-muted);line-height:1.5;padding-left:30px}
+.qwm{display:none}
+#verses.wbw .qw{display:inline-flex;flex-direction:column;align-items:center;vertical-align:top;margin:0 2px 8px;padding:0 4px 4px}
+#verses.wbw .qwm{display:block;font:500 10.5px/1.25 var(--font-b);color:var(--p-muted);direction:ltr;text-align:center;max-width:92px;margin-top:-6px}
+#verses.wbw .qw.on .qwm{color:var(--p-accent)}
+#verses.memo .qwa{filter:blur(7px);opacity:.5;transition:filter calc(300ms*var(--m)), opacity calc(300ms*var(--m))}
+#verses.memo .qw.rev .qwa,#verses.memo .qw.on .qwa{filter:none;opacity:1}
+.vb{transition:background-color calc(400ms*var(--m))}
+.vb.playing{background:color-mix(in srgb, var(--p-accent) 7%, transparent)}
+.vb.flash{animation:flash calc(1600ms*var(--m)) ease}
+@keyframes flash{20%{background:color-mix(in srgb, var(--p-gold) 20%, transparent)}}
+.bmk{position:absolute;left:12px;top:16px;width:30px;height:30px;display:grid;place-items:center;border-radius:9px;opacity:.45;transition:opacity .2s}
+.bmk:hover{opacity:.9}
+.bmk svg{width:16px;height:16px;fill:none;stroke:var(--p-muted);stroke-width:2;stroke-linejoin:round}
+.vb.bm .bmk{opacity:1}
+.vb.bm .bmk svg{fill:var(--p-gold);stroke:var(--p-gold);animation:bump calc(500ms*var(--m)) var(--bouncy)}
+
+/* Dhikr screen */
+.screen.dhikr{padding:56px 18px 110px}
+.screen.dhikr > *{flex-shrink:0}
+.dh-pick{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;border-radius:18px;background:var(--p-card);border:1px solid var(--p-line)}
+.dh-pick .t{flex:1;min-width:0}
+.dh-pick b{display:block;font:400 19px/1.25 var(--font-d);color:var(--p-ink)}
+.dh-pick .chg{font-size:12.5px;font-weight:600;color:var(--p-accent)}
+.dh-pick svg,.dh-fri svg{width:16px;height:16px;stroke:var(--p-muted);fill:none;stroke-width:2;flex:none}
+.dh-fri{margin-top:10px;width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:12px 14px;border-radius:18px;font-size:13.5px;color:var(--p-ink);
+  background:color-mix(in srgb, var(--p-gold) 14%, var(--p-card));border:1px solid color-mix(in srgb, var(--p-gold) 45%, transparent)}
+.dh-fri span{flex:1}
+.dh-fri b{color:var(--p-gold);font-weight:700}
+.screen.dhikr .stages{margin:14px 0 4px;min-height:4px}
+.phrase{min-height:132px;padding:0 4px}
+.phrase .pa.long{font-size:21px;line-height:1.95}
+.phrase .pm{max-width:32ch;line-height:1.45}
+.counts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;width:100%;padding:4px 2px;margin-top:10px}
+.counts::-webkit-scrollbar{display:none}
+.counts button{flex:none;min-width:44px;padding:8px 12px;border-radius:99px;border:1px solid var(--p-line);background:var(--p-card);font-weight:700;font-size:13px;color:var(--p-ink);font-variant-numeric:tabular-nums;transition:background .2s,color .2s}
+.counts button[aria-pressed="true"]{background:var(--p-accent);color:var(--p-on);border-color:transparent}
+.counts .cust{display:flex;align-items:center;gap:6px;flex:none;padding:3px 4px 3px 12px;border-radius:99px;border:1px solid var(--p-line);background:var(--p-card);font-size:12.5px;font-weight:600;color:var(--p-muted)}
+.counts input{width:62px;border:0;background:var(--p-surface);border-radius:99px;padding:6px 8px;font:700 13px var(--font-b);color:var(--p-ink);text-align:center}
+.counts.locked button,.counts.locked .cust{opacity:.35;pointer-events:none}
+.count-note{font-size:12px;color:var(--p-muted);margin:4px 0 0;min-height:16px}
+.dh-actions{flex-wrap:wrap;justify-content:center}
+.why{width:100%;margin-top:12px;text-align:left;padding:14px 16px;border-radius:18px;background:var(--p-card);border:1px solid var(--p-line);animation:rise2 calc(450ms*var(--m)) cubic-bezier(.05,.7,.1,1)}
+.why b{font:400 16px var(--font-d)}
+.why p{margin:6px 0;font-size:14px;line-height:1.5;color:var(--p-ink)}
+.why small{color:var(--p-muted);font-size:12px;line-height:1.45;display:block}
+.dg.lz{opacity:.16}
+
+/* Dhikr library */
+.lib{position:absolute;left:0;right:0;bottom:0;z-index:50;max-height:84%;display:flex;flex-direction:column;background:var(--p-bg);border-radius:30px 30px 0 0;box-shadow:0 -10px 40px -10px #00000066;
+  transform:translateY(105%);transition:transform calc(var(--spring-ms)*var(--m)) var(--spring);padding:4px 0 22px}
+.lib.on{transform:none}
+.lib h3{font:400 24px var(--font-d);margin:0 20px 10px}
+.occs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 18px 10px;flex:none}
+.occs::-webkit-scrollbar{display:none}
+.occs button{flex:none;padding:7px 12px;border-radius:99px;border:1px solid var(--p-line);font-size:12.5px;font-weight:600;color:var(--p-muted);background:var(--p-surface)}
+.occs button[aria-pressed="true"]{background:var(--p-accent);color:var(--p-on);border-color:transparent}
+.lib-note{margin:0 20px 10px;font-size:13px;line-height:1.45;color:var(--p-gold);flex:none}
+.lib-note:empty{display:none}
+.lib-list{overflow-y:auto;padding:0 14px 8px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none;min-height:0}
+.lib-list::-webkit-scrollbar{display:none}
+.litem{display:block;width:100%;text-align:left;padding:14px;border-radius:18px;background:var(--p-card);border:1px solid var(--p-line);flex:none;
+  animation:rise2 calc(450ms*var(--m)) cubic-bezier(.05,.7,.1,1) backwards;animation-delay:calc(var(--i,0)*35ms*var(--m))}
+.litem[aria-current="true"]{border-color:var(--p-gold)}
+.litem .li-ar{display:block;font-family:var(--font-q);font-size:21px;direction:rtl;text-align:right;line-height:1.8;color:var(--p-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.litem b{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:14.5px;color:var(--p-ink)}
+.litem b span{color:var(--p-gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.litem small{display:block;color:var(--p-muted);font-size:12.5px;line-height:1.4;margin-top:3px}
+
+/* Jumuʿah card */
+.fri{padding:16px;background-color:color-mix(in srgb, var(--p-gold) 7%, var(--p-card));border-color:color-mix(in srgb, var(--p-gold) 40%, transparent)}
+.fri .hq{font:400 21px/1.25 var(--font-d);margin:4px 0 6px}
+.fri-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.fri-list button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 2px;border-radius:12px;font-size:14px;color:var(--p-ink)}
+.fri-list small{display:block;color:var(--p-muted);font-size:11.5px}
+.fri-list .tk{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--p-line);display:grid;place-items:center;flex:none;transition:background .3s,border-color .3s,transform calc(var(--bouncy-ms)*var(--m)) var(--bouncy)}
+.fri-list .tk svg{width:12px;height:12px;stroke:var(--p-on);stroke-width:3;fill:none;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .4s .1s}
+.fri-list button[aria-pressed="true"] .tk{background:var(--p-gold);border-color:var(--p-gold);transform:scale(1.12)}
+.fri-list button[aria-pressed="true"] .tk svg{stroke-dashoffset:0}
+.fri-list button[aria-pressed="true"] .t{color:var(--p-muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb, var(--p-muted) 50%, transparent)}
+.fri-prog{height:4px;border-radius:2px;background:var(--p-line);margin-top:10px;overflow:hidden}
+.fri-prog i{display:block;height:100%;width:0;background:var(--p-gold);transition:width calc(var(--spring-ms)*var(--m)) var(--spring)}
+
+/* You: heart this week */
+.hweek{margin:14px 16px 0;padding:14px 16px}
+.sec-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec-row b{font:400 17px var(--font-d)}
+.hweek .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center}
+.hweek .days span{font-size:11px;color:var(--p-muted)}
+.hweek .days i{display:block;width:22px;height:22px;margin:5px auto 0;border-radius:50%;border:1.5px dashed var(--p-line);transition:background .4s}
+.hweek .days i[class*="f-"]{border:0}
+.hweek .days .today i{box-shadow:0 0 0 3px color-mix(in srgb, var(--p-gold) 35%, transparent)}
+.hweek small.cap{display:block;margin-top:10px;color:var(--p-muted);font-size:12px;line-height:1.4}
+
 </style>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mark" viewBox="0 0 64 64"><path d="M14 58V30C14 18 22 10 32 4C42 10 50 18 50 30V58" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 58H56" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><path d="M35 24A10 10 0 0 0 35 44A12.5 12.5 0 0 1 35 24Z" fill="currentColor"/><path d="M41 23l1.2 2.8 2.8 1.2-2.8 1.2-1.2 2.8-1.2-2.8-2.8-1.2 2.8-1.2z" fill="currentColor"/></symbol></svg>
@@ -688,6 +864,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <div>
         <div class="lbl" id="sound-l">Sound</div>
         <div class="seg" role="group" aria-labelledby="sound-l" id="sound-seg"><button type="button" data-v="on" aria-pressed="true">On</button><button type="button" data-v="off" aria-pressed="false">Off</button></div>
+      </div>
+      <div>
+        <div class="lbl" id="day-l">Day</div>
+        <div class="seg" role="group" aria-labelledby="day-l" id="day-seg"><button type="button" data-v="today" aria-pressed="true">Today</button><button type="button" data-v="friday" aria-pressed="false">Friday</button></div>
       </div>
       <button class="btn" id="replay" type="button">Replay the opening</button>
     </div>
@@ -736,10 +916,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
               <div class="preview" id="preview" lang="ar"></div>
             </button>
 
+            <div class="card fri" id="fri-card" hidden>
+              <span class="eyebrow">Jumuʿah</span>
+              <div class="hq">Your Friday, step by step</div>
+              <ul class="fri-list" id="fri-list"></ul>
+              <div class="fri-prog" id="fri-prog"><i></i></div>
+            </div>
+
             <div class="card heart" id="heart">
               <span class="eyebrow">A moment for you</span>
               <div class="hq">How is your heart today?</div>
-              <div class="chips" id="chips"><button type="button" class="press" data-m="anxious">Anxious</button><button type="button" class="press" data-m="heavy">Heavy</button><button type="button" class="press" data-m="grateful">Grateful</button><button type="button" class="press" data-m="lost">Far from Allah</button><button type="button" class="press" data-m="lonely">Lonely</button></div>
+              <div class="chips" id="chips"><button type="button" class="press" data-m="anxious"><i class="f-restless"></i>Anxious</button><button type="button" class="press" data-m="sad"><i class="f-heavy"></i>Sad</button><button type="button" class="press" data-m="tired"><i class="f-heavy"></i>Tired</button><button type="button" class="press" data-m="angry"><i class="f-restless"></i>Angry</button><button type="button" class="press" data-m="grateful"><i class="f-light"></i>Grateful</button><button type="button" class="press" data-m="far"><i class="f-far"></i>Far from Allah</button><button type="button" class="press more" data-m="">More feelings →</button></div>
             </div>
 
             <div class="flip card" id="ayah" role="button" tabindex="0" aria-label="Ayah of the day. Tap to reflect.">
@@ -802,6 +989,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <h2 class="h-big">Qur'an</h2>
             <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q-search" type="search" placeholder="Search surahs" aria-label="Search surahs"></label>
           </div>
+          <div class="sunnah" id="sunnah" aria-label="Sunnah readings"></div>
+          <div class="pseg qtabs" id="qtabs" role="group" aria-label="Browse by"><button type="button" data-v="surah" aria-pressed="true">Surah</button><button type="button" data-v="juz" aria-pressed="false">Juz</button><button type="button" data-v="saved" aria-pressed="false">Saved</button></div>
           <ul class="slist" id="slist"></ul>
         </section>
 
@@ -810,8 +999,17 @@ input[type=range]{width:100%;accent-color:var(--accent)}
           <div class="r-head">
             <button class="icon-btn press" id="r-back" type="button" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
             <div class="t"><b>Al-Fātiḥah</b><small>The Opening · 7 verses</small></div>
+            <button class="icon-btn press" id="r-set" type="button" aria-label="Reading settings" aria-expanded="false"><span>Aa</span></button>
             <button class="play press" id="r-play" type="button"><svg viewBox="0 0 24 24" id="r-play-ic"><path d="M7 4.5v15l13-7.5z"/></svg><span id="r-play-t">Play</span></button>
             <div class="r-prog" id="r-prog"></div>
+            <div class="rset" id="rset" hidden>
+              <div class="rs-row"><span>Show</span><div class="pseg" id="rs-view"><button type="button" data-v="both" aria-pressed="true">Both</button><button type="button" data-v="ar" aria-pressed="false">Arabic</button><button type="button" data-v="tr" aria-pressed="false">Translation</button></div></div>
+              <div class="rs-row"><span id="rs-wbw-l">Word by word<small>Meaning under every word</small></span><button class="switch" id="rs-wbw" role="switch" aria-checked="false" aria-labelledby="rs-wbw-l" type="button"></button></div>
+              <div class="rs-row"><span id="rs-tl-l">Transliteration</span><button class="switch" id="rs-tl" role="switch" aria-checked="false" aria-labelledby="rs-tl-l" type="button"></button></div>
+              <div class="rs-row"><span id="rs-memo-l">Memorise<small>Hide the Arabic. Tap a word to reveal it.</small></span><button class="switch" id="rs-memo" role="switch" aria-checked="false" aria-labelledby="rs-memo-l" type="button"></button></div>
+              <div class="rs-row"><span>Repeat each verse</span><div class="pseg" id="rs-rep"><button type="button" data-v="1" aria-pressed="true">1×</button><button type="button" data-v="3" aria-pressed="false">3×</button><button type="button" data-v="5" aria-pressed="false">5×</button></div></div>
+              <div class="rs-row"><span>Arabic size</span><div class="sz"><button type="button" id="rs-dn" aria-label="Smaller Arabic" style="font-size:13px">A</button><button type="button" id="rs-up" aria-label="Larger Arabic" style="font-size:19px">A</button></div></div>
+            </div>
           </div>
           <div class="r-title"><div class="ar" lang="ar">سُورَةُ ٱلْفَاتِحَةِ</div><small>Tap any word for its meaning</small></div>
           <div id="verses" style="position:relative"></div>
@@ -820,8 +1018,9 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 
         <!-- DHIKR -->
         <section class="screen dhikr" id="s-dhikr" aria-label="Tasbih">
-          <span class="eyebrow">Tasbih of Fāṭimah · after salah</span>
-          <div class="stages" id="stages"><i class="now"></i><i></i><i></i></div>
+          <button class="dh-pick press" id="dh-pick" type="button" aria-haspopup="dialog"><span class="t"><span class="eyebrow" id="dh-occ">After salah</span><b id="dh-name">After every salah</b></span><span class="chg">Change</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <button class="dh-fri press" id="dh-fri" type="button" hidden><span>It's Jumuʿah. <b>Send salawat on the Prophet ﷺ</b></span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="stages" id="stages"></div>
           <div class="phrase" id="phrase"></div>
           <div class="ringpad" id="ringpad" role="button" tabindex="0" aria-label="Count one">
             <span class="ripple" id="ripple"></span>
@@ -829,7 +1028,10 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <div class="center"><div><div class="count" id="dcount"></div><small id="dof">of 33</small></div></div>
             <div class="burst" id="burst"></div>
           </div>
-          <div class="dh-actions"><button class="btn press" id="d-reset" type="button" style="color:var(--p-ink);background:var(--p-card);border-color:var(--p-line)">Start again</button><span class="today-total" id="d-total">0 today</span></div>
+          <div class="counts" id="counts" role="group" aria-label="How many times"></div>
+          <p class="count-note" id="count-note"></p>
+          <div class="dh-actions"><button class="btn press" id="d-reset" type="button" style="color:var(--p-ink);background:var(--p-card);border-color:var(--p-line)">Start again</button><span class="today-total" id="d-total">0 today</span><button class="m-later" id="why-btn" type="button" aria-expanded="false" aria-controls="why" style="color:var(--p-muted)">Why this dhikr</button></div>
+          <div class="why" id="why" hidden><b>Its virtue</b><p id="why-t"></p><small id="why-s"></small></div>
         </section>
 
         <!-- YOU -->
@@ -844,6 +1046,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
             <div><b id="st-n">2</b><small>notes saved</small></div>
             <div><b>6</b><small>surahs read</small></div>
           </div>
+          <div class="card hweek"><div class="sec-row"><b>Your heart this week</b><span class="sample">Only you</span></div><div class="days" id="hweek-days"></div><small class="cap">Naming how you feel, day by day, helps you notice what lifts you.</small></div>
           <div class="sec-title"><b>Notes</b><span class="sample">Examples</span></div>
           <div class="notes" id="notes"></div>
           <div class="sec-title"><b>Settings</b></div>
@@ -879,17 +1082,48 @@ input[type=range]{width:100%;accent-color:var(--accent)}
         <div class="q-read"><div><b id="q-head">0°</b><small>You're facing</small></div><div><b id="q-bear">—</b><small>Qibla</small></div><div><b id="q-dist">—</b><small>to Makkah</small></div></div>
       </div>
 
+      <div class="lib" id="lib" role="dialog" aria-labelledby="lib-t" aria-hidden="true">
+        <button class="grab" id="lib-grab" type="button" aria-label="Close"><i></i></button>
+        <h3 id="lib-t">Choose a dhikr</h3>
+        <div class="occs" id="occs"></div>
+        <p class="lib-note" id="lib-note"></p>
+        <div class="lib-list" id="lib-list"></div>
+      </div>
+
       <div class="toast" id="toast" role="status"></div>
 
-      <div class="heartm" id="heartm" role="dialog" aria-labelledby="hm-for" hidden>
+      <div class="heartm" id="heartm" role="dialog" aria-label="A moment for your heart" hidden>
         <button class="icon-btn hm-close" id="hm-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        <div class="hm-in">
-          <p class="hm-for" id="hm-for"></p>
-          <p class="hm-ar" id="hm-ar" lang="ar"></p>
-          <p class="hm-en" id="hm-en"></p>
-          <p class="hm-ref" id="hm-ref"></p>
-          <div class="breathe" id="breathe" hidden><div class="b-ring" id="b-ring"><span id="b-word">Subḥān</span></div><small id="b-hint">Breathe in</small></div>
-          <div class="hm-act"><button class="m-go press" id="hm-breathe" type="button">Breathe with dhikr</button><button class="m-later" id="hm-save" type="button">Keep this verse</button></div>
+        <div class="hm-scroll">
+          <div class="hm-step" id="hm-pick">
+            <p class="hm-for">Name what you feel</p>
+            <h3 class="hm-title">Naming a feeling is the first step to easing it.</h3>
+            <div id="hm-fams"></div>
+          </div>
+          <div class="hm-step" id="hm-int" hidden>
+            <p class="hm-for" id="hmi-for"></p>
+            <h3 class="hm-title">How strong is it right now?</h3>
+            <div class="int" id="hm-int-opts">
+              <button type="button" class="press" data-i="1"><span class="lv"><i></i><i class="o"></i><i class="o"></i></span>A little</button>
+              <button type="button" class="press" data-i="2"><span class="lv"><i></i><i></i><i class="o"></i></span>Quite a lot</button>
+              <button type="button" class="press" data-i="3"><span class="lv"><i></i><i></i><i></i></span>It feels like too much</button>
+            </div>
+            <button type="button" class="m-later" id="hm-skip" style="margin-top:18px">Skip</button>
+          </div>
+          <div class="hm-step moment-step" id="hm-moment" hidden>
+            <p class="hm-intro" id="hm-intro"></p>
+            <p class="hm-for" id="hm-for"></p>
+            <p class="hm-ar" id="hm-ar" lang="ar"></p>
+            <p class="hm-en" id="hm-en"></p>
+            <p class="hm-ref" id="hm-ref"></p>
+            <button type="button" class="m-later" id="hm-save">Keep this verse</button>
+            <div id="hm-cards" style="width:100%"></div>
+            <div class="hcard hfeel">
+              <span class="hc-k">How do you feel now?</span>
+              <div class="int row3" id="hm-feel"><button type="button" class="press" data-f="lighter">Lighter</button><button type="button" class="press" data-f="same">The same</button><button type="button" class="press" data-f="heavier">Heavier</button></div>
+              <p class="hc-en hfeel-r" id="hm-feel-r"></p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1119,7 +1353,10 @@ const TOUR = [
   ['ameen', 'Say Āmīn with the imam', 'Wait for the closing dua on Live, then tap Āmīn.', () => go('live')],
   ['closure', 'Finish the khutbah', 'At the end, choose one line to carry into your week.', () => go('live')],
   ['word', 'Tap a word in Al-Fātiḥah', 'Qur\'an, then Al-Fātiḥah. Press Play or tap a word.', () => { go('quran'); later(openReader, 250); }],
-  ['tasbih', 'Finish 33 on the tasbih', 'Tap the ring with sound on. Keyboard: Space.', () => go('dhikr')],
+  ['dhikrlib', 'Choose a dhikr', 'On Dhikr, tap Change: dhikr for now, after salah, morning, Jumuʿah, hard times.', () => { go('dhikr'); later(openLib, 300); }],
+  ['tasbih', 'Pick a count and finish it', 'Try 11, 100 or ∞, or type your own. Keyboard: Space.', () => go('dhikr')],
+  ['qset', 'Read the Qur\'an your way', 'Open Al-Fātiḥah and tap Aa: translation only, word by word, memorise.', () => { go('quran'); later(openReader, 250); }],
+  ['friday', 'Turn on Jumuʿah', 'Set Day to Friday on the left. A checklist, salawat and Al-Kahf appear.', () => { $('#day-seg [data-v=friday]').click(); go('today'); }],
   ['qibla', 'Find the Qibla', 'Drag the compass until the Kaaba is at the top.', () => openSheet()],
   ['sky', 'Tap a star in Your sky', 'Every khutbah you hear adds one.', () => go('you')],
 ];
@@ -1342,13 +1579,8 @@ $('#save-reflect').onclick = (e) => {
 const SURAHS = [[1, 'Al-Fātiḥah', 'The Opening', 7, 'الفاتحة'], [2, 'Al-Baqarah', 'The Cow', 286, 'البقرة'], [3, 'Āl ʿImrān', 'Family of Imran', 200, 'آل عمران'], [18, 'Al-Kahf', 'The Cave', 110, 'الكهف'],
   [36, 'Yā-Sīn', 'Ya Sin', 83, 'يس'], [55, 'Ar-Raḥmān', 'The Most Merciful', 78, 'الرحمن'], [56, 'Al-Wāqiʿah', 'The Inevitable', 96, 'الواقعة'], [67, 'Al-Mulk', 'The Sovereignty', 30, 'الملك'],
   [112, 'Al-Ikhlāṣ', 'Sincerity', 4, 'الإخلاص'], [113, 'Al-Falaq', 'The Daybreak', 5, 'الفلق'], [114, 'An-Nās', 'Mankind', 6, 'الناس']];
-function renderList(q = '') {
-  q = q.trim().toLowerCase();
-  $('#slist').innerHTML = SURAHS.filter((s) => !q || (s[1] + ' ' + s[2] + ' ' + s[0]).toLowerCase().includes(q)).map((s, i) => `<li style="animation-delay:${i * 35}ms"><button type="button" class="press" data-n="${s[0]}"><span class="num">${s[0]}</span><span class="nm"><b>${s[1]}</b><small>${s[2]} · ${s[3]} verses</small></span><span class="an" lang="ar">${s[4]}</span></button></li>`).join('');
-}
-renderList();
 $('#q-search').addEventListener('input', (e) => renderList(e.target.value));
-$('#slist').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.n === '1') openReader(); else toast('This prototype includes Al-Fātiḥah only'); });
+$('#slist').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.bmv != null) { const i = +b.dataset.bmv; openReader(); later(() => { const vb = $(`#verses .vb[data-v="${i}"]`); $('#s-reader').scrollTo({ top: vb.offsetTop - 110, behavior: reduced() ? 'auto' : 'smooth' }); vb.classList.remove('flash'); void vb.offsetWidth; vb.classList.add('flash'); }, 450); return; } if (b.dataset.juz) return toast(`Juz ${b.dataset.juz} opens in the full app`); if (b.dataset.n === '1') openReader(); else toast('This prototype includes Al-Fātiḥah only'); });
 
 const FAT = [
   [['بِسْمِ', 'bismi', 'In the name'], ['ٱللَّهِ', 'allāhi', 'of Allah'], ['ٱلرَّحْمَٰنِ', 'ar-raḥmāni', 'the Entirely Merciful'], ['ٱلرَّحِيمِ', 'ar-raḥīmi', 'the Especially Merciful']],
@@ -1361,8 +1593,62 @@ const FAT = [
 ];
 const FAT_EN = ['In the name of Allah, the Entirely Merciful, the Especially Merciful.', '[All] praise is [due] to Allah, Lord of the worlds.', 'The Entirely Merciful, the Especially Merciful,', 'Sovereign of the Day of Recompense.', 'It is You we worship and You we ask for help.', 'Guide us to the straight path,', 'The path of those upon whom You have bestowed favor, not of those who have evoked [Your] anger or of those who are astray.'];
 const AD = '٠١٢٣٤٥٦٧٨٩';
-$('#verses').innerHTML = FAT.map((ws, v) => `<div class="vb" data-v="${v}"><p class="qa" lang="ar">${ws.map((w, j) => `<span class="qw" data-v="${v}" data-j="${j}" tabindex="0">${w[0]}</span>`).join(' ')} <span class="mk">۝${AD[v + 1]}</span></p><p class="qe"><b>${v + 1}</b>${FAT_EN[v]}</p></div>`).join('');
-const allWords = $$('.qw');
+/* ── Reader: read your way ── */
+const R = { view: 'both', wbw: false, tl: false, memo: false, rep: 1, size: 1, bm: new Set(), tab: 'surah' };
+let allWords = [];
+function renderVerses() {
+  closePopSafe();
+  const v = $('#verses'); v.className = `vmode-${R.view}${R.wbw ? ' wbw' : ''}${R.memo ? ' memo' : ''}`;
+  v.innerHTML = FAT.map((ws, i) => `<div class="vb${R.bm.has(i) ? ' bm' : ''}" data-v="${i}"><button class="bmk" type="button" data-bm="${i}" aria-label="Bookmark verse ${i + 1}" aria-pressed="${R.bm.has(i)}"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><p class="qa" lang="ar">${ws.map((w, j) => `<span class="qw" data-v="${i}" data-j="${j}" tabindex="0"><span class="qwa">${w[0]}</span><span class="qwm">${w[2]}</span></span>`).join(' ')} <span class="mk">۝${AD[i + 1]}</span></p>${R.tl ? `<p class="qtl">${ws.map((w) => w[1]).join(' ')}</p>` : ''}<p class="qe"><b>${i + 1}</b>${FAT_EN[i]}</p></div>`).join('');
+  allWords = $$('.qw', v); phone.style.setProperty('--qs', R.size);
+  $('.r-title small').textContent = R.memo ? 'Memorise: tap a word to reveal it' : R.view === 'tr' ? 'Translation: Sahih International' : 'Tap any word for its meaning';
+}
+function closePopSafe() { try { closePop(); } catch (e) { /* first render, before the popover code has run */ } }
+function toggleBm(i) {
+  const on = !R.bm.has(i); if (on) R.bm.add(i); else R.bm.delete(i);
+  const vb = $(`#verses .vb[data-v="${i}"]`); vb.classList.toggle('bm', on); vb.querySelector('.bmk').setAttribute('aria-pressed', on);
+  toast(on ? `Saved Al-Fātiḥah 1:${i + 1}` : 'Bookmark removed'); if (on) { ping(); buzz(8); } if (R.tab === 'saved') renderList($('#q-search').value);
+}
+function setSeg(id, v) { $$(`#${id} button`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === String(v))); }
+$('#r-set').onclick = () => { const p = $('#rset'), on = p.hidden; p.hidden = !on; $('#r-set').setAttribute('aria-expanded', on); if (on) mark('qset'); };
+$('#rs-view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; R.view = b.dataset.v; setSeg('rs-view', R.view); if (playT) stopPlay(); renderVerses(); mark('qset'); });
+$('#rs-rep').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; R.rep = +b.dataset.v; setSeg('rs-rep', R.rep); });
+[['rs-wbw', 'wbw'], ['rs-tl', 'tl'], ['rs-memo', 'memo']].forEach(([id, k]) => { $('#' + id).onclick = () => { R[k] = !R[k]; $('#' + id).setAttribute('aria-checked', R[k]); renderVerses(); mark('qset'); }; });
+$('#rs-up').onclick = () => { R.size = Math.min(1.5, +(R.size + 0.1).toFixed(2)); phone.style.setProperty('--qs', R.size); };
+$('#rs-dn').onclick = () => { R.size = Math.max(0.8, +(R.size - 0.1).toFixed(2)); phone.style.setProperty('--qs', R.size); };
+
+/* ── Qur'an list: Surah, Juz, Saved, and the sunnah readings ── */
+const JUZ = ['Alif Lām Mīm', 'Sayaqūl', 'Tilka ar-Rusul', 'Lan Tanālū', 'Wal-Muḥṣanāt', 'Lā Yuḥibbullāh', 'Wa Idhā Samiʿū', 'Wa Law Annanā', 'Qāl al-Malaʾ', 'Waʿlamū', 'Yaʿtadhirūn', 'Wa Mā Min Dābbah', 'Wa Mā Ubarriʾu', 'Rubamā', 'Subḥān alladhī', 'Qāl Alam', 'Iqtaraba', 'Qad Aflaḥa', 'Wa Qāl alladhīna', 'Amman Khalaq', 'Utlu Mā Ūḥiya', 'Wa Man Yaqnut', 'Wa Mā Liya', 'Fa Man Aẓlam', 'Ilayhi Yuraddu', 'Ḥā Mīm', 'Qāla Fa Mā Khaṭbukum', 'Qad Samiʿallāh', 'Tabārak alladhī', 'ʿAmma'];
+const SUNNAH = [
+  { when: 'Every Friday', s: 'Al-Kahf', why: 'A light for you between the two Fridays.', src: 'al-Ḥākim; graded authentic by al-Albānī', fri: true },
+  { when: 'Every night', s: 'Al-Mulk', why: 'It interceded for its reader until he was forgiven.', src: 'Tirmidhi 2891' },
+  { when: 'At night', s: 'Last two verses of Al-Baqarah', why: 'Enough for whoever recites them at night.', src: 'Bukhari 5009' },
+  { when: 'After each salah', s: 'Āyat al-Kursī', why: 'Nothing but death stands between its reader and Paradise.', src: 'an-Nasāʾī, al-Kubrā 9928' },
+  { when: 'Any time', s: 'Al-Ikhlāṣ', why: 'Equal to a third of the Qur\'an.', src: 'Bukhari 5015' },
+];
+function renderSunnah() {
+  const fri = isFriday(), list = fri ? SUNNAH : [...SUNNAH.slice(1), SUNNAH[0]];
+  $('#sunnah').innerHTML = list.map((x) => `<button type="button" class="sun-c press${x.fri && fri ? ' now' : ''}" data-s="${x.s}"><span class="sw">${x.fri && fri ? 'Today · Jumuʿah' : x.when}</span><b>${x.s}</b><small>${x.why}</small><small class="src">${x.src}</small></button>`).join('');
+}
+function renderList(q = '') {
+  q = q.trim().toLowerCase(); const l = $('#slist'); setSeg('qtabs', R.tab);
+  $('#q-search').placeholder = R.tab === 'juz' ? 'Search juz' : R.tab === 'saved' ? 'Search saved verses' : 'Search surahs';
+  if (R.tab === 'juz') {
+    l.innerHTML = JUZ.map((n, i) => [i + 1, n]).filter(([i, n]) => !q || (n + ' ' + i).toLowerCase().includes(q)).map(([i, n], k) => `<li style="animation-delay:${Math.min(k, 12) * 30}ms"><button type="button" class="press" data-juz="${i}"><span class="num">${i}</span><span class="nm"><b>Juz ${i}</b><small>${n}</small></span></button></li>`).join('');
+    return;
+  }
+  if (R.tab === 'saved') {
+    const items = [...R.bm].sort((a, b) => a - b);
+    l.innerHTML = items.length ? items.map((i, k) => `<li style="animation-delay:${k * 35}ms"><button type="button" class="press" data-bmv="${i}"><span class="num">${i + 1}</span><span class="nm"><b>Al-Fātiḥah 1:${i + 1}</b><small>${FAT_EN[i]}</small></span></button></li>`).join('')
+      : '<li class="empty">Nothing saved yet. Open a surah and tap the bookmark beside any verse.</li>';
+    return;
+  }
+  l.innerHTML = SURAHS.filter((s) => !q || (s[1] + ' ' + s[2] + ' ' + s[0]).toLowerCase().includes(q)).map((s, i) => `<li style="animation-delay:${i * 35}ms"><button type="button" class="press" data-n="${s[0]}"><span class="num">${s[0]}</span><span class="nm"><b>${s[1]}</b><small>${s[2]} · ${s[3]} verses</small></span><span class="an" lang="ar">${s[4]}</span></button></li>`).join('');
+}
+$('#qtabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; R.tab = b.dataset.v; renderList($('#q-search').value); tock(); });
+$('#sunnah').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) toast(`${b.dataset.s} opens in the full app`); });
+renderSunnah(); renderList(); renderVerses();
+
 function openReader() {
   if (S.tab !== 'quran') go('quran');
   S.reader = true; $('#s-quran').classList.add('under'); const r = $('#s-reader'); r.inert = false; r.scrollTop = 0; r.classList.add('on'); showNotes('reader');
@@ -1383,70 +1669,183 @@ function showPop(w) {
   p.style.left = left + 'px'; p.style.top = (wr.top - hr.top - ph - 10) + 'px'; p.style.setProperty('--ax', (wr.left - hr.left + wr.width / 2 - left) + 'px');
   popEl = p; mark('word');
 }
-$('#verses').addEventListener('click', (e) => { const w = e.target.closest('.qw'); if (!w) return closePop(); e.stopPropagation(); if (playT) stopPlay(); allWords.forEach((x) => x.classList.toggle('on', x === w)); showPop(w); });
+$('#verses').addEventListener('click', (e) => { const bm = e.target.closest('.bmk'); if (bm) { e.stopPropagation(); toggleBm(+bm.dataset.bm); return; } const w = e.target.closest('.qw'); if (!w) return closePop(); e.stopPropagation(); if (R.memo && !w.classList.contains('rev')) { w.classList.add('rev'); tock(); return; } if (playT) stopPlay(); allWords.forEach((x) => x.classList.toggle('on', x === w)); showPop(w); });
 $('#verses').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('qw')) { e.preventDefault(); e.target.click(); } });
 $('#s-reader').addEventListener('click', (e) => { if (!e.target.closest('.qw')) { closePop(); } });
-let playT = 0, playI = 0;
+let playT = 0, playI = 0, playRep = 1;
 function stopPlay() { clearTimeout(playT); playT = 0; $('#r-play-t').textContent = 'Play'; $('#r-play-ic').innerHTML = '<path d="M7 4.5v15l13-7.5z"/>'; }
+function clearPlay() { allWords.forEach((x) => x.classList.remove('on')); $$('#verses .vb').forEach((x) => x.classList.remove('playing')); }
 function playStep() {
-  allWords.forEach((x, k) => x.classList.toggle('on', k === playI));
+  const w = allWords[playI];
+  if (!w) { stopPlay(); clearPlay(); playI = 0; playRep = 1; mark('word'); return; }
+  const v = +w.dataset.v, len = FAT[v].length, vb = w.closest('.vb'), sc = $('#s-reader'), top = vb.offsetTop - 120;
+  $$('#verses .vb').forEach((x) => x.classList.toggle('playing', x === vb));
+  if (R.view !== 'tr') allWords.forEach((x, k) => x.classList.toggle('on', k === playI));
   $('#r-prog').style.width = ((playI + 1) / allWords.length * 100) + '%';
-  const w = allWords[playI]; if (!w) { stopPlay(); allWords.forEach((x) => x.classList.remove('on')); playI = 0; mark('word'); return; }
-  const vb = w.closest('.vb'), sc = $('#s-reader'), top = vb.offsetTop - 120;
   if (Math.abs(sc.scrollTop - top) > 60) sc.scrollTo({ top, behavior: reduced() ? 'auto' : 'smooth' });
-  const last = +w.dataset.j === FAT[+w.dataset.v].length - 1;
+  if (R.view === 'tr') { if (playRep < R.rep) { playRep++; playT = later(playStep, len * 520 + 400); } else { playRep = 1; playI += len; playT = later(playStep, len * 520 + 700); } return; }
+  const last = +w.dataset.j === len - 1;
+  if (last && playRep < R.rep) { playRep++; playI = allWords.indexOf(allWords.find((x) => +x.dataset.v === v)); playT = later(playStep, 1300); return; }
+  if (last) playRep = 1;
   playI++; playT = later(playStep, last ? 1300 : 620);
 }
 $('#r-play').onclick = () => {
-  closePop();
+  closePop(); $('#rset').hidden = true;
   if (playT) return stopPlay();
   if (playI >= allWords.length) playI = 0;
   $('#r-play-t').textContent = 'Pause'; $('#r-play-ic').innerHTML = '<rect x="6" y="5" width="4" height="14" rx="1.5"/><rect x="14" y="5" width="4" height="14" rx="1.5"/>';
   playStep();
 };
 
-/* ── Tasbih ── */
-const DH = [['سُبْحَانَ ٱللَّهِ', 'SubḥānAllāh', 'Glory be to Allah', 33], ['ٱلْحَمْدُ لِلَّهِ', 'Alḥamdulillāh', 'All praise is for Allah', 33], ['ٱللَّهُ أَكْبَرُ', 'Allāhu Akbar', 'Allah is the Greatest', 34]];
-const D = { stage: 0, n: 0, total: 0, rot: 0, busy: false };
-const setD = roller($('#dcount'), 2);
+/* ── Tasbih: a library of authentic dhikr by occasion, any count you choose ── */
+const TAHLIL = { ar: 'لَا إِلَٰهَ إِلَّا ٱللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ ٱلْمُلْكُ وَلَهُ ٱلْحَمْدُ وَهُوَ عَلَىٰ كُلِّ شَيْءٍ قَدِيرٌ', tl: 'Lā ilāha illallāhu waḥdahū lā sharīka lah, lahul-mulku wa lahul-ḥamdu wa huwa ʿalā kulli shayʾin qadīr', en: 'None has the right to be worshipped but Allah alone, without partner. His is the dominion and the praise, and He has power over all things.' };
+const SUB = { ar: 'سُبْحَانَ ٱللَّهِ', tl: 'SubḥānAllāh', en: 'Glory be to Allah' }, HAM = { ar: 'ٱلْحَمْدُ لِلَّهِ', tl: 'Alḥamdulillāh', en: 'All praise is for Allah' }, KAB = { ar: 'ٱللَّهُ أَكْبَرُ', tl: 'Allāhu Akbar', en: 'Allah is the Greatest' };
+const DHIKR = [
+  { id: 'salah', occ: ['salah'], name: 'After every salah', steps: [{ ...SUB, n: 33 }, { ...HAM, n: 33 }, { ...KAB, n: 33 }, { ...TAHLIL, n: 1 }],
+    virtue: 'Whoever says this after every prayer has his sins forgiven, even if they are like the foam of the sea.', src: 'Muslim 597' },
+  { id: 'bedtime', occ: ['sleep'], name: 'Tasbih of Fāṭimah', steps: [{ ...SUB, n: 33 }, { ...HAM, n: 33 }, { ...KAB, n: 34 }],
+    virtue: 'Taught to Fāṭimah and ʿAlī at bedtime as better for them than a servant.', src: 'Bukhari 3705' },
+  { id: 'salawat-ummi', occ: ['friday'], name: 'Salawat on the Prophet ﷺ', ar: 'اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ النَّبِيِّ الْأُمِّيِّ وَعَلَىٰ آلِهِ وَسَلِّمْ تَسْلِيمًا', tl: 'Allāhumma ṣalli ʿalā Muḥammadin-in-nabiyyil-ummiyyi wa ʿalā ālihī wa sallim taslīmā', en: 'O Allah, send blessings upon Muhammad, the unlettered Prophet, and upon his family, and grant them abundant peace.', n: 80,
+    when: 'Friday, after Asr', virtue: '"Send abundant salawat upon me on Friday, for your salawat are shown to me."', src: 'The virtue: Abu Dawud 1047. Reciting this wording 80 times after Asr is a common practice; the narration for it is graded weak by many scholars.' },
+  { id: 'salawat-ibrahim', occ: ['friday', 'any'], name: 'Salawat Ibrāhīmiyyah', ar: 'اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا صَلَّيْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ، اللَّهُمَّ بَارِكْ عَلَىٰ مُحَمَّدٍ وَعَلَىٰ آلِ مُحَمَّدٍ كَمَا بَارَكْتَ عَلَىٰ إِبْرَاهِيمَ وَعَلَىٰ آلِ إِبْرَاهِيمَ إِنَّكَ حَمِيدٌ مَجِيدٌ',
+    tl: 'Allāhumma ṣalli ʿalā Muḥammadin wa ʿalā āli Muḥammad, kamā ṣallayta ʿalā Ibrāhīma wa ʿalā āli Ibrāhīm, innaka Ḥamīdun Majīd. Allāhumma bārik ʿalā Muḥammadin wa ʿalā āli Muḥammad, kamā bārakta ʿalā Ibrāhīma wa ʿalā āli Ibrāhīm, innaka Ḥamīdun Majīd',
+    en: 'O Allah, send blessings upon Muhammad and his family as You sent blessings upon Ibrāhīm and his family; You are Praiseworthy, Glorious. O Allah, bless Muhammad and his family as You blessed Ibrāhīm and his family; You are Praiseworthy, Glorious.', n: 10,
+    virtue: 'Whoever sends one salawat upon me, Allah sends ten upon him.', src: 'Wording: Bukhari 3370. Virtue: Muslim 408.' },
+  { id: 'salawat', occ: ['friday', 'any'], name: 'Short salawat', ar: 'اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَىٰ نَبِيِّنَا مُحَمَّدٍ', tl: 'Allāhumma ṣalli wa sallim ʿalā nabiyyinā Muḥammad', en: 'O Allah, send blessings and peace upon our Prophet Muhammad.', n: 100,
+    virtue: 'Whoever sends one salawat upon me, Allah sends ten upon him.', src: 'Muslim 408' },
+  { id: 'sayyid', occ: ['morning', 'evening'], name: 'Sayyid al-Istighfār', ar: 'اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لَا يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ',
+    tl: 'Allāhumma anta rabbī lā ilāha illā ant, khalaqtanī wa ana ʿabduk, wa ana ʿalā ʿahdika wa waʿdika mastaṭaʿt, aʿūdhu bika min sharri mā ṣanaʿt, abūʾu laka bi-niʿmatika ʿalayya, wa abūʾu bi-dhanbī faghfir lī, fa-innahū lā yaghfirudh-dhunūba illā ant',
+    en: 'O Allah, You are my Lord; none has the right to be worshipped but You. You created me and I am Your servant, and I keep Your covenant as best I can. I seek refuge in You from the evil I have done. I acknowledge Your favour upon me and I acknowledge my sin, so forgive me, for none forgives sins but You.', n: 1,
+    virtue: 'Whoever says it with conviction in the day and dies before evening is of the people of Paradise, and the same at night.', src: 'Bukhari 6306' },
+  { id: 'protect', occ: ['morning', 'evening'], name: 'Protection, three times', ar: 'بِسْمِ ٱللَّهِ ٱلَّذِي لَا يَضُرُّ مَعَ ٱسْمِهِ شَيْءٌ فِي ٱلْأَرْضِ وَلَا فِي ٱلسَّمَاءِ وَهُوَ ٱلسَّمِيعُ ٱلْعَلِيمُ', tl: 'Bismillāhil-ladhī lā yaḍurru maʿasmihī shayʾun fil-arḍi wa lā fis-samāʾi wa huwas-samīʿul-ʿalīm', en: 'In the name of Allah, with whose name nothing on earth or in heaven can cause harm, and He is the All-Hearing, the All-Knowing.', n: 3,
+    virtue: 'Whoever says it three times morning and evening, nothing will harm him.', src: 'Abu Dawud 5088, Tirmidhi 3388' },
+  { id: 'subhan-bihamdihi', occ: ['morning', 'evening', 'any'], name: 'SubḥānAllāhi wa biḥamdihī', ar: 'سُبْحَانَ ٱللَّهِ وَبِحَمْدِهِ', tl: 'SubḥānAllāhi wa biḥamdihī', en: 'Glory be to Allah and praise be to Him.', n: 100,
+    virtue: 'Whoever says it 100 times a day has his sins wiped away, even if they are like the foam of the sea.', src: 'Bukhari 6405, Muslim 2691' },
+  { id: 'tahlil', occ: ['morning', 'any'], name: 'Lā ilāha illallāh, 100 times', ...TAHLIL, n: 100,
+    virtue: 'Like freeing ten slaves; 100 good deeds written, 100 sins erased, and protection from Shayṭān until evening.', src: 'Bukhari 3293, Muslim 2691' },
+  { id: 'two-words', occ: ['any'], name: 'Two light words', ar: 'سُبْحَانَ ٱللَّهِ وَبِحَمْدِهِ، سُبْحَانَ ٱللَّهِ ٱلْعَظِيمِ', tl: 'SubḥānAllāhi wa biḥamdihī, SubḥānAllāhil-ʿAẓīm', en: 'Glory be to Allah and praise be to Him; glory be to Allah, the Magnificent.', n: 33,
+    virtue: 'Light on the tongue, heavy on the scale, beloved to the Most Merciful.', src: 'Bukhari 6406, Muslim 2694' },
+  { id: 'istighfar', occ: ['any', 'hard'], name: 'Astaghfirullāh', ar: 'أَسْتَغْفِرُ ٱللَّهَ وَأَتُوبُ إِلَيْهِ', tl: 'Astaghfirullāha wa atūbu ilayh', en: 'I seek Allah\'s forgiveness and turn to Him.', n: 100,
+    virtue: 'The Prophet ﷺ turned to Allah in repentance a hundred times a day.', src: 'Muslim 2702; Bukhari 6307' },
+  { id: 'hawqala', occ: ['any', 'hard'], name: 'Lā ḥawla wa lā quwwata', ar: 'لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِٱللَّهِ', tl: 'Lā ḥawla wa lā quwwata illā billāh', en: 'There is no power and no strength except with Allah.', n: 33,
+    virtue: 'A treasure from the treasures of Paradise.', src: 'Bukhari 4205, Muslim 2704' },
+  { id: 'yunus', occ: ['hard'], name: 'Dua of Yūnus', ar: 'لَا إِلَٰهَ إِلَّا أَنتَ سُبْحَانَكَ إِنِّي كُنتُ مِنَ ٱلظَّالِمِينَ', tl: 'Lā ilāha illā anta subḥānaka innī kuntu minaẓ-ẓālimīn', en: 'There is no deity except You; exalted are You. Indeed, I have been of the wrongdoers.', n: 33,
+    virtue: 'No Muslim calls upon Allah with it for anything except that He answers him. There is no fixed number.', src: 'Al-Anbiyāʾ 21:87; Tirmidhi 3505' },
+  { id: 'hasbunallah', occ: ['hard'], name: 'Ḥasbunallāh', ar: 'حَسْبُنَا ٱللَّهُ وَنِعْمَ ٱلْوَكِيلُ', tl: 'Ḥasbunallāhu wa niʿmal-wakīl', en: 'Sufficient for us is Allah, and He is the best Disposer of affairs.', n: 33,
+    virtue: 'Said by Ibrāhīm when he was thrown into the fire.', src: 'Āl ʿImrān 3:173; Bukhari 4563' },
+  { id: 'afw', occ: ['ramadan'], name: 'The last ten nights', ar: 'اللَّهُمَّ إِنَّكَ عَفُوٌّ تُحِبُّ ٱلْعَفْوَ فَٱعْفُ عَنِّي', tl: 'Allāhumma innaka ʿafuwwun tuḥibbul-ʿafwa faʿfu ʿannī', en: 'O Allah, You are Pardoning and love to pardon, so pardon me.', n: 100,
+    virtue: 'Taught to ʿĀʾishah for the night of Laylat al-Qadr.', src: 'Tirmidhi 3513' },
+  { id: 'takbir', occ: ['dhulhijjah'], name: 'Takbīr of the ten days', ar: 'ٱللَّهُ أَكْبَرُ ٱللَّهُ أَكْبَرُ لَا إِلَٰهَ إِلَّا ٱللَّهُ وَٱللَّهُ أَكْبَرُ ٱللَّهُ أَكْبَرُ وَلِلَّهِ ٱلْحَمْدُ', tl: 'Allāhu akbar, Allāhu akbar, lā ilāha illallāh, wallāhu akbar, Allāhu akbar wa lillāhil-ḥamd', en: 'Allah is the Greatest, Allah is the Greatest; none has the right to be worshipped but Allah; Allah is the Greatest, Allah is the Greatest, and all praise is for Allah.', n: 33,
+    virtue: 'No days are dearer to Allah for good deeds than these ten.', src: 'Virtue: Bukhari 969. Wording reported from Ibn Masʿūd (Ibn Abī Shaybah).' },
+];
+const OCC = [['now', 'For now'], ['salah', 'After salah'], ['morning', 'Morning'], ['evening', 'Evening'], ['friday', 'Jumuʿah'], ['sleep', 'Before sleep'], ['hard', 'Hard times'], ['any', 'Any time'], ['ramadan', 'Ramadan'], ['dhulhijjah', 'Dhul-Ḥijjah']];
+const COUNTS = [7, 11, 33, 99, 100, 1000, Infinity];
+const D = { item: DHIKR[0], stage: 0, n: 0, total: 0, rot: 0, busy: false, target: null, lib: 'now' };
+const byId = (id) => DHIKR.find((d) => d.id === id);
+const steps = () => D.item.steps || [{ ar: D.item.ar, tl: D.item.tl, en: D.item.en, n: D.item.n }];
+const target = () => (steps().length > 1 ? steps()[D.stage].n : D.target ?? steps()[0].n);
+const lap = () => { const t = target(); return t === Infinity ? 33 : Math.min(t, 33); };
+const occName = (it) => (OCC.find((o) => o[0] === it.occ[0]) || ['', ''])[1];
+
+function numRoller(el, len) {
+  el.innerHTML = ''; const cols = [];
+  for (let i = 0; i < len; i++) { const d = document.createElement('span'); d.className = 'dg'; const c = document.createElement('span'); c.className = 'col'; c.innerHTML = '0123456789'.split('').map((n) => `<span>${n}</span>`).join(''); d.appendChild(c); el.appendChild(d); cols.push(c); }
+  el.style.fontSize = len >= 4 ? '46px' : len === 3 ? '56px' : '';
+  return (n) => { const s = String(n).padStart(len, '0').slice(-len), sig = String(n).length; s.split('').forEach((ch, i) => { cols[i].style.transform = `translateY(-${(+ch) * 10}%)`; cols[i].parentNode.classList.toggle('lz', i < len - sig && len > 2); }); };
+}
+let setD = () => {}, dLen = 0;
+function setupCounter() { const t = target(), len = t === Infinity ? 4 : Math.max(2, String(t).length); if (len !== dLen) { dLen = len; setD = numRoller($('#dcount'), len); } setD(D.n); }
 function drawBeads() {
-  const N = DH[D.stage][3], g = $('#beads'); let s = '';
-  for (let i = 0; i < N; i++) { const a = (-90 + i * 360 / N) * Math.PI / 180; s += `<circle class="bead${i < D.n ? ' c' : ''}" cx="${150 + 128 * Math.cos(a)}" cy="${150 + 128 * Math.sin(a)}" r="${i === D.n ? 9 : 7}"/>`; }
-  g.innerHTML = s;
+  const N = lap(), g = $('#beads'); let s = '';
+  for (let i = 0; i < N; i++) { const a = (-90 + i * 360 / N) * Math.PI / 180; s += `<circle class="bead" cx="${(150 + 128 * Math.cos(a)).toFixed(1)}" cy="${(150 + 128 * Math.sin(a)).toFixed(1)}" r="7"/>`; }
+  g.innerHTML = s; g.style.transition = 'none'; g.style.transform = `rotate(${D.rot}deg)`; void g.getBoundingClientRect(); g.style.transition = ''; fillBeads();
+}
+function fillBeads() { const N = lap(), f = D.n === 0 ? 0 : (D.n % N) || N, cur = D.n % N; $$('#beads .bead').forEach((b, i) => { b.classList.toggle('c', i < f && !(f === N && D.n < target() && false)); b.setAttribute('r', i === cur && D.n < target() ? 9 : 7); }); }
+function roundText() {
+  const t = target(), N = lap(), r = Math.floor(Math.max(0, D.n - 1) / N) + 1;
+  $('#dof').textContent = t === Infinity ? `no limit · round ${Math.floor(D.n / N) + 1}` : t > N ? `of ${t} · round ${Math.min(r, Math.ceil(t / N))} of ${Math.ceil(t / N)}` : `of ${t}`;
 }
 function drawPhrase(anim) {
-  const [ar, tl, mn, N] = DH[D.stage], ph = $('#phrase');
-  const fill = () => { ph.innerHTML = `<div class="pa" lang="ar">${ar}</div><div class="pt">${tl}</div><div class="pm">${mn}</div>`; $('#dof').textContent = `of ${N}`; };
-  if (!anim) return fill();
-  ph.classList.add('swap'); later(() => { fill(); ph.classList.remove('swap'); }, 260);
-  $$('#stages i').forEach((i, k) => { i.className = k < D.stage ? 'done' : k === D.stage ? 'now' : ''; });
+  const st = steps()[D.stage], ph = $('#phrase'), long = st.ar.length > 60;
+  const fill = () => { ph.innerHTML = `<div class="pa${long ? ' long' : ''}" lang="ar">${st.ar}</div><div class="pt">${st.tl}</div><div class="pm">${st.en}</div>`; };
+  if (!anim) fill(); else { ph.classList.add('swap'); later(() => { fill(); ph.classList.remove('swap'); }, 260); }
+  const n = steps().length; $('#stages').innerHTML = n > 1 ? steps().map((_, k) => `<i class="${k < D.stage ? 'done' : k === D.stage ? 'now' : ''}"></i>`).join('') : '';
 }
+function drawHead() {
+  const it = D.item; $('#dh-name').textContent = it.name; $('#dh-occ').textContent = it.when || occName(it);
+  $('#why-t').textContent = it.virtue; $('#why-s').textContent = it.src;
+  const seq = steps().length > 1, cs = $('#counts'); cs.classList.toggle('locked', seq);
+  cs.innerHTML = COUNTS.map((c) => `<button type="button" data-c="${c}" aria-pressed="${!seq && c === target()}">${c === Infinity ? '∞' : c}</button>`).join('') + `<label class="cust">Custom<input id="d-cust" type="number" min="1" max="9999" inputmode="numeric" aria-label="Custom count" value="${!seq && !COUNTS.includes(target()) ? target() : ''}"></label>`;
+  $('#count-note').textContent = seq ? `Counts follow the sunnah: ${steps().map((s) => s.n).join(' · ')}` : D.target != null && D.target !== steps()[0].n ? `Recommended: ${steps()[0].n}` : `Recommended: ${steps()[0].n}${it.when ? ' · ' + it.when : ''}`;
+  $('#dh-fri').hidden = !isFriday() || it.occ.includes('friday');
+}
+function resetCount() { D.stage = 0; D.n = 0; D.rot = 0; D.busy = false; trail(0); drawBeads(); setupCounter(); roundText(); }
+function loadDhikr(id, anim = true) { D.item = byId(id) || DHIKR[0]; D.target = null; resetCount(); drawPhrase(anim); drawHead(); }
 function countOne() {
   if (D.busy) return;
-  const N = DH[D.stage][3]; D.n++; D.total++; buzz(8); tock();
+  const t = target(), N = lap(); D.n++; D.total++; buzz(8); tock();
   const rp = $('#ripple'); rp.classList.remove('go'); void rp.offsetWidth; rp.classList.add('go');
-  D.rot -= 360 / N; $('#beads').style.transform = `rotate(${D.rot}deg)`;
-  const beads = $$('#beads .bead'); if (beads[D.n - 1]) { beads[D.n - 1].classList.add('c'); beads[D.n - 1].setAttribute('r', 7); } if (beads[D.n]) beads[D.n].setAttribute('r', 9);
-  setD(String(D.n % 100).padStart(2, '0')); $('#d-total').textContent = `${D.total} today`; trail(D.n / N);
-  if (D.n >= N) {
-    D.busy = true; buzz([20, 60, 30]); bloom(); bell(D.stage === 2 ? 523 : 784, 0.16, 3.4); if (D.stage === 2) bell(784, 0.1, 3.4, 0.35); if (D.stage === 0) mark('tasbih');
+  D.rot -= 360 / N; $('#beads').style.transform = `rotate(${D.rot}deg)`; fillBeads(); setupCounter(); roundText();
+  $('#d-total').textContent = `${D.total} today`; trail(t === Infinity ? ((D.n % N) || N) / N : D.n / t);
+  if (D.n >= t) {
+    D.busy = true; buzz([20, 60, 30]); bloom(true); mark('tasbih');
+    const last = D.stage >= steps().length - 1; bell(last ? 523 : 784, 0.16, 3.4); if (last) bell(784, 0.1, 3.4, 0.35);
     later(() => {
-      D.stage = (D.stage + 1) % 3; D.n = 0; D.rot = 0; const g = $('#beads'); g.style.transition = 'none'; g.style.transform = 'rotate(0deg)'; void g.getBoundingClientRect(); g.style.transition = '';
-      drawBeads(); drawPhrase(true); setD('00'); trail(0); D.busy = false;
-      if (D.stage === 0) toast('Tasbih complete. May Allah accept it.');
-    }, 900);
-  }
+      if (!last) { D.stage++; D.n = 0; D.rot = 0; trail(0); drawBeads(); drawPhrase(true); setupCounter(); roundText(); D.busy = false; return; }
+      toast(steps().length > 1 ? 'Complete. May Allah accept it.' : `${t} done. May Allah accept it.`); resetCount(); drawPhrase(true); drawHead();
+    }, 1000);
+  } else if (D.n % N === 0) { bloom(false); bell(1046, 0.05, 1.6); buzz([12, 40, 12]); later(fillBeads, 450); }
 }
-function bloom() {
+function bloom(big) {
   const rp = $('#ringpad'); rp.classList.remove('bloom'); void rp.offsetWidth; rp.classList.add('bloom');
-  if (reduced()) return; const b = $('#burst'); b.innerHTML = '';
+  if (reduced() || !big) return; const b = $('#burst'); b.innerHTML = '';
   for (let i = 0; i < 16; i++) { const d = document.createElement('i'), a = i / 16 * Math.PI * 2, r = 130 + Math.random() * 40; b.appendChild(d);
     d.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px, ${Math.sin(a) * r}px) scale(0)`, opacity: 0 }], { duration: 900 * M, easing: 'cubic-bezier(.05,.7,.1,1)' }).onfinish = () => d.remove(); }
 }
 $('#ringpad').addEventListener('click', countOne);
 $('#ringpad').addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); countOne(); } });
-$('#d-reset').onclick = () => { D.stage = 0; D.n = 0; D.rot = 0; $('#beads').style.transform = 'rotate(0deg)'; drawBeads(); drawPhrase(true); setD('00'); trail(0); };
-drawBeads(); drawPhrase(false); setD('00');
+$('#d-reset').onclick = () => { resetCount(); drawPhrase(true); };
+$('#counts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; D.target = b.dataset.c === 'Infinity' ? Infinity : +b.dataset.c; resetCount(); drawHead(); tock(); });
+$('#counts').addEventListener('change', (e) => { if (e.target.id !== 'd-cust') return; const v = Math.max(1, Math.min(9999, Math.round(+e.target.value || 0))); if (!v) return; D.target = v; resetCount(); drawHead(); });
+$('#why-btn').onclick = () => { const w = $('#why'), on = w.hidden; w.hidden = !on; $('#why-btn').setAttribute('aria-expanded', on); };
+$('#dh-fri').onclick = () => { loadDhikr('salawat-ummi'); mark('friday'); };
+
+/* Library sheet */
+function forNow() {
+  const h = S.hour, ids = [];
+  if (isFriday()) ids.push('salawat-ummi', 'salawat-ibrahim', 'salawat');
+  if (h >= 5.7 && h < 12.6) ids.push('sayyid', 'protect', 'subhan-bihamdihi', 'tahlil');
+  else if (h >= 15.7 && h < 19.3) ids.push('sayyid', 'protect', 'subhan-bihamdihi');
+  else if (h >= 19.3 || h < 5.7) ids.push('bedtime', 'istighfar');
+  ids.push('salah', 'two-words');
+  return [...new Set(ids)].map(byId);
+}
+function nowNote() {
+  const h = S.hour, fri = isFriday();
+  if (fri && h >= 15.7 && h < 18) return 'Jumuʿah, after Asr: the hour of acceptance. Make dua before Maghrib, and send salawat.';
+  if (fri) return 'It is Jumuʿah. Send abundant salawat on the Prophet ﷺ today.';
+  if (h >= 5.7 && h < 12.6) return 'Morning remembrance: from Fajr until the sun is high.';
+  if (h >= 15.7 && h < 19.3) return 'Evening remembrance: from Asr into the night.';
+  if (h >= 19.3 || h < 5.7) return 'Before sleep: end the day with the tasbih of Fāṭimah.';
+  return 'After each salah, and any time your heart needs it.';
+}
+function renderLib() {
+  $('#occs').innerHTML = OCC.map(([k, n]) => `<button type="button" data-o="${k}" aria-pressed="${k === D.lib}">${n}</button>`).join('');
+  const items = D.lib === 'now' ? forNow() : DHIKR.filter((d) => d.occ.includes(D.lib));
+  $('#lib-note').textContent = D.lib === 'now' ? nowNote() : D.lib === 'friday' ? 'Ghusl, Al-Kahf, salawat, and dua in the last hour before Maghrib.' : '';
+  $('#lib-list').innerHTML = items.map((d, i) => { const st = d.steps || [d]; const cnt = d.steps ? d.steps.map((s) => s.n).join(' · ') : '×' + d.n;
+    return `<button type="button" class="litem press" style="--i:${i}" data-id="${d.id}" aria-current="${d === D.item}"><span class="li-ar" lang="ar">${st[0].ar}</span><b>${d.name}<span>${cnt}</span></b><small>${d.virtue}</small></button>`; }).join('');
+}
+function openLib() { D.lib = 'now'; renderLib(); $('#scrim').classList.add('on'); const l = $('#lib'); l.classList.add('on'); l.setAttribute('aria-hidden', 'false'); l.inert = false; mark('dhikrlib'); }
+function closeLib() { $('#scrim').classList.remove('on'); const l = $('#lib'); l.classList.remove('on'); l.setAttribute('aria-hidden', 'true'); l.inert = true; }
+$('#lib').inert = true;
+$('#dh-pick').onclick = openLib;
+$('#lib-grab').onclick = closeLib;
+$('#occs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; D.lib = b.dataset.o; renderLib(); tock(); });
+$('#lib-list').addEventListener('click', (e) => { const b = e.target.closest('.litem'); if (!b) return; loadDhikr(b.dataset.id); closeLib(); buzz(8); });
+$('#scrim').addEventListener('click', () => { if ($('#lib').classList.contains('on')) closeLib(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#lib').classList.contains('on')) closeLib(); });
+loadDhikr('salah', false);
 
 /* ── Qibla ── */
 const HOME = { lat: 23.0225, lon: 72.5714 }, KAABA = { lat: 21.4225, lon: 39.8262 };
@@ -1757,46 +2156,133 @@ function moodLine(h) {
     : h < 18 ? 'The day is turning. Asr is a gift.'
     : h < 19.28 ? 'The sun has set. Breathe, and give thanks.'
     : 'Rest well. Your day is in Allah\'s hands.';
-  return new Date().getDay() === 5 && h >= 5.78 && h < 14 ? 'Jumuʿah Mubārak. ' + t : t;
+  return isFriday() && h >= 5.78 && h < 14 ? 'Jumuʿah Mubārak. ' + t : t;
 }
 
 /* ── Light motes for the full-screen moments ── */
 function addMotes(host, n) { for (let i = 0; i < n; i++) { const s = document.createElement('i'); s.className = 'mote'; s.style.left = (Math.random() * 100) + '%'; s.style.animationDelay = (-Math.random() * 9) + 's'; s.style.animationDuration = (8 + Math.random() * 7) + 's'; s.style.setProperty('--sz', (2 + Math.random() * 3).toFixed(1) + 'px'); host.insertBefore(s, host.firstChild); } }
 addMotes($('#heartm'), 14); addMotes($('#closure'), 12);
 
-/* ── How is your heart today? ── */
-const MOODS = {
-  anxious: { for: 'For an anxious heart', ar: 'أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ', en: 'Unquestionably, by the remembrance of Allah hearts are assured.', ref: 'Ar-Raʿd 13:28', c: ['#0F2430', '#24475A', '#6E9C93'] },
-  heavy: { for: 'For a heavy heart', ar: 'لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا', en: 'Allah does not charge a soul except [with that within] its capacity.', ref: 'Al-Baqarah 2:286', c: ['#121729', '#2C3557', '#737AA0'] },
-  grateful: { for: 'For a grateful heart', ar: 'لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ', en: 'If you are grateful, I will surely increase you [in favor].', ref: 'Ibrāhīm 14:7', c: ['#2E1C0C', '#80531F', '#E6BC6E'] },
-  lost: { for: 'For a heart that feels far', ar: 'لَا تَقْنَطُوا۟ مِن رَّحْمَةِ ٱللَّهِ', en: 'Do not despair of the mercy of Allah.', ref: 'Az-Zumar 39:53', c: ['#18122C', '#46315E', '#C08A8F'] },
-  lonely: { for: 'For a lonely heart', ar: 'فَإِنِّى قَرِيبٌ', en: 'Indeed, I am near.', ref: 'Al-Baqarah 2:186', c: ['#0A1524', '#1F3A5A', '#C9A96A'] },
+/* ── How is your heart today? Name it, then a verse, a dua, a step, a breath ── */
+const FAM = {
+  restless: { name: 'Restless', c: ['#0F2430', '#24475A', '#6E9C93'] },
+  heavy: { name: 'Heavy', c: ['#111729', '#2C3557', '#737AA0'] },
+  far: { name: 'Far', c: ['#18122C', '#46315E', '#C08A8F'] },
+  light: { name: 'Light', c: ['#2E1C0C', '#80531F', '#E6BC6E'] },
 };
-const H = { k: null, tok: 0, btok: 0 };
+const MOODS = {
+  anxious: { label: 'Anxious', fam: 'restless', for: 'For an anxious heart', ar: 'أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ', en: 'Unquestionably, by the remembrance of Allah hearts are assured.', ref: 'Ar-Raʿd 13:28',
+    dua: { ar: 'اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ', tl: 'Allāhumma innī aʿūdhu bika minal-hammi wal-ḥazan', en: 'O Allah, I seek refuge in You from worry and grief.', src: 'Opening of a longer dua · Bukhari 6369' },
+    hadith: { en: 'Tie your camel, then put your trust in Allah.', src: 'Tirmidhi 2517' }, step: 'Write down the one thing you can do today. Leave the rest with Allah.' },
+  afraid: { label: 'Afraid', fam: 'restless', for: 'For a frightened heart', ar: 'حَسْبُنَا ٱللَّهُ وَنِعْمَ ٱلْوَكِيلُ', en: 'Sufficient for us is Allah, and [He is] the best Disposer of affairs.', ref: 'Āl ʿImrān 3:173',
+    dua: { ar: 'اللَّهُمَّ اسْتُرْ عَوْرَاتِي وَآمِنْ رَوْعَاتِي', tl: 'Allāhumma-stur ʿawrātī wa āmin rawʿātī', en: 'O Allah, cover my faults and calm my fears.', src: 'From the morning dua · Abu Dawud 5074' },
+    hadith: { en: 'Ibrāhīm said "Ḥasbunallāhu wa niʿmal-wakīl" when he was thrown into the fire.', src: 'Bukhari 4563' }, step: 'Say Ḥasbunallāh slowly, then take the next small right step.' },
+  overwhelmed: { label: 'Overwhelmed', fam: 'restless', support: true, for: 'For a heart with too much on it', ar: 'وَمَن يَتَوَكَّلْ عَلَى ٱللَّهِ فَهُوَ حَسْبُهُۥٓ', en: 'And whoever relies upon Allah, then He is sufficient for him.', ref: 'Aṭ-Ṭalāq 65:3',
+    dua: { ar: 'يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ', tl: 'Yā Ḥayyu yā Qayyūm, bi-raḥmatika astaghīth', en: 'O Ever-Living, O Sustainer of all, by Your mercy I call for help.', src: 'Tirmidhi 3524' },
+    hadith: { en: 'Strive for what benefits you, seek Allah\'s help, and do not give up.', src: 'Muslim 2664' }, step: 'Write down three things on your mind. Choose one. Just one.' },
+  angry: { label: 'Angry', fam: 'restless', for: 'For an angry heart', ar: 'وَٱلْكَٰظِمِينَ ٱلْغَيْظَ وَٱلْعَافِينَ عَنِ ٱلنَّاسِ', en: '…who restrain anger and who pardon the people.', ref: 'Āl ʿImrān 3:134',
+    dua: { ar: 'أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ', tl: 'Aʿūdhu billāhi minash-shayṭānir-rajīm', en: 'I seek refuge in Allah from Satan, the outcast.', src: 'Taught for anger · Bukhari 3282' },
+    hadith: { en: 'The strong one is not the one who overpowers others, but the one who controls himself when angry.', src: 'Bukhari 6114' }, step: 'If you are standing, sit down. If you are sitting, lie down. Stay quiet for a minute.' },
+  sad: { label: 'Sad', fam: 'heavy', for: 'For a sad heart', ar: 'لَا تَحْزَنْ إِنَّ ٱللَّهَ مَعَنَا', en: 'Do not grieve; indeed Allah is with us.', ref: 'At-Tawbah 9:40',
+    dua: { ar: 'إِنَّمَآ أَشْكُوا۟ بَثِّى وَحُزْنِىٓ إِلَى ٱللَّهِ', tl: 'Innamā ashkū baththī wa ḥuznī ilallāh', en: 'I only complain of my suffering and my grief to Allah.', src: 'Words of Yaʿqūb · Yūsuf 12:86' },
+    hadith: { en: 'No worry, grief or hurt befalls a Muslim, even a thorn\'s prick, except that Allah wipes away some of his sins by it.', src: 'Bukhari 5641' }, step: 'It is okay to cry. Tell Allah everything, in your own words.' },
+  grieving: { label: 'Grieving', fam: 'heavy', support: true, for: 'For a grieving heart', ar: 'إِنَّا لِلَّهِ وَإِنَّآ إِلَيْهِ رَٰجِعُونَ', en: 'Indeed we belong to Allah, and indeed to Him we will return.', ref: 'Al-Baqarah 2:156',
+    dua: { ar: 'اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي وَأَخْلِفْ لِي خَيْرًا مِنْهَا', tl: 'Allāhumma\'jurnī fī muṣībatī wa akhlif lī khayran minhā', en: 'O Allah, reward me in my loss and replace it for me with something better.', src: 'Muslim 918' },
+    hadith: { en: 'The eyes shed tears and the heart grieves, but we say only what pleases our Lord.', src: 'Said when his son Ibrāhīm died · Bukhari 1303' }, step: 'Make dua for the one you miss, by name.' },
+  lonely: { label: 'Lonely', fam: 'heavy', support: true, for: 'For a lonely heart', ar: 'وَإِذَا سَأَلَكَ عِبَادِى عَنِّى فَإِنِّى قَرِيبٌ', en: 'And when My servants ask you concerning Me, indeed I am near.', ref: 'Al-Baqarah 2:186',
+    dua: { ar: 'رَبِّ لَا تَذَرْنِى فَرْدًا وَأَنتَ خَيْرُ ٱلْوَٰرِثِينَ', tl: 'Rabbi lā tadharnī fardan wa anta khayrul-wārithīn', en: 'My Lord, do not leave me alone, and You are the best of inheritors.', src: 'Dua of Zakariyyā · Al-Anbiyāʾ 21:89' },
+    hadith: { en: 'Your smile for your brother is charity.', src: 'Tirmidhi 1956' }, step: 'Message one person you have not spoken to in a while. Pray your next salah in the masjid if you can.' },
+  tired: { label: 'Tired', fam: 'heavy', for: 'For a tired heart', ar: 'لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا', en: 'Allah does not charge a soul except [with that within] its capacity.', ref: 'Al-Baqarah 2:286',
+    dua: { ar: 'بِاسْمِكَ اللَّهُمَّ أَمُوتُ وَأَحْيَا', tl: 'Bismika Allāhumma amūtu wa aḥyā', en: 'In Your name, O Allah, I die and I live.', src: 'Before sleep · Bukhari 6324' },
+    hadith: { en: 'When Fāṭimah asked for help with her hard work, he taught her 33 SubḥānAllāh, 33 Alḥamdulillāh and 34 Allāhu Akbar at bedtime, and said it is better for her than a servant.', src: 'Bukhari 3705' },
+    step: 'Rest is not weakness. Try the bedtime tasbih tonight.', action: ['Open the bedtime tasbih', 'bedtime'] },
+  guilty: { label: 'Guilty', fam: 'far', for: 'For a heart that regrets', ar: 'لَا تَقْنَطُوا۟ مِن رَّحْمَةِ ٱللَّهِ ۚ إِنَّ ٱللَّهَ يَغْفِرُ ٱلذُّنُوبَ جَمِيعًا', en: 'Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.', ref: 'Az-Zumar 39:53',
+    dua: { ar: 'أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ', tl: 'Astaghfirullāha wa atūbu ilayh', en: 'I seek Allah\'s forgiveness and turn to Him.', src: 'Said more than seventy times a day · Bukhari 6307' },
+    hadith: { en: 'Follow a bad deed with a good one and it will wipe it out.', src: 'Tirmidhi 1987' }, step: 'Make wudu and pray two rakʿahs asking forgiveness. Then do one good deed.', action: ['Count istighfār', 'istighfar'] },
+  far: { label: 'Far from Allah', fam: 'far', for: 'For a heart that feels far', ar: 'فَٱذْكُرُونِىٓ أَذْكُرْكُمْ', en: 'So remember Me; I will remember you.', ref: 'Al-Baqarah 2:152',
+    dua: { ar: 'يَا مُقَلِّبَ الْقُلُوبِ ثَبِّتْ قَلْبِي عَلَى دِينِكَ', tl: 'Yā Muqallibal-qulūb, thabbit qalbī ʿalā dīnik', en: 'O Turner of hearts, keep my heart firm on Your religion.', src: 'Tirmidhi 2140' },
+    hadith: { en: 'Allah says: if he comes to Me walking, I go to him running.', src: 'Hadith qudsī · Bukhari 7405' }, step: 'Pray your next salah on time. Just that one.' },
+  unsure: { label: 'Unsure', fam: 'far', for: 'For a heart that cannot decide', ar: 'وَعَسَىٰٓ أَن تَكْرَهُوا۟ شَيْـًٔا وَهُوَ خَيْرٌ لَّكُمْ', en: 'But perhaps you hate a thing and it is good for you.', ref: 'Al-Baqarah 2:216',
+    dua: { ar: 'رَّبِّ زِدْنِى عِلْمًا', tl: 'Rabbi zidnī ʿilmā', en: 'My Lord, increase me in knowledge.', src: 'Ṭā-Hā 20:114' },
+    hadith: { en: 'When you are unsure about a matter, pray two rakʿahs and then make the dua of istikhārah.', src: 'Bukhari 1162' }, step: 'Pray istikhārah tonight, and ask someone wise whom you trust.' },
+  grateful: { label: 'Grateful', fam: 'light', for: 'For a grateful heart', ar: 'لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ', en: 'If you are grateful, I will surely increase you [in favor].', ref: 'Ibrāhīm 14:7',
+    dua: { ar: 'اللَّهُمَّ أَعِنِّي عَلَى ذِكْرِكَ وَشُكْرِكَ وَحُسْنِ عِبَادَتِكَ', tl: 'Allāhumma aʿinnī ʿalā dhikrika wa shukrika wa ḥusni ʿibādatik', en: 'O Allah, help me to remember You, to thank You and to worship You well.', src: 'Abu Dawud 1522' },
+    hadith: { en: 'Whoever does not thank people has not thanked Allah.', src: 'Abu Dawud 4811' }, step: 'Thank one person today for something they did for you.' },
+  hopeful: { label: 'Hopeful', fam: 'light', for: 'For a hopeful heart', ar: 'وَمَن يَتَّقِ ٱللَّهَ يَجْعَل لَّهُۥ مَخْرَجًا', en: 'And whoever fears Allah, He will make for him a way out.', ref: 'Aṭ-Ṭalāq 65:2',
+    dua: { ar: 'رَبَّنَآ ءَاتِنَا فِى ٱلدُّنْيَا حَسَنَةً وَفِى ٱلْءَاخِرَةِ حَسَنَةً وَقِنَا عَذَابَ ٱلنَّارِ', tl: 'Rabbanā ātinā fid-dunyā ḥasanatan wa fil-ākhirati ḥasanatan wa qinā ʿadhāban-nār', en: 'Our Lord, give us good in this world and good in the Hereafter, and protect us from the punishment of the Fire.', src: 'Al-Baqarah 2:201' },
+    hadith: { en: 'There is an hour on Friday in which no Muslim asks Allah for good except that He gives it to him.', src: 'Bukhari 935, Muslim 852' }, step: 'Write your hope down. Ask Allah for it on Friday, between Asr and Maghrib.' },
+  peaceful: { label: 'At peace', fam: 'light', for: 'For a heart at peace', ar: 'يَٰٓأَيَّتُهَا ٱلنَّفْسُ ٱلْمُطْمَئِنَّةُ ٱرْجِعِىٓ إِلَىٰ رَبِّكِ رَاضِيَةً مَّرْضِيَّةً', en: 'O reassured soul, return to your Lord, well-pleased and pleasing [to Him].', ref: 'Al-Fajr 89:27–28',
+    dua: { ar: 'الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ', tl: 'Alḥamdu lillāhil-ladhī bi-niʿmatihī tatimmuṣ-ṣāliḥāt', en: 'All praise is for Allah, by whose favour good things are completed.', src: 'On seeing something he liked · Ibn Mājah 3803' },
+    hadith: { en: 'The deeds most loved by Allah are the most consistent, even if small.', src: 'Bukhari 6464' }, step: 'Use this calm: make dua for someone who is struggling today. The angels say, "And for you the same."' },
+};
+const FAM_ORDER = { restless: ['anxious', 'afraid', 'overwhelmed', 'angry'], heavy: ['sad', 'grieving', 'lonely', 'tired'], far: ['guilty', 'far', 'unsure'], light: ['grateful', 'hopeful', 'peaceful'] };
+const H = { k: null, int: 2, tok: 0, btok: 0, log: ['light', 'restless', null, 'heavy', 'light', 'light', null] };
+
+$('#hm-fams').innerHTML = Object.entries(FAM_ORDER).map(([f, ks]) => `<div class="fam"><b><i class="f-${f}"></i>${FAM[f].name}</b><div class="chips">${ks.map((k) => `<button type="button" class="press" data-m="${k}">${MOODS[k].label}</button>`).join('')}</div></div>`).join('');
+function hmBg(c) { $('#heartm').style.background = `radial-gradient(120% 80% at 50% 110%, ${c[2]} 0%, ${c[1]} 45%, ${c[0]} 100%)`; }
+function hmStep(id) {
+  $$('#heartm .hm-step').forEach((s) => { s.hidden = s.id !== id; });
+  const s = $('#' + id); s.classList.remove('enter'); void s.offsetWidth; s.classList.add('enter'); $('.hm-scroll').scrollTop = 0;
+}
 function openHeart(k) {
-  const m = MOODS[k], el = $('#heartm'), tok = ++H.tok; H.k = k; H.btok++;
-  el.style.background = `radial-gradient(120% 80% at 50% 110%, ${m.c[2]} 0%, ${m.c[1]} 45%, ${m.c[0]} 100%)`;
-  $('#hm-for').textContent = m.for; $('#hm-ref').textContent = m.ref;
+  const el = $('#heartm'); H.tok++; H.btok++;
+  if (el.hidden) { el.hidden = false; void el.offsetWidth; el.classList.add('on'); bell(392, 0.05, 3.4); showNotes('heart'); }
+  if (!k) { hmBg(['#141821', '#2A3442', '#7C8A96']); hmStep('hm-pick'); }
+  else { H.k = k; hmBg(FAM[MOODS[k].fam].c); $('#hmi-for').textContent = MOODS[k].label; hmStep('hm-int'); }
+  buzz(6); mark('heart');
+  later(() => $('#hm-close').focus({ preventScroll: true }), 400);
+}
+function closeHeart() { H.tok++; H.btok++; const el = $('#heartm'); el.classList.remove('on'); later(() => { el.hidden = true; }, 600); showNotes(S.reader ? 'reader' : S.tab); }
+$('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openHeart(b.dataset.m || null); });
+$('#hm-fams').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openHeart(b.dataset.m); });
+$('#hm-int-opts').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showMoment(H.k, +b.dataset.i); });
+$('#hm-skip').onclick = () => showMoment(H.k, 2);
+$('#hm-close').onclick = closeHeart;
+
+function card(kind, m, d) {
+  const k = (t) => `<span class="hc-k">${t}</span>`;
+  if (kind === 'dua') return `<div class="hcard" style="--d:${d}">${k('A dua for this')}<p class="hc-ar" lang="ar">${m.dua.ar}</p><p class="hc-tl">${m.dua.tl}</p><p class="hc-en">${m.dua.en}</p><small>${m.dua.src}</small></div>`;
+  if (kind === 'hadith') return `<div class="hcard" style="--d:${d}">${k('From the Sunnah')}<p class="hc-en">${m.hadith.en}</p><small>${m.hadith.src}</small></div>`;
+  if (kind === 'step') return `<div class="hcard" style="--d:${d}">${k('One small step')}<p class="hc-en">${m.step}</p><div class="hc-row"><button type="button" class="hc-btn press" data-a="commit" aria-pressed="false">I'll do this</button>${m.action ? `<button type="button" class="hc-btn ghost press" data-a="go" data-id="${m.action[1]}">${m.action[0]}</button>` : ''}</div></div>`;
+  if (kind === 'breathe') return `<div class="hcard center-c" style="--d:${d}">${k('Breathe with dhikr')}<div class="b-ring" id="b-ring"><span id="b-word">Subḥān</span></div><small id="b-hint">In on Subḥān, out on Allāh. Three slow breaths.</small><button type="button" class="hc-btn press" data-a="breathe">Begin</button></div>`;
+  if (kind === 'write') return `<div class="hcard" style="--d:${d}">${k('Write it down')}<textarea id="hm-write" aria-label="Write what is on your heart" placeholder="Only you will see this"></textarea><button type="button" class="hc-btn ghost press" data-a="write">Keep it private</button></div>`;
+  return `<div class="hcard support" style="--d:${d}">${k('You do not have to carry this alone')}<p class="hc-en">Talk to someone you trust today. If you ever feel unsafe, in India you can call Tele MANAS on <b>14416</b>, free, at any hour.</p></div>`;
+}
+function showMoment(k, int) {
+  const m = MOODS[k], tok = ++H.tok; H.k = k; H.int = int; H.btok++;
+  hmBg(FAM[m.fam].c);
+  $('#hm-for').textContent = m.for; $('#hm-ref').textContent = m.ref; $('#hm-feel-r').textContent = '';
+  $$('#hm-feel button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
   const ar = $('#hm-ar'), en = $('#hm-en'); ar.innerHTML = ''; en.textContent = m.en; en.classList.remove('in');
-  $('#breathe').hidden = true; $('#hm-breathe').hidden = false; $('#hm-save').textContent = 'Keep this verse';
-  el.hidden = false; void el.offsetWidth; el.classList.add('on');
-  const words = m.ar.split(' ');
+  const support = int === 3 || (m.support && int >= 2);
+  const order = int === 3 ? ['support', 'breathe', 'dua', 'hadith', 'step', 'write'] : ['dua', 'hadith', 'step', 'breathe', 'write'].concat(support ? ['support'] : []);
+  const words = m.ar.split(' '), base = 900 + words.length * 380;
+  $('#hm-cards').innerHTML = order.map((c, i) => card(c, m, base + i * 160)).join('');
+  $('#hm-intro').textContent = int === 3 ? 'Let\'s slow down first. Nothing needs solving right now.' : int === 1 ? 'A little is still worth tending to.' : '';
+  hmStep('hm-moment');
   words.forEach((w, i) => later(() => {
     if (tok !== H.tok) return;
     const s = document.createElement('span'); s.className = 'w fresh'; s.textContent = w; ar.appendChild(s); ar.appendChild(document.createTextNode(' '));
     requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('in'))); later(() => s.classList.remove('fresh'), 320);
-  }, 550 + i * 420));
-  later(() => { if (tok === H.tok) en.classList.add('in'); }, 800 + words.length * 420);
-  bell(392, 0.06, 3.6); buzz(8); mark('heart'); showNotes('heart');
-  later(() => $('#hm-close').focus({ preventScroll: true }), 400);
+  }, 500 + i * 380));
+  later(() => { if (tok === H.tok) en.classList.add('in'); }, 700 + words.length * 380);
+  H.log[6] = m.fam; renderHeartWeek(); bell(int === 3 ? 330 : 392, 0.06, 3.6);
 }
-function closeHeart() { H.tok++; H.btok++; const el = $('#heartm'); el.classList.remove('on'); later(() => { el.hidden = true; }, 600); showNotes(S.reader ? 'reader' : S.tab); }
-$('#chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openHeart(b.dataset.m); });
-$('#hm-close').onclick = closeHeart;
-$('#hm-save').onclick = () => {
-  const m = MOODS[H.k]; NOTES_DATA.unshift({ ar: m.ar, text: m.en, meta: `${m.for} · ${m.ref}`, fresh: true });
-  $('#hm-save').textContent = 'Kept in your notes'; ping(); buzz(10);
-};
+$('#hm-cards').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const m = MOODS[H.k];
+  if (b.dataset.a === 'commit') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.textContent = on ? 'In shā\' Allāh' : 'I\'ll do this'; if (on) { ping(); buzz(10); } }
+  if (b.dataset.a === 'go') { closeHeart(); loadDhikr(b.dataset.id); go('dhikr'); }
+  if (b.dataset.a === 'write') { const v = $('#hm-write').value.trim(); if (!v) return toast('Write a line first'); NOTES_DATA.unshift({ text: v, meta: `Private · ${m.label} · only you can see this`, fresh: true }); $('#hm-write').value = ''; b.textContent = 'Kept, only for you'; ping(); }
+  if (b.dataset.a === 'breathe') { b.hidden = true; breathe(); }
+});
+$('#hm-save').onclick = () => { const m = MOODS[H.k]; NOTES_DATA.unshift({ ar: m.ar, text: m.en, meta: `${m.for} · ${m.ref}`, fresh: true }); toast('Verse kept in your notes'); ping(); buzz(10); };
+$('#hm-feel').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; $$('#hm-feel button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  const f = b.dataset.f, r = $('#hm-feel-r');
+  r.textContent = f === 'lighter' ? 'Alḥamdulillāh. Come back whenever you need this.' : f === 'same' ? 'That is okay. Feelings take time. Try the breathing again, or talk to someone you trust.' : 'Thank you for being honest. Please reach out to someone today. In India, Tele MANAS: 14416, free, any hour.';
+  r.classList.remove('in'); void r.offsetWidth; r.classList.add('in');
+  if (f === 'lighter') { bell(523, 0.07, 3.2); bell(784, 0.05, 3.2, 0.25); }
+});
 function hum() {
   const c = actx(); if (!c) return; const t = c.currentTime;
   [196, 294].forEach((f, i) => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; const g = c.createGain();
@@ -1807,18 +2293,22 @@ function breatheTo(el, a, b, ms) {
   if (reduced()) { el.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 500 }); return; }
   el.animate([{ transform: `scale(${a})` }, { transform: `scale(${b})` }], { duration: ms * M, easing: 'cubic-bezier(.45,0,.55,1)', fill: 'forwards' });
 }
-$('#hm-breathe').onclick = () => {
+function breathe() {
   const ring = $('#b-ring'), word = $('#b-word'), hint = $('#b-hint'), tok = ++H.btok; let cycle = 0;
-  $('#breathe').hidden = false; $('#hm-breathe').hidden = true; word.className = '';
   const step = () => {
     if (tok !== H.btok) return;
     if (cycle >= 3) { word.textContent = 'ٱلْحَمْدُ لِلَّهِ'; word.className = 'ar-done'; hint.textContent = 'Your heart remembered Allah.'; bell(523, 0.08, 3.5); bell(784, 0.05, 3.5, 0.3); buzz(20); return; }
-    word.textContent = 'Subḥān'; hint.textContent = 'Breathe in'; buzz(12); hum(); breatheTo(ring, 0.62, 1, 4000);
-    later(() => { if (tok !== H.btok) return; word.textContent = 'Allāh'; hint.textContent = 'Breathe out'; buzz(8); breatheTo(ring, 1, 0.62, 6000); }, 4000);
+    word.textContent = 'Subḥān'; hint.textContent = `Breathe in · ${cycle + 1} of 3`; buzz(12); hum(); breatheTo(ring, 0.62, 1, 4000);
+    later(() => { if (tok !== H.btok) return; word.textContent = 'Allāh'; hint.textContent = `Breathe out · ${cycle + 1} of 3`; buzz(8); breatheTo(ring, 1, 0.62, 6000); }, 4000);
     later(() => { cycle++; step(); }, 10000);
   };
   step();
-};
+}
+function renderHeartWeek() {
+  const days = []; for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push(d.toLocaleDateString('en-GB', { weekday: 'narrow' })); }
+  $('#hweek-days').innerHTML = days.map((d, i) => `<div class="${i === 6 ? 'today' : ''}"><span>${i === 6 ? 'Today' : d}</span><i class="${H.log[i] ? 'f-' + H.log[i] : ''}" title="${H.log[i] ? FAM[H.log[i]].name : 'No check-in'}"></i></div>`).join('');
+}
+renderHeartWeek();
 
 /* ── Āmīn with the imam ── */
 function showAmeen() { const a = $('#ameen'); if (L.ended && !a.hidden) return; a.hidden = false; void a.offsetWidth; a.classList.add('on'); buzz(6); }
@@ -1859,6 +2349,36 @@ $('#cl-done').onclick = () => {
   litToday(); mark('closure'); toast('Kept close. A new star is in your sky.'); bell(784, 0.08, 3, 0.3);
 };
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (!$('#heartm').hidden) closeHeart(); if (!$('#closure').hidden) closeClosure(); });
+
+/* ── Jumuʿah: a day of its own ── */
+function isFriday() { return S.day === 'friday' || (S.day !== 'other' && new Date().getDay() === 5); }
+const FRI = [['Ghusl before Jumuʿah', 'Bukhari 877'], ['Wear your best clothes and perfume', 'Bukhari 883'], ['Go early to the masjid', 'Bukhari 881'], ['Read Sūrat al-Kahf', 'al-Ḥākim'], ['Send abundant salawat', 'Abu Dawud 1047'], ['Make dua in the last hour before Maghrib', 'Abu Dawud 1048']];
+const FD = new Set();
+function renderFri() {
+  $('#fri-list').innerHTML = FRI.map(([t, s], i) => `<li><button type="button" data-i="${i}" aria-pressed="${FD.has(i)}"><span class="tk"><svg viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3"/></svg></span><span><span class="t">${t}</span><small>${s}</small></span></button></li>`).join('');
+  $('#fri-prog i').style.width = (FD.size / FRI.length * 100) + '%';
+}
+$('#fri-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i;
+  if (FD.has(i)) FD.delete(i); else { FD.add(i); tock(); buzz(8); }
+  b.setAttribute('aria-pressed', FD.has(i)); $('#fri-prog i').style.width = (FD.size / FRI.length * 100) + '%';
+  if (FD.size === FRI.length) { bell(523, 0.1, 4); bell(659, 0.07, 4, 0.2); bell(784, 0.06, 4.5, 0.4); toast('Jumuʿah Mubārak. May Allah accept it from you.'); }
+  if (i === 4 && FD.has(4)) later(() => { loadDhikr('salawat-ummi'); go('dhikr'); }, 500);
+});
+let friShown = null;
+function syncFriday() {
+  const f = isFriday(); if (f === friShown) return; friShown = f;
+  $('#fri-card').hidden = !f; renderSunnah(); drawHead(); S.ml = null;
+}
+$$('#day-seg button').forEach((b) => b.onclick = () => {
+  S.day = b.dataset.v; $$('#day-seg button').forEach((x) => x.setAttribute('aria-pressed', x === b)); syncFriday(); render(); if (isFriday()) mark('friday');
+});
+renderFri(); syncFriday();
+setInterval(syncFriday, 5000);
+NOTES.heart = ['A moment for you', ['Fourteen feelings in four families: restless, heavy, far and light. Naming a feeling is the first step to easing it.', 'Then: how strong is it? "It feels like too much" slows everything down, so support and breathing come first.', 'Each feeling has its own verse, a dua with transliteration, a word from the Sunnah, one small step, a private journal and a check-in at the end. The week of feelings shows on You.']];
+NOTES.dhikr = ['Tasbih', ['Tap Change for a library of authentic dhikr by occasion: for now, after salah, morning, evening, Jumuʿah, before sleep, hard times, Ramadan and Dhul-Ḥijjah. Each shows its virtue and source.', 'Choose any count: 7, 11, 33, 99, 100, 1000, no limit, or type your own. Long counts go round the ring in rounds of 33.', 'On Friday a banner offers salawat on the Prophet ﷺ.']];
+NOTES.reader = ['Al-Fātiḥah', ['Tap Aa to read your way: Arabic and translation, Arabic only or translation only; word by word; transliteration; memorise mode; repeat each verse 3 or 5 times; Arabic size.', 'Tap the bookmark beside a verse to save it. Saved verses appear under Saved in the Qur\'an list.']];
+NOTES.quran = ['Qur\'an', ['Sunnah readings sit on top: Al-Kahf on Friday, Al-Mulk every night, Āyat al-Kursī after salah, each with its source.', 'Browse by Surah, Juz or your Saved verses.']];
 
 render(); moveInd(); showNotes('today'); intro();
 later(() => { L.timer = later(liveTick, 300); }, 1200);

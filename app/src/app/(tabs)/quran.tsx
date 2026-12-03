@@ -1,18 +1,23 @@
 import { router } from 'expo-router';
 import { memo, useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeInRight } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Star } from '@/components/pattern';
-import { Text } from '@/components/text';
-import { ArabicText, Button, Chip, column, PageTitle } from '@/components/ui';
+import { Display, Text } from '@/components/text';
+import { ArabicText, Button, Chip, column, PageTitle, Segmented } from '@/components/ui';
+import { isFriday } from '@/lib/content/dhikr';
+import { JUZ, SUNNAH_READINGS } from '@/lib/content/juz';
 import { data, normalizeArabic, useData, type SurahInfo } from '@/lib/data';
-import { useQuranProgress } from '@/lib/quran-progress';
+import { toggleBookmark, useQuranProgress } from '@/lib/quran-progress';
 import { useT } from '@/lib/i18n';
 import { fonts, radius, useTheme } from '@/lib/theme';
 
-const FAVOURITES: [number, string][] = [[18, 'Al-Kahf · Friday'], [36, 'Yasin'], [67, 'Al-Mulk · night'], [55, 'Ar-Rahman'], [56, 'Al-Waqi‘ah'], [1, 'Al-Fatihah']];
+const OFTEN_READ: [number, string][] = [[36, 'Yasin'], [55, 'Ar-Rahman'], [56, 'Al-Waqi‘ah'], [1, 'Al-Fatihah']];
+
+type Tab = 'surah' | 'juz' | 'saved';
 
 const openSurah = (n: number, ayah?: number) => router.push({ pathname: '/quran/[n]', params: ayah ? { n: String(n), ayah: String(ayah) } : { n: String(n) } });
 
@@ -116,6 +121,9 @@ export default function Quran() {
   const surahs = useData(() => data.surahs(), [tries]);
   const progress = useQuranProgress();
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Tab>('surah');
+  const friday = isFriday();
+  const sunnah = friday ? SUNNAH_READINGS : [...SUNNAH_READINGS.filter((r) => !r.friday), ...SUNNAH_READINGS.filter((r) => r.friday)];
   const q = query.trim();
   const arabic = /[؀-ۿ]/.test(q);
   const ref = q.match(/^(\d{1,3})\s*[:.]\s*(\d{1,3})$/);
@@ -139,7 +147,7 @@ export default function Quran() {
     return search.value.filter((r) => r[2].includes(needle)).slice(0, 40);
   }, [arabic, q, search.value]);
 
-  const list = useMemo(() => (!q ? all : arabic || ref ? [] : findSurahs(all, q)), [all, q, arabic, ref]);
+  const list = useMemo(() => (tab !== 'surah' && !q ? [] : !q ? all : arabic || ref ? [] : findSurahs(all, q)), [all, q, arabic, ref, tab]);
   const noMatch = !!q && !arabic && !ref && !!all.length && !list.length && !named.length;
 
   const renderItem = useCallback(({ item, index }: { item: SurahInfo; index: number }) => <SurahRow s={item} first={index === 0} />, []);
@@ -163,22 +171,83 @@ export default function Quran() {
           <Icon name="chevron" size={18} color={t.heroMuted} />
         </Pressable>
       )}
-      {!q && progress.bookmarks.length > 0 && (
+      {!q && (
         <View style={{ gap: 8 }}>
-          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 12, letterSpacing: 1.1 }}>{T('BOOKMARKS')}</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {progress.bookmarks.slice(0, 12).map((k) => {
-              const [c, v] = k.split(':').map(Number);
-              return <Chip key={k} label={`${surahs.value?.[c - 1]?.name ?? 'Surah'} ${k}`} onPress={() => openSurah(c, v)} />;
+          <Text style={{ color: t.muted, fontWeight: '700', fontSize: 12, letterSpacing: 1.1 }}>{T('FROM THE SUNNAH')}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
+            {sunnah.map((r, i) => {
+              const now = friday && r.friday;
+              return (
+                <Animated.View key={r.id} entering={FadeInRight.delay(i * 70).duration(450)}>
+                  <Pressable accessibilityRole="link" onPress={() => openSurah(r.surah, r.ayah)} style={({ pressed }) => [styles.sunnah, { backgroundColor: now ? t.hero : t.card, borderColor: now ? t.gold : t.border, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+                    <Text style={{ color: t.gold, fontSize: 11, fontWeight: '700', letterSpacing: 1 }}>{(now ? T('Today · Jumuʿah') : T(r.when)).toUpperCase()}</Text>
+                    <Display style={{ color: now ? t.heroText : t.text, fontSize: 19 }}>{r.title}</Display>
+                    <Text style={{ color: now ? t.heroMuted : t.muted, fontSize: 13, lineHeight: 18 }} numberOfLines={3}>{T(r.why)}</Text>
+                    <Text style={{ color: now ? t.heroMuted : t.faint, fontSize: 11, marginTop: 'auto' }} numberOfLines={2}>{r.src}</Text>
+                  </Pressable>
+                </Animated.View>
+              );
             })}
+          </ScrollView>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <Text style={{ color: t.faint, fontSize: 12 }}>{T('Often read:')}</Text>
+            {OFTEN_READ.map(([n, label]) => <Chip key={n} label={label} onPress={() => openSurah(n)} />)}
           </View>
         </View>
       )}
       {!q && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {FAVOURITES.map(([n, label]) => <Chip key={n} label={label} onPress={() => openSurah(n)} />)}
+        <Segmented<Tab>
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'surah', label: T('Surah') },
+            { value: 'juz', label: T('Juz') },
+            { value: 'saved', label: progress.bookmarks.length ? `${T('Saved')} (${progress.bookmarks.length})` : T('Saved') },
+          ]}
+        />
+      )}
+      {!q && tab === 'juz' && (
+        <View style={[styles.box, { borderColor: t.border }]}>
+          {JUZ.map((j, i) => (
+            <Pressable key={j.n} accessibilityRole="link" onPress={() => openSurah(j.surah, j.ayah > 1 ? j.ayah : undefined)} style={({ pressed }) => [styles.boxRow, { backgroundColor: pressed ? t.cardAlt : t.card, borderBottomWidth: i < JUZ.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: t.border }]}>
+              <Star color={t.gold} size={40}>
+                <Text style={{ color: t.accentDark, fontWeight: '700', fontSize: 12 }}>{j.n}</Text>
+              </Star>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{T('Juz {n}', { n: j.n })}</Text>
+                <Text style={{ color: t.muted, fontSize: 13 }}>
+                  {j.name} · {surahs.value?.[j.surah - 1]?.name ?? `Surah ${j.surah}`} {j.surah}:{j.ayah}
+                </Text>
+              </View>
+              <Icon name="chevron" size={18} color={t.faint} />
+            </Pressable>
+          ))}
         </View>
       )}
+      {!q && tab === 'saved' && progress.bookmarks.length > 0 && (
+        <View style={[styles.box, { borderColor: t.border }]}>
+          {progress.bookmarks.map((k, i) => {
+            const [c, v] = k.split(':').map(Number);
+            return (
+              <View key={k} style={[styles.boxRow, { backgroundColor: t.card, borderBottomWidth: i < progress.bookmarks.length - 1 ? StyleSheet.hairlineWidth : 0, borderColor: t.border }]}>
+                <Pressable accessibilityRole="link" onPress={() => openSurah(c, v)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+                  <Icon name="bookmarked" size={20} color={t.gold} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: t.text, fontWeight: '700', fontSize: 16 }}>{surahs.value?.[c - 1]?.name ?? `Surah ${c}`}</Text>
+                    <Text style={{ color: t.muted, fontSize: 13 }}>
+                      {T('ayah {n}', { n: v })} · {k}
+                    </Text>
+                  </View>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove bookmark ${k}`} hitSlop={8} onPress={() => toggleBookmark(k)} style={{ padding: 6 }}>
+                  <Icon name="trash" size={18} color={t.faint} />
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {!q && tab === 'saved' && !progress.bookmarks.length && <Text style={{ color: t.muted, lineHeight: 21, padding: 8 }}>{T('Nothing saved yet. Open a surah and tap the bookmark beside any ayah.')}</Text>}
       {goTo && (
         <Pressable onPress={() => openSurah(goTo.surah, goTo.ayah)} accessibilityRole="link" style={[styles.hit, { backgroundColor: t.accentSoft }]}>
           <Text style={{ color: t.accentDark, fontWeight: '700' }}>{T('Go to {ref} →', { ref: `${goTo.surah}:${goTo.ayah}` })}</Text>
@@ -250,5 +319,8 @@ const styles = StyleSheet.create({
   input: { flex: 1, fontSize: 15, paddingVertical: 10 },
   hit: { borderRadius: 14, padding: 14, gap: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  sunnah: { width: 190, minHeight: 168, borderRadius: radius.md, borderWidth: 1, padding: 14, gap: 6 },
+  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: 'hidden' },
+  boxRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },
   firstRow: { borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md, marginTop: 8 },
 });

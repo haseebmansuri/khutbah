@@ -41,6 +41,12 @@ export type Settings = {
   harakat: boolean;
   showArabic: boolean;
   showTranslit: boolean;
+  /** Qur'an reader: show the translation (off for Arabic only). */
+  showTranslation: boolean;
+  /** Qur'an reader: hide the Arabic after its first word, to recite from memory. */
+  memorise: boolean;
+  /** Qur'an reader: play each ayah this many times. */
+  repeat: 1 | 3 | 5;
   /** First-run welcome finished. */
   onboarded: boolean;
   /** City or location for prayer times and qibla. */
@@ -71,6 +77,9 @@ const DEFAULTS: Settings = {
   harakat: false,
   showArabic: true,
   showTranslit: true,
+  showTranslation: true,
+  memorise: false,
+  repeat: 1,
   onboarded: false,
   place: null,
   madhab: 'hanafi',

@@ -4,6 +4,8 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, Share, StyleSheet, 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glyph } from '@/components/glyph';
+import { HeartCard } from '@/components/heart-card';
+import { JumuahChecklist } from '@/components/jumuah-checklist';
 import { Icon, type IconName } from '@/components/icon';
 import { KhutbahCard } from '@/components/khutbah-card';
 import { Arch, Pattern } from '@/components/pattern';
@@ -11,6 +13,7 @@ import { PrayerCard } from '@/components/prayer-card';
 import { Display, Text } from '@/components/text';
 import { ArabicText, Button, Card, column, ListRow, SectionTitle, TranslationText } from '@/components/ui';
 import { api } from '@/lib/api';
+import { isFriday } from '@/lib/content/dhikr';
 import { formatHijri, HIJRI_MONTHS, fridayTopic, nextFriday, toHijri, upcomingDays, type Upcoming } from '@/lib/content/calendar';
 import { useT, useUiLocale } from '@/lib/i18n';
 import { pickTranslation, useSettings } from '@/lib/languages';
@@ -65,7 +68,7 @@ const EXPLORE: { title: string; sub: string; icon: IconName; go: () => void }[] 
   { title: 'Bayans', sub: 'Scholars by topic', icon: 'video', go: () => router.push('/bayans') },
   { title: '99 Names', sub: 'Asma ul-Husna', icon: 'heart', go: () => router.push({ pathname: '/learn/[slug]', params: { slug: 'names' } }) },
   { title: 'Calendar', sub: 'Islamic days & why', icon: 'calendar', go: () => router.push('/calendar') },
-  { title: 'Tasbih', sub: 'Count your dhikr', icon: 'sparkle', go: () => router.push('/tasbih') },
+  { title: 'Tasbih', sub: 'Dhikr for every occasion', icon: 'sparkle', go: () => router.push('/tasbih') },
   { title: 'Qibla', sub: 'Direction of the Ka‘bah', icon: 'compass', go: () => router.push('/qibla') },
   { title: 'Masjids', sub: 'Jumu‘ah times · live khutbah', icon: 'mosque', go: () => router.push('/masjids') },
   { title: 'Khutbah library', sub: 'Search what was said', icon: 'search', go: () => router.push('/khutbahs') },
@@ -151,6 +154,10 @@ export default function Home() {
       </View>
 
       <View style={[column, { paddingHorizontal: 18, gap: 14 }]}>
+        <View style={{ height: 8 }} />
+        <HeartCard />
+        {isFriday() && <JumuahChecklist />}
+
         <SectionTitle>{T('Prayer times')}</SectionTitle>
         <PrayerCard />
 
@@ -181,7 +188,7 @@ export default function Home() {
           </View>
         </Card>
 
-        <SectionTitle action={T('See all')} onAction={() => router.push('/duas')}>{T('How are you feeling?')}</SectionTitle>
+        <SectionTitle action={T('See all')} onAction={() => router.push('/duas')}>{T('Duas for what you feel')}</SectionTitle>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 18 }}>
           {TOPICS.filter((x) => x.kind === 'feeling').map((x) => (
             <Pressable

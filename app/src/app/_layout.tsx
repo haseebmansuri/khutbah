@@ -91,6 +91,7 @@ function AppStack() {
       <Stack.Screen name="settings" options={{ title: T('Settings') }} />
       <Stack.Screen name="qibla" options={{ title: T('Qibla') }} />
       <Stack.Screen name="tasbih" options={{ title: T('Tasbih') }} />
+      <Stack.Screen name="heart" options={{ headerShown: false, title: T('How is your heart?'), animation: 'fade' }} />
       <Stack.Screen name="reminders" options={{ title: T('Reminders') }} />
       <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
       <Stack.Screen name="console" options={{ title: T('Imam console') }} />

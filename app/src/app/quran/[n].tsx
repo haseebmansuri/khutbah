@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScreenHero } from '@/components/hero';
 import { Icon } from '@/components/icon';
+import { ReaderOptions } from '@/components/reader-options';
 import { Text } from '@/components/text';
 import { ArabicText, Button, column, Empty } from '@/components/ui';
 import { VerseRow } from '@/components/verse-row';
@@ -38,7 +39,9 @@ export default function SurahReader() {
   const info = valid ? index.value?.[n - 1] : undefined;
   const name = info?.name ?? '';
   const list = useRef<FlatList<Ayah>>(null);
-  const reciter = useRecitation((a) => ayahAudioUrl(n, a), info?.ayahs ?? 0);
+  const { settings } = useSettings();
+  const [options, setOptions] = useState(false);
+  const reciter = useRecitation((a) => ayahAudioUrl(n, a), info?.ayahs ?? 0, settings.repeat);
   const bookmarks = useBookmarks();
 
   // Remember the top visible ayah so "Continue reading" brings the reader back here.
@@ -196,9 +199,16 @@ export default function SurahReader() {
     );
   }
 
+  const aa = () => (
+    <Pressable accessibilityRole="button" accessibilityLabel="Reading options" onPress={() => setOptions(true)} hitSlop={8} style={[styles.aa, { borderColor: t.border, backgroundColor: t.card }]}>
+      <Text style={{ color: t.accent, fontWeight: '700', fontSize: 15 }}>Aa</Text>
+    </Pressable>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
-      <Stack.Screen options={{ title: name }} />
+      <Stack.Screen options={{ title: name, headerRight: aa }} />
+      <ReaderOptions visible={options} onClose={() => setOptions(false)} />
       {surah.loading && <ActivityIndicator color={t.accent} style={{ margin: 40 }} />}
       <FlatList
         ref={list}
@@ -226,7 +236,7 @@ export default function SurahReader() {
                 {reciter.ayah ? `Ayah ${reciter.ayah} of ${info?.ayahs ?? ''}` : firstAyah > 1 ? `Listen from ayah ${firstAyah}` : 'Listen to this surah'}
               </Text>
               <Text style={{ color: t.heroMuted, fontSize: 12 }} numberOfLines={1}>
-                {reciter.failed ? 'Recitation needs internet access to everyayah.com' : 'Mishary Rashid Alafasy'}
+                {reciter.failed ? 'Recitation needs internet access to everyayah.com' : `Mishary Rashid Alafasy${settings.repeat > 1 ? ` · each ayah ${settings.repeat}×` : ''}`}
               </Text>
             </View>
             {reciter.ayah !== null && (
@@ -249,7 +259,7 @@ type AyahProps = { v: Ayah; surah: number; surahName: string; first: boolean; la
  */
 const AyahItem = memo(function AyahItem({ v, surah, surahName, first, last, active, playing, bookmarked, onPlay }: AyahProps) {
   const t = useTheme();
-  const { language } = useSettings();
+  const { language, settings } = useSettings();
   const key = `${surah}:${v.n}`;
   const shaded = v.n % 2 === 0;
   return (
@@ -262,6 +272,8 @@ const AyahItem = memo(function AyahItem({ v, surah, surahName, first, last, acti
           tr={v.tr}
           active={active}
           shaded={shaded}
+          hideTranslation={!settings.showTranslation}
+          memorise={settings.memorise && settings.showArabic}
           shareText={`${v.ar}\n\n${pickTranslation(v.tr, language.code).text}\n— Qur’an ${surahName} ${key}`}
           footer={<Text style={{ color: t.gold, fontWeight: '700', fontSize: 13 }}>{key}</Text>}
           actions={
@@ -293,5 +305,6 @@ const styles = StyleSheet.create({
   playerWrap: { position: 'absolute', left: 14, right: 14, alignItems: 'center' },
   player: { width: '100%', maxWidth: 560, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, padding: 10, paddingRight: 14 },
   playBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  aa: { minWidth: 44, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, marginRight: 8 },
   stopBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
 });
