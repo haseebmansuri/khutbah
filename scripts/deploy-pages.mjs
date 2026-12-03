@@ -26,6 +26,8 @@ run('npx', ['expo', 'export', '-p', 'web', '--output-dir', OUT], {
 // (/khutbah/listen, /khutbah/quran/2, …) falls back to the app.
 writeFileSync(join(OUT, '.nojekyll'), '');
 copyFileSync(join(OUT, 'index.html'), join(OUT, '404.html'));
+// The clickable design prototype, shared as /khutbah/demo/.
+cpSync(join(ROOT, 'demo'), join(OUT, 'demo'), { recursive: true });
 console.log(`built ${OUT} for ${BASE}/`);
 if (process.argv.includes('--build')) process.exit(0);
 
