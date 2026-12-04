@@ -101,9 +101,19 @@ async function open({ ua, settings = {}, init = [] } = {}) {
 }
 const arabicParagraph = (page) =>
   page.evaluate(() => {
-    const el = [...document.querySelectorAll('div[dir], div')].find((d) => getComputedStyle(d).direction === 'rtl' && /[؀-ۿ]/.test(d.textContent) && d.children.length > 0);
-    return el?.textContent ?? '';
+    // The khutbah sentence by sentence: every outermost right-to-left Arabic block, in order.
+    const rtl = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).direction === 'rtl' && /[؀-ۿ]/.test(d.textContent) && !d.closest('[role="tablist"]'));
+    const outer = rtl.filter((d) => !rtl.some((o) => o !== d && o.contains(d)));
+    return outer.map((d) => d.textContent.trim()).join(' ');
   });
+// The live footer keeps read aloud, Show and Stop & save under "More options" (the prototype's calm footer).
+const more = async (page) => {
+  if (!(await page.getByRole('button', { name: 'Stop and save' }).count())) await page.getByRole('button', { name: 'More options' }).click();
+};
+const stopAndSave = async (page) => {
+  await more(page);
+  await page.getByRole('button', { name: 'Stop and save' }).click();
+};
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khutbah.saved.v1') || '[]'));
 
 // ---- Microphone on an Android phone, with the fake recogniser
@@ -120,7 +130,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   // Repeated finals, as some recognisers send them: each word once.
   await page.evaluate(() => window.__emit([['ان الحمد لله نحمده ونستعينه', true]]));
   await page.evaluate(() => window.__emit([['ان الحمد لله نحمده ونستعينه', true], ['ان الحمد لله نحمده ونستعينه ونستغفره ونعوذ بالله', true]]));
-  ok(await page.getByText(/Hearing words/).isVisible(), 'phone: "Hearing words" lights up');
+  ok(await page.getByLabel('Hearing words').isVisible(), 'phone: "Hearing words" lights up (the wave moves)');
   await page.waitForTimeout(1600);
   const para = await arabicParagraph(page);
   const n = (para.match(/نحمده/g) ?? []).length;
@@ -153,11 +163,12 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   await page.goto(`${BASE}/listen`);
   await page.getByRole('tab', { name: 'Try a sample' }).click();
   await page.getByRole('button', { name: 'Start listening' }).click();
+  await more(page);
   await page.getByRole('switch', { name: 'Read the translation aloud' }).click();
   // Fonts: the imam's words are in Amiri (not the body font), inside the paragraph.
   await page.waitForTimeout(5000);
   const fontsUsed = await page.evaluate(() => {
-    const spans = [...document.querySelectorAll('span, div')].filter((e) => /[؀-ۿ]{3}/.test(e.textContent) && !e.children.length);
+    const spans = [...document.querySelectorAll('span, div')].filter((e) => /[؀-ۿ]{3}/.test(e.textContent) && !e.children.length && !e.closest('[role="tablist"]'));
     return [...new Set(spans.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')))];
   });
   ok(fontsUsed.length > 0 && fontsUsed.every((f) => /Amiri/.test(f)), 'the Arabic words render in Amiri / Amiri Quran', fontsUsed.join(', '));
@@ -165,7 +176,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   // Translation only, then both; text size up.
   await page.getByRole('button', { name: 'Show Translation' }).click();
   await page.waitForTimeout(300);
-  ok(!(await page.getByText(/^KHUTBAH · ARABIC$/).count()) && (await page.getByText(/^TRANSLATION · ENGLISH$/).count()) > 0, 'Show: Translation hides the Arabic paragraph');
+  ok(!(await arabicParagraph(page)) && /[A-Za-z]{4}/.test(await page.evaluate(() => document.body.innerText)), 'Show: Translation hides the Arabic words', (await arabicParagraph(page)).slice(0, 60));
   await page.getByRole('button', { name: 'Show both paragraphs' }).click();
   const sizeOf = () => page.evaluate(() => JSON.parse(localStorage.getItem('khutbah.settings.v1')).textSize ?? 'M');
   const s0 = await sizeOf();
@@ -235,7 +246,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   await page.getByRole('tab', { name: 'Try a sample' }).click();
   await page.getByRole('button', { name: 'Start listening' }).click();
   await page.waitForTimeout(2500);
-  await page.getByRole('button', { name: 'Stop and save' }).click();
+  await stopAndSave(page);
   await page.getByText('Khutbah saved', { exact: false }).waitFor({ timeout: 15000 }).catch(() => {});
   const list = await saved(page);
   ok(list.length === 1 && /الحمد/.test(list[0]?.lines[0]?.ar ?? ''), 'Stop after 2.5 s saves the words shown', `${list.length} saved: ${list[0]?.lines[0]?.ar ?? ''}`);
@@ -248,7 +259,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   await page.goto(`${BASE}/listen`);
   await page.getByRole('button', { name: 'Start listening' }).click();
   await page.waitForTimeout(1000);
-  await page.getByRole('button', { name: 'Stop and save' }).click();
+  await stopAndSave(page);
   await page.waitForTimeout(500);
   ok(await page.getByText('Nothing was heard yet, so nothing was saved.').isVisible(), 'Stop before any word says nothing was saved');
   ok((await saved(page)).length === 0, 'and saves nothing');
@@ -330,7 +341,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('khu
   await page.getByText(/all praise is for Allah/).first().waitFor({ timeout: 45000 });
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Stop and save' }).click();
+  await stopAndSave(page);
   await page.waitForTimeout(2500);
   const list = await saved(page);
   ok(list.length === 1 && list[0]?.source === 'live', 'live: Pause then Stop saves the khutbah once', `${list.length} saved`);

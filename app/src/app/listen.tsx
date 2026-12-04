@@ -6,15 +6,15 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, Text as Span, useWi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Panel } from '@/components/live-text';
-import { ListenControls } from '@/components/listen-controls';
+import { FollowScroll, Panel } from '@/components/live-text';
+import { Dots, LanguageTabs, LiveFooter, LiveHeader, LiveLine, LiveNote, type LineTranslation, type ListenView } from '@/components/live-session';
 import { Pattern } from '@/components/pattern';
 import { Display, Text } from '@/components/text';
-import { ArabicText, Button, column, Segmented, StatusBadge, toggleState, TranslationText } from '@/components/ui';
+import { ArabicText, Button, column, Segmented, StatusBadge, TranslationText } from '@/components/ui';
 import { StudyToggle } from '@/components/verse-study';
 import { data, TAFSIR, useData } from '@/lib/data';
 import { FRAME_BLOCKED, inFrame, listenToSample, listenWithMic, micSupported, phoneBrowser, SAMPLE_KHUTBAH, SPEAKER_LANGUAGES, type SpeakerLanguage, type Stop } from '@/lib/listener';
-import { pickTranslation, TEXT_SIZES, useSettings, type TextSize } from '@/lib/languages';
+import { pickTranslation, useSettings } from '@/lib/languages';
 import { END_SILENCE_MS, endSignal, MIN_KHUTBAH_MS } from '@/lib/khutbah-end';
 import { phrasebookMatch } from '@/lib/phrasebook';
 import { formatClock, getSaved, saveKhutbah, updateSaved } from '@/lib/sessions';
@@ -71,7 +71,6 @@ const newStats = () => ({
   arabicOnly: 0,
   translateMs: [] as number[],
 });
-type ListenView = 'both' | 'spoken' | 'translation';
 const endsSentence = (s: string) => /[.!?؟۔।"”’)\]﴾﴿:;,،…]$/.test(s.trim());
 
 export default function Listen() {
@@ -131,6 +130,9 @@ export default function Listen() {
   const [deleted, setDeleted] = useState(false);
   const navigation = useNavigation();
   const listening = phase === 'listening';
+  // What the footer's sound wave shows: phones and the app hear words (no second mic stream for a meter), computers a level.
+  const wordsOnly = phoneBrowser() || Platform.OS !== 'web';
+  const hearing = listening && (source === 'sample' || (wordsOnly ? now - lastWordAt.current < 2500 : level > 0.08));
   const active = phase === 'listening' || phase === 'paused';
   const wide = width >= 900;
   const spoken = source === 'sample' ? 'ar' : speaker;
@@ -648,54 +650,84 @@ export default function Listen() {
   const spokenLabel = source === 'sample' ? 'Khutbah · Arabic' : `Khutbah · ${SPEAKER_LANGUAGES.find((l) => l.code === speaker)?.label}`;
   const translationLabel = `Translation · ${language.label}`;
 
-  // ---- while the khutbah runs: two panels, nothing else ------------------------
+  // ---- while the khutbah runs: sentence by sentence, the Arabic with its translation beneath ----
   if (active) {
+    // Each verse's verified translation is shown once, with the first sentence that carries it.
+    const verseTr = new Map<number, Verse[]>();
+    const seenVerses = new Set<string>();
+    for (const s of sentences) {
+      if (s.tr) continue;
+      const list = (s.shown?.length ? s.shown : s.status === 'arabic-only' ? (s.verses ?? []) : []).filter((v) => !seenVerses.has(v.key));
+      list.forEach((v) => seenVerses.add(v.key));
+      verseTr.set(s.id, list);
+    }
+    const lines = sentences.map((s) => {
+      const parts = shownPieces(s);
+      const own = s.tr ? pickTranslation(s.tr, language.code) : null;
+      const translations: LineTranslation[] = own
+        ? [{ key: 'tr', text: own.text.trim() }]
+        : (verseTr.get(s.id) ?? []).map((v) => ({ key: v.key, text: pickTranslation(v.tr, language.code).text.trim(), quran: true, ref: v.key }));
+      return (
+        <LiveLine
+          key={s.id}
+          spoken={view === 'translation' ? null : parts ? parts.map((p) => ({ text: p.text, quran: !!p.quran })) : [{ text: s.vowelled?.join(' ') ?? s.ar }]}
+          spokenLang={s.lang}
+          verseRefs={parts?.some((p) => p.quran) ? s.verses?.map((v) => `${v.surahName} ${v.key}`) : undefined}
+          translations={view === 'spoken' ? null : translations}
+          lang={own?.fallback ? 'en' : language.code}
+          pending={s.status === 'working'}
+          stop={STOP[s.lang] ?? '.'}
+        />
+      );
+    });
+    const tag =
+      phase === 'paused'
+        ? { label: 'PAUSED', tone: 'quiet' as const }
+        : reconnecting
+          ? { label: 'RECONNECTING', tone: 'warn' as const }
+          : ending
+            ? { label: 'ENDING', tone: 'warn' as const }
+            : { label: source === 'mic' ? 'LIVE' : 'SAMPLE', tone: 'live' as const };
     return (
       <View style={{ flex: 1, backgroundColor: t.background }}>
-        <Stack.Screen options={{ title: 'Listen with my phone' }} />
-        <View style={[styles.hero, styles.heroSmall, { backgroundColor: t.hero }]}>
-          <Pattern color={t.gold} opacity={0.2} />
-          <View style={[column, { paddingHorizontal: 20, gap: 4, alignItems: 'center' }]}>
-            <Text style={{ color: t.gold, fontWeight: '700', letterSpacing: 1.4, fontSize: 12 }}>
-              {phase === 'paused' ? 'PAUSED' : reconnecting ? 'RECONNECTING…' : ending ? 'THE KHUTBAH IS ENDING…' : source === 'mic' ? 'LISTENING THROUGH YOUR MICROPHONE' : 'PLAYING THE SAMPLE KHUTBAH'}
-            </Text>
-            <Text style={{ color: t.heroMuted, fontSize: 13 }}>
-              {source === 'mic' ? `${SPEAKER_LANGUAGES.find((l) => l.code === speaker)?.label} → ` : 'Translating into '}
-              {language.label}
-              {readAloud ? (source === 'mic' ? ' · reading aloud: use earphones' : ' · reading aloud') : ''}
-            </Text>
-            {source === 'mic' && listening && (phoneBrowser() || Platform.OS !== 'web' ? <HearingWords on={now - lastWordAt.current < 2500} /> : <LevelMeter level={level} />)}
-            <ReadingTools view={view} onView={setView} spokenName={spokenShort} size={settings.textSize} onSize={(textSize) => updateSettings({ textSize })} />
-          </View>
+        <Stack.Screen options={{ title: 'Listen with my phone', headerShown: false }} />
+        <LiveHeader
+          title={source === 'sample' ? 'Sample khutbah' : 'Listen with my phone'}
+          subtitle={`${spokenShort} → ${language.label}${readAloud && source === 'mic' ? ' · reading aloud: use earphones' : ''}`}
+          tag={tag}
+          top={insets.top}>
+          <LanguageTabs />
+        </LiveHeader>
+        {error && <LiveNote tone="warn">{error}</LiveNote>}
+        <View style={[styles.stream, { maxWidth: wide ? 900 : 720 }]}>
+          <FollowScroll>
+            <View style={styles.lines}>
+              {view !== 'translation' && harakatNote}
+              {view !== 'spoken' && translatorNote}
+              {lines}
+              {partial ? view === 'translation' ? <Dots end={language.code === 'ur'} /> : <LiveLine spoken={[{ text: partial }]} spokenLang={spoken} partial translations={null} lang={language.code} /> : null}
+              {!sentences.length && !partial && (
+                <Text style={{ color: t.muted, lineHeight: 22, textAlign: 'center', paddingVertical: 28 }}>{phase === 'paused' ? 'Paused.' : 'Waiting for the imam to begin…'}</Text>
+              )}
+              {waiting && sentences.length > 0 && <Dots end={spoken === 'ar' || spoken === 'ur'} />}
+            </View>
+          </FollowScroll>
         </View>
-        {error && (
-          <View style={[styles.note, { backgroundColor: t.goldSoft, marginHorizontal: 14, marginBottom: 10 }]}>
-            <Icon name="alert" size={18} color={t.gold} />
-            <Text style={{ color: t.text, lineHeight: 20, flex: 1 }}>{error}</Text>
-          </View>
-        )}
-        <View style={[styles.panels, { flexDirection: wide ? 'row-reverse' : 'column', maxWidth: wide ? 1240 : 820 }]}>
-          {view !== 'translation' && (
-            <Panel label={spokenLabel} live note={harakatNote}>
-              {sentences.length || partial ? sourceParagraph : <Text style={{ color: t.muted, lineHeight: 22 }}>{phase === 'paused' ? 'Paused.' : 'Waiting for the imam to begin…'}</Text>}
-            </Panel>
-          )}
-          {view !== 'spoken' && (
-            <Panel label={translationLabel} live note={translatorNote}>
-              {translationParagraph}
-            </Panel>
-          )}
-        </View>
-        <ListenControls
-          mode={source === 'sample' ? 'play' : 'listen'}
-          elapsed={formatClock(elapsedMs)}
+        <LiveFooter
           paused={phase === 'paused'}
+          onPause={togglePause}
+          status={`${phase === 'paused' ? 'Paused' : source === 'sample' ? 'Playing sample' : 'Recording'} · ${formatClock(elapsedMs)}`}
+          active={hearing}
+          activeLabel={source === 'sample' ? 'Playing sample' : wordsOnly ? (hearing ? 'Hearing words' : 'Waiting for words') : hearing ? 'Hearing sound' : 'Quiet'}
+          hint={source === 'mic' && listening && !hearing ? (wordsOnly ? 'Waiting for words · point the phone at the speaker' : 'Quiet · point it at the speaker') : undefined}
+          view={view}
+          onView={setView}
+          spokenName={spokenShort}
           readAloud={readAloud}
           onToggleRead={() => {
             if (readAloud) stopSpeaking();
             setReadAloud(!readAloud);
           }}
-          onPause={togglePause}
           onStop={() => stop('user')}
           bottom={insets.bottom}
         />
@@ -763,8 +795,8 @@ export default function Listen() {
             <Display style={{ color: t.heroText, fontSize: 26, textAlign: 'center' }}>{phase === 'stopped' ? 'Start a new khutbah' : source === 'mic' ? 'Tap to start listening' : 'Tap to play a sample khutbah'}</Display>
             <Text style={{ color: t.heroMuted, textAlign: 'center', lineHeight: 21, maxWidth: 460 }}>
               {source === 'mic'
-                ? 'Sit near a loudspeaker and hold your phone towards it, without covering the microphone. The khutbah appears as one paragraph as the imam speaks, with your translation as a second paragraph. Verses, tafseer and notes come when you tap Stop.'
-                : 'Plays a short khutbah as the microphone would hear it, so you can see the two paragraphs, verse detection, read-aloud and notes working.'}
+                ? 'Sit near a loudspeaker and hold your phone towards it, without covering the microphone. The khutbah appears sentence by sentence as the imam speaks, each with your translation beneath it, and verses of the Qur’an in their verified text. Notes and tafseer come when you tap Stop.'
+                : 'Plays a short khutbah as the microphone would hear it, so you can see the live sentences, verse detection, read-aloud and notes working.'}
             </Text>
             <View style={{ width: '100%', maxWidth: 420 }}>
               <Segmented<Source> value={source} onChange={setSource} options={[{ value: 'mic', label: 'Microphone' }, { value: 'sample', label: 'Try a sample' }]} />
@@ -829,7 +861,7 @@ export default function Listen() {
           )}
 
           {phase === 'stopped' && !error && <Text style={{ color: t.muted, textAlign: 'center', paddingTop: 12, lineHeight: 21 }}>Nothing was heard yet, so nothing was saved.</Text>}
-          <Text style={{ color: t.muted, textAlign: 'center', padding: 20, lineHeight: 21 }}>The khutbah will appear here as one Arabic paragraph, with your translation as a second paragraph.</Text>
+          <Text style={{ color: t.muted, textAlign: 'center', padding: 20, lineHeight: 21 }}>The khutbah will appear here sentence by sentence: the Arabic, with your translation beneath it.</Text>
 
           <Text style={{ color: t.faint, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 8 }}>
             Automatic captions and translations can contain mistakes. Qur’an verses are always shown from the verified text. Khutbahs are saved only on this device.
@@ -934,60 +966,6 @@ function TafsirPreview({ verse }: { verse: Verse }) {
   );
 }
 
-function LevelMeter({ level }: { level: number }) {
-  const t = useTheme();
-  const bars = 15;
-  const on = level > 0.08;
-  return (
-    <View style={{ alignItems: 'center', gap: 4, marginTop: 6 }} accessibilityLabel={on ? 'Hearing sound' : 'Quiet'}>
-      <View style={{ flexDirection: 'row', gap: 3, alignItems: 'center', height: 22 }}>
-        {Array.from({ length: bars }, (_, i) => (
-          <View key={i} style={{ width: 4, borderRadius: 2, height: 4 + 18 * level * Math.sin((Math.PI * (i + 0.5)) / bars), backgroundColor: on ? t.gold : 'rgba(255,255,255,0.25)' }} />
-        ))}
-      </View>
-      <Text style={{ color: t.heroMuted, fontSize: 11 }}>{on ? 'Hearing sound' : 'Quiet · hold the phone towards the speaker'}</Text>
-    </View>
-  );
-}
-
-/** Phones have no loudness meter (it could silence the recogniser): this lights up while words arrive. */
-function HearingWords({ on }: { on: boolean }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }} accessibilityLabel={on ? 'Hearing words' : 'Waiting for words'}>
-      <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: on ? t.gold : 'rgba(255,255,255,0.25)' }} />
-      <Text style={{ color: t.heroMuted, fontSize: 11 }}>{on ? 'Hearing words' : 'Waiting for words · hold the phone towards the speaker'}</Text>
-    </View>
-  );
-}
-
-/** While listening: which paragraphs to show, and the text size, without leaving the screen. */
-function ReadingTools({ view, onView, spokenName, size, onSize }: { view: ListenView; onView: (v: ListenView) => void; spokenName: string; size: TextSize; onSize: (s: TextSize) => void }) {
-  const t = useTheme();
-  const i = TEXT_SIZES.indexOf(size);
-  const views: { v: ListenView; label: string }[] = [
-    { v: 'both', label: 'Both' },
-    { v: 'spoken', label: spokenName },
-    { v: 'translation', label: 'Translation' },
-  ];
-  const chip = (on: boolean) => [styles.tool, { borderColor: on ? t.gold : 'rgba(242,234,218,0.25)', backgroundColor: on ? 'rgba(217,184,106,0.22)' : 'transparent' }];
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8 }}>
-      {views.map((x) => (
-        <Pressable key={x.v} onPress={() => onView(x.v)} accessibilityRole="button" {...toggleState(view === x.v)} accessibilityLabel={`Show ${x.label === 'Both' ? 'both paragraphs' : x.label}`} style={chip(view === x.v)}>
-          <Text style={{ color: view === x.v ? t.gold : t.heroText, fontSize: 12, fontWeight: '700' }}>{x.label}</Text>
-        </Pressable>
-      ))}
-      <Pressable onPress={() => i > 0 && onSize(TEXT_SIZES[i - 1])} disabled={i <= 0} accessibilityRole="button" accessibilityLabel="Smaller text" style={[chip(false), i <= 0 && { opacity: 0.4 }]}>
-        <Text style={{ color: t.heroText, fontSize: 12, fontWeight: '700' }}>A−</Text>
-      </Pressable>
-      <Pressable onPress={() => i < TEXT_SIZES.length - 1 && onSize(TEXT_SIZES[i + 1])} disabled={i >= TEXT_SIZES.length - 1} accessibilityRole="button" accessibilityLabel="Bigger text" style={[chip(false), i >= TEXT_SIZES.length - 1 && { opacity: 0.4 }]}>
-        <Text style={{ color: t.heroText, fontSize: 15, fontWeight: '700' }}>A+</Text>
-      </Pressable>
-    </View>
-  );
-}
-
 /** Chrome on Android before 157 ended speech recognition after every sentence (fixed in Chromium change 8523315). */
 function oldAndroidChrome() {
   if (!phoneBrowser()) return false;
@@ -1005,10 +983,9 @@ function browserVersion() {
 }
 
 const styles = StyleSheet.create({
-  tool: { minHeight: 36, minWidth: 40, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   hero: { paddingTop: 26, paddingBottom: 26, overflow: 'hidden', borderBottomLeftRadius: 30, borderBottomRightRadius: 30, marginBottom: 16 },
-  heroSmall: { paddingTop: 14, paddingBottom: 14, marginBottom: 12 },
-  panels: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: 12, paddingBottom: 12, gap: 12 },
+  stream: { flex: 1, width: '100%', alignSelf: 'center' },
+  lines: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 24, gap: 6 },
   done: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
   bigBtn: { width: 130, height: 130, borderRadius: 65, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 10, borderRadius: 16, padding: 14 },

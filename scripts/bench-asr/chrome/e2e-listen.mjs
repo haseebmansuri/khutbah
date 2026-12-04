@@ -61,24 +61,28 @@ page.on('pageerror', (e) => consoleErrors.push(String(e)));
 await page.goto(`${APP}/listen`);
 await page.getByLabel('Start listening').click();
 
-// Reads the screen: header, the two paragraphs, and whether listening is still on.
+// Reads the screen: the header tag, the khutbah's Arabic and translation (sentence cards), and whether listening is still on.
 const read = () =>
   page.evaluate(() => {
     const text = document.body.innerText;
     const lines = text.split('\n').map((l) => l.trim());
-    const ai = lines.findIndex((l) => l.startsWith('KHUTBAH · '));
-    const ti = lines.findIndex((l) => l.startsWith('TRANSLATION · '));
-    const grab = (from, to) => (from < 0 ? '' : lines.slice(from + 1, to < 0 || to < from ? undefined : to).filter((l) => l && !/^(Jump to live|Only Qur’an verses)/.test(l)).join(' '));
+    // Arabic: every outermost right-to-left Arabic block outside the language tabs, in order.
+    const rtl = [...document.querySelectorAll('div')].filter((d) => getComputedStyle(d).direction === 'rtl' && /[؀-ۿ]/.test(d.textContent) && !d.closest('[role="tablist"]'));
+    const arabic = rtl.filter((d) => !rtl.some((o) => o !== d && o.contains(d))).map((d) => d.textContent.trim()).join(' ');
+    // Translation: the lines between the language tabs and the footer's A A, without Arabic letters or verse tags.
+    const from = lines.indexOf('Roman');
+    const to = lines.findIndex((l, i) => i > from && l === 'A');
+    const translation = from < 0 ? '' : lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l && !/[؀-ۿ]/.test(l) && !/^(Qur’an · |Verified text$|Jump to live|Only Qur’an verses|Waiting for the imam)/.test(l)).join(' ');
     return {
       t: window.__audio ? +(window.__audio.ctx.currentTime - window.__audio.start).toFixed(1) : null,
       duration: window.__audio?.duration ?? null,
-      header: lines.find((l) => /LISTENING|RECONNECTING|PAUSED|PLAYING|ENDING/.test(l)) ?? null,
+      header: lines.find((l) => /^(LIVE|SAMPLE|RECONNECTING|PAUSED|ENDING)$/.test(l)) ?? null,
       startButton: !!document.querySelector('[aria-label="Start listening"]'),
       after: /Khutbah saved|Saving…/.test(text),
       endedByItself: /listening stopped by itself/.test(text),
-      arabic: ai < ti ? grab(ai, ti) : grab(ai, -1),
-      translation: ti > ai ? grab(ti, lines.findIndex((l, i) => i > ti && /Recording|Paused/.test(l))) : grab(ti, ai),
-      verseCards: (text.match(/Verified Qur’an text/g) ?? []).length,
+      arabic,
+      translation,
+      verseCards: (text.match(/^Verified text$/gm) ?? []).length,
       keepsStopping: /keeps stopping/i.test(text),
     };
   });
@@ -107,7 +111,10 @@ while (true) {
 const live = await read();
 const autoStoppedAt = live.after && live.endedByItself ? live.t : null;
 const stoppedEarly = live.after && live.t !== null && live.t < duration - 5;
-if (!live.after) await page.getByLabel('Stop and save').click();
+if (!live.after) {
+  if (!(await page.getByLabel('Stop and save').count())) await page.getByLabel('More options').click();
+  await page.getByLabel('Stop and save').click();
+}
 await page.waitForTimeout(2500);
 await page.screenshot({ path: join(OUT, `e2e.${id}.${size}.after.png`), fullPage: true });
 const after = await read();

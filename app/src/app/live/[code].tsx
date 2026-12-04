@@ -1,18 +1,17 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { LanguagePicker } from '@/components/language-picker';
-import { ListenControls } from '@/components/listen-controls';
+import { Dots, LanguageTabs, LiveFooter, LiveHeader, LiveLine, LiveNote, type LineTranslation, type ListenView } from '@/components/live-session';
 import { useT } from '@/lib/i18n';
-import { LiveArabic, LiveTranslation, Panel } from '@/components/live-text';
+import { FollowScroll, LiveArabic, LiveTranslation, Panel, translationPending } from '@/components/live-text';
 import { Text } from '@/components/text';
 import { Button, column } from '@/components/ui';
 import { StudyToggle } from '@/components/verse-study';
-import { useSettings } from '@/lib/languages';
+import { pickTranslation, useSettings } from '@/lib/languages';
 import { quran } from '@/lib/library';
 import { formatClock, saveKhutbah } from '@/lib/sessions';
 import { speakTranslation, stopSpeaking } from '@/lib/speech';
@@ -31,14 +30,15 @@ export default function Live() {
   }, []);
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { language } = useSettings();
+  const { language, settings, update: updateSettings } = useSettings();
+  const view: ListenView = settings.listenView ?? 'both';
+  const setView = (v: ListenView) => updateSettings({ listenView: v });
   const { code } = useLocalSearchParams<{ code: string }>();
   // DEMO01 replays a recorded sample; say so plainly so nobody thinks it is hearing them.
   const isDemo = String(code).toUpperCase() === 'DEMO01';
   const T = useT();
   const live = useLiveCaptions(code);
   const { width } = useWindowDimensions();
-  const [focus, setFocus] = useState(false);
   const [readAloud, setReadAloud] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
   const started = useRef(Date.now());
@@ -144,13 +144,6 @@ export default function Live() {
 
   const elapsed = formatClock(now - started.current - pausedFor.current.total - (live.paused ? now - pausedFor.current.since : 0));
 
-  const isLive = live.status === 'live' && !live.paused;
-  const statusPill = (
-    <View style={[styles.pill, { backgroundColor: isLive ? t.live : t.border }]}>
-      {isLive && <View style={styles.dot} />}
-      <Text style={[styles.pillText, { color: isLive ? '#fff' : t.text }]}>{live.paused ? T('PAUSED') : isDemo && live.status === 'live' ? T('SAMPLE') : STATUS_TEXT[live.status]}</Text>
-    </View>
-  );
   const ended = live.status === 'ended';
   const waiting = live.status === 'waiting';
   const wide = width >= 900;
@@ -159,49 +152,60 @@ export default function Live() {
   // Verses quoted, each once, for after the khutbah (broadcast sentences carry them; the sample carries references).
   const verseKeys = [...new Set(live.finals.flatMap((s) => [...(s.verses?.map((v) => v.key) ?? []), ...(s.refs?.flatMap((r) => (r.key ? [r.key] : [])) ?? [])]))];
 
+  const tag = live.paused
+    ? { label: T('PAUSED'), tone: 'quiet' as const }
+    : live.status === 'live'
+      ? live.session?.onHold
+        ? { label: T('ON HOLD'), tone: 'warn' as const }
+        : { label: isDemo ? T('SAMPLE') : 'LIVE', tone: 'live' as const }
+      : { label: T(STATUS_TEXT[live.status]).toUpperCase(), tone: live.status === 'reconnecting' ? ('warn' as const) : ('quiet' as const) };
+
+  // The khutbah sentence by sentence: the Arabic (verses in the verified text), the translation beneath.
+  // Each recited verse's verified translation is shown once; a sentence still being translated shows dots.
+  const seen = new Set<string>();
+  const lines = live.finals.map((s) => {
+    const own = s.recited ? null : pickTranslation(s.tr, language.code);
+    const ownText = own?.text.trim() ?? '';
+    let translations: LineTranslation[] = [];
+    if (ownText) translations = [{ key: 'tr', text: ownText }];
+    else if (s.recited || s.done) {
+      const verses = (s.verses ?? []).filter((v) => !seen.has(v.key));
+      verses.forEach((v) => seen.add(v.key));
+      translations = verses.map((v) => ({ key: v.key, text: pickTranslation(v.tr, language.code).text.trim(), quran: true, ref: v.key }));
+    }
+    const hasQuran = !!s.pieces?.some((p) => p.quran);
+    return (
+      <LiveLine
+        key={s.id}
+        spoken={view === 'translation' ? null : s.pieces?.length ? s.pieces.map((p) => ({ text: p.text, quran: !!p.quran })) : [{ text: s.ar }]}
+        spokenLang="ar"
+        verseRefs={hasQuran ? (s.verses?.map((v) => `${v.surahName ? `${v.surahName} ` : ''}${v.key}`) ?? s.refs?.map((r) => r.label)) : undefined}
+        translations={view === 'spoken' ? null : translations}
+        lang={own?.fallback && ownText ? 'en' : language.code}
+        pending={translationPending(s, language.code)}
+        stop="."
+      />
+    );
+  });
+  const following = live.status === 'live' && !live.paused;
+
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
-      <Stack.Screen
-        options={{
-          title: live.session?.mosque ?? 'Live',
-          headerShown: !focus,
-          headerRight: () => (
-            <Pressable onPress={() => setFocus(true)} accessibilityRole="button" accessibilityLabel="Focus mode" style={styles.headerBtn}>
-              <Icon name="focus" size={20} color={t.accent} />
-              <Text style={{ color: t.accent, fontWeight: '700' }}>Focus</Text>
-            </Pressable>
-          ),
-        }}
-      />
-
-      {focus ? (
-        <View style={[styles.focusBar, { paddingTop: insets.top + 8, backgroundColor: t.card, borderBottomColor: t.border }]}>
-          {statusPill}
-          <Text style={{ color: t.muted, flex: 1, fontSize: 13 }} numberOfLines={1}>Focus mode · screen stays on</Text>
-          <Pressable onPress={() => setFocus(false)} accessibilityRole="button" accessibilityLabel="Exit focus mode" style={styles.headerBtn}>
-            <Icon name="close" size={20} color={t.muted} />
-          </Pressable>
-        </View>
-      ) : (
-        <View style={column}>
-          <View style={styles.statusRow}>
-            {statusPill}
-            <Text style={{ color: t.muted, flex: 1 }} numberOfLines={1}>{live.session?.title}</Text>
-          </View>
-          <LanguagePicker available={live.session?.languages} />
-          {isDemo && (
-            <View style={[styles.demoNote, { backgroundColor: t.goldSoft }]}>
-              <Icon name="info" size={18} color={t.gold} />
-              <Text style={{ color: t.text, flex: 1, fontSize: 13, lineHeight: 19 }}>
-                {T('This is a recorded sample khutbah. It plays the same words every time and does not use your microphone. To follow a real khutbah, join your masjid’s code or use Listen with my phone.')}
-              </Text>
-            </View>
-          )}
-        </View>
+      <Stack.Screen options={{ title: live.session?.mosque ?? 'Live', headerShown: false }} />
+      <LiveHeader title={live.session?.mosque ?? live.session?.title ?? T('Live khutbah')} subtitle={live.session?.mosque ? live.session?.title : T('Khutbah · Arabic')} tag={tag} top={insets.top}>
+        <LanguageTabs available={live.session?.languages} />
+      </LiveHeader>
+      {isDemo && !ended && (
+        <LiveNote>{T('This is a recorded sample khutbah. It plays the same words every time and does not use your microphone. To follow a real khutbah, join your masjid’s code or use Listen with my phone.')}</LiveNote>
       )}
 
       {live.error ? (
-        <Text style={{ color: t.live, margin: 16 }}>{live.error}</Text>
+        <View style={{ gap: 4 }}>
+          <LiveNote tone="warn">{live.error}</LiveNote>
+          <View style={{ alignItems: 'center', paddingTop: 8 }}>
+            <Button label={T('Enter another code')} icon="scan" kind="secondary" onPress={() => router.replace('/join')} />
+          </View>
+        </View>
       ) : waiting ? (
         <View style={[styles.done, { backgroundColor: t.card, borderColor: t.border }]}>
           <Icon name="info" size={22} color={t.muted} />
@@ -238,29 +242,50 @@ export default function Live() {
           )}
         </ScrollView>
       ) : (
-        <View style={[styles.panels, { flexDirection: wide ? 'row-reverse' : 'column', maxWidth: wide ? 1240 : 820 }]}>
-          {live.session?.onHold && !live.paused && (
-            <Text style={{ color: t.gold, textAlign: 'center', fontWeight: '700' }}>The mosque has paused the broadcast. It continues here when they resume.</Text>
-          )}
-          {live.paused && <Text style={{ color: t.muted, textAlign: 'center' }}>Paused. New words are held and appear when you press play.</Text>}
-          <Panel label={arabicLabel} live>
-            {live.finals.length || live.partial ? (
-              <LiveArabic finals={live.finals} partial={live.partial} waiting={!live.partial && !live.paused} />
-            ) : (
-              <Text style={{ color: t.muted, lineHeight: 22 }}>{T('Waiting for the imam to begin…')}</Text>
-            )}
-          </Panel>
-          <Panel label={translationLabel} live>
-            <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} />
-          </Panel>
-        </View>
+        <>
+          {live.session?.onHold && !live.paused && <LiveNote tone="warn">The mosque has paused the broadcast. It continues here when they resume.</LiveNote>}
+          {live.paused && <LiveNote>Paused. New words are held and appear when you press play.</LiveNote>}
+          <View style={[styles.stream, { maxWidth: wide ? 900 : 720 }]}>
+            <FollowScroll>
+              <View style={styles.lines}>
+                {lines}
+                {live.partial ? (
+                  view === 'translation' ? (
+                    <Dots end={language.code === 'ur'} />
+                  ) : (
+                    <LiveLine spoken={[{ text: live.partial }]} spokenLang="ar" partial translations={null} lang={language.code} />
+                  )
+                ) : null}
+                {!live.finals.length && !live.partial && (
+                  <Text style={{ color: t.muted, lineHeight: 22, textAlign: 'center', paddingVertical: 28 }}>{T(live.status === 'connecting' ? 'Connecting…' : 'Waiting for the imam to begin…')}</Text>
+                )}
+                {following && !live.partial && live.finals.length > 0 && <Dots end />}
+              </View>
+            </FollowScroll>
+          </View>
+        </>
       )}
 
       {!ended && !waiting && !live.error && (
-        <ListenControls
-          mode={isDemo ? 'play' : 'follow'}
-          elapsed={elapsed}
+        <LiveFooter
           paused={live.paused}
+          onPause={togglePause}
+          status={`${T(live.paused ? 'Paused' : isDemo ? 'Playing sample' : 'Following live')} · ${elapsed}`}
+          indicator={
+            live.status === 'reconnecting' ? (
+              <Text style={{ color: t.gold, fontSize: 11.5 }}>{T('Reconnecting…')}</Text>
+            ) : live.status === 'connecting' ? (
+              <Text style={{ color: t.muted, fontSize: 11.5 }}>{T('Connecting…')}</Text>
+            ) : (
+              <Text numberOfLines={1} style={{ color: t.muted, fontSize: 11.5 }}>{T('Screen stays on')}</Text>
+            )
+          }
+          active={following && !live.session?.onHold}
+          activeLabel={T(isDemo ? 'Playing sample' : 'Following live')}
+          hint={live.status === 'reconnecting' ? T('Reconnecting…') : live.status === 'connecting' ? T('Connecting…') : undefined}
+          view={view}
+          onView={setView}
+          spokenName={T('Arabic')}
           readAloud={readAloud}
           onToggleRead={() => {
             if (readAloud) stopSpeaking();
@@ -270,7 +295,6 @@ export default function Live() {
             }
             setReadAloud(!readAloud);
           }}
-          onPause={togglePause}
           onStop={stop}
           bottom={insets.bottom}
         />
@@ -280,13 +304,7 @@ export default function Live() {
 }
 
 const styles = StyleSheet.create({
-  demoNote: { flexDirection: 'row', gap: 10, borderRadius: 14, padding: 12, marginHorizontal: 16, marginBottom: 10 },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingTop: 10 },
-  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#fff' },
-  pillText: { fontWeight: '700', fontSize: 12, letterSpacing: 1 },
-  headerBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 6 },
-  focusBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   done: { margin: 16, borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
-  panels: { flex: 1, width: '100%', alignSelf: 'center', gap: 12, paddingHorizontal: 14, paddingBottom: 10 },
+  stream: { flex: 1, width: '100%', alignSelf: 'center' },
+  lines: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 24, gap: 6 },
 });

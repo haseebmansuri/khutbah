@@ -122,7 +122,7 @@ ok((await imam.page.locator('svg').filter({ has: imam.page.locator('path') }).co
 // ---- 4. A listener's phone and the TV join
 const phone = await open();
 await phone.page.goto(`${BASE}/live/${code}`);
-await phone.page.getByText('KHUTBAH · ARABIC').waitFor({ timeout: 15000 });
+await phone.page.getByRole('tablist', { name: 'Translation language' }).waitFor({ timeout: 15000 });
 const tv = await open({ size: { width: 1920, height: 1080 }, mobile: false });
 await tv.page.goto(`${BASE}/tv/${code}`);
 await tv.page.getByText('Scan to follow in your language').waitFor({ timeout: 15000 });
@@ -150,7 +150,7 @@ ok(/إِنَّ الْحَمْدَ لِلَّهِ/.test(body), 'phone: a known fo
 ok(/praise/i.test(body), 'phone: the formula’s checked translation', body.match(/[^\n]*praise[^\n]*/i)?.[0]?.slice(0, 80));
 ok(/\(3:102\)/.test(body) && /ٱ/.test(body), 'phone: the recited verse in the Uthmani text with its verified translation (3:102)');
 ok(strip(body).includes('عباد الله اوصيكم'), 'phone: the imam’s own sentence');
-ok((await phone.page.locator('text=KHUTBAH · ARABIC').count()) === 1 && (await phone.page.getByText(/^TRANSLATION · /).count()) === 1, 'phone: two paragraphs, no cards');
+ok(/Verified text/.test(body) && /Qur’an · [^\n]*3:102/.test(body), 'phone: the verse sentence is marked as verified Qur’an (3:102)');
 const tvBody = await text(tv.page);
 ok(/\(3:102\)/.test(tvBody) && strip(tvBody).includes('عباد الله اوصيكم'), 'TV: shows the Arabic and the translation');
 await tv.page.getByRole('tab', { name: 'اردو' }).click();
@@ -173,7 +173,7 @@ ok(await phone.page.getByText('LIVE NOW').isVisible(), 'masjid page: shows the l
 ok((await text(phone.page)).includes('1:30 pm'), 'masjid page on another phone: the timings the masjid published');
 await phone.page.getByRole('button', { name: 'Follow the khutbah' }).click();
 await phone.page.waitForURL(new RegExp(`/live/${code}`), { waitUntil: 'commit' });
-await phone.page.getByText('KHUTBAH · ARABIC').waitFor();
+await phone.page.getByRole('tablist', { name: 'Translation language' }).waitFor();
 // What was said so far arrives just after the page appears: give it up to 8 s.
 let rejoined = '';
 for (let t = Date.now(); Date.now() - t < 8000; await phone.page.waitForTimeout(250)) {

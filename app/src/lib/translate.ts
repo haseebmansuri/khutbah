@@ -42,8 +42,9 @@ async function postJson<T>(path: string, payload: unknown, timeoutMs: number): P
     if (r.status === 503) serverOffUntil = Date.now() + 60_000;
     return r.ok ? ((await r.json()) as T) : null;
   } catch {
-    // Server not running or unreachable: try again in a little while.
-    serverOffUntil = Date.now() + 15_000;
+    // Server not running or unreachable: try again in a little while. A reply that was only slow
+    // (the model busy while the imam speaks fast) is not a server that is off: the next sentences still go.
+    if (!ctrl.signal.aborted) serverOffUntil = Date.now() + 15_000;
     return null;
   } finally {
     clearTimeout(timer);
@@ -52,7 +53,7 @@ async function postJson<T>(path: string, payload: unknown, timeoutMs: number): P
 
 /** The khutbah server's translator (translation memory, then its model). */
 export async function serverTranslate(text: string, lang: string, languageName: string, context: string[], from: string): Promise<string | null> {
-  const r = await postJson<{ text: string }>('/api/translate', { text, lang, languageName, from, context: context.slice(-4) }, 20_000);
+  const r = await postJson<{ text: string }>('/api/translate', { text, lang, languageName, from, context: context.slice(-4) }, 45_000);
   return r?.text?.trim() || null;
 }
 
