@@ -30,8 +30,14 @@ async function chapter(n, tries = 4) {
 }
 
 mkdirSync(OUT, { recursive: true });
-const search = JSON.parse(readFileSync(join(ROOT, 'app', 'public', 'data', 'quran', 'search.json'), 'utf8'));
-const simple = new Map(search.map(([s, a, t]) => [`${s}:${a}`, t]));
+// Word counts of the Simple text as shown, where a pause mark (ۛ ۚ) stands as its own token just as
+// in the Uthmani text; search.json's normalised text drops those marks.
+const simple = new Map();
+for (let n = 1; n <= 114; n++) {
+  const { verses } = JSON.parse(readFileSync(join(ROOT, 'app', 'public', 'data', 'quran', `${n}.json`), 'utf8'));
+  verses.forEach((v, i) => simple.set(`${n}:${i + 1}`, v[0].trim()));
+}
+const search = [...simple.keys()].map((k) => k.split(':').map(Number));
 const align = {};
 let total = 0;
 for (let n = 1; n <= 114; n++) {
@@ -40,7 +46,7 @@ for (let n = 1; n <= 114; n++) {
   for (const v of verses) {
     const [, a] = v.verse_key.split(':').map(Number);
     texts[a - 1] = v.text_uthmani.trim();
-    if (texts[a - 1].split(/\s+/).length === simple.get(v.verse_key)?.split(' ').length) align[v.verse_key] = 1;
+    if (texts[a - 1].split(/\s+/).length === simple.get(v.verse_key)?.split(/\s+/).length) align[v.verse_key] = 1;
   }
   if (texts.some((t) => !t) || texts.length !== search.filter(([s]) => s === n).length) throw new Error(`surah ${n}: ayah count mismatch`);
   writeFileSync(join(OUT, `${n}.json`), JSON.stringify(texts));

@@ -46,7 +46,8 @@ DIAC = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ]")
 def norm(t):
     t = DIAC.sub("", t)
     t = re.sub("[إأآٱا]", "ا", t).replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
-    return re.sub(r"[^ء-ي ]", "", t).strip()
+    # Removing a pause mark (ۛ ۚ ۖ) leaves two spaces: collapse them, or split(" ") yields empty words.
+    return re.sub(r" +", " ", re.sub(r"[^ء-ي ]", "", t)).strip()
 dump(f"{OUT}/quran/search.json", [[r["chapter"], r["verse"], norm(r["text"][len(BISMILLAH):] if r["verse"] == 1 and r["chapter"] not in (1, 9) and r["text"].startswith(BISMILLAH) else r["text"])] for r in eds[0]])
 
 # Hadith
@@ -58,33 +59,47 @@ BOOKS = [
     ("muslim", "Sahih Muslim", ["ara", "eng", "urd"]),
 ]
 LANG = {"ara": "ar", "eng": "en", "urd": "ur", "ben": "bn"}
+BR = re.compile(r"\s*<br\s*/?>\s*", re.I)  # the Nawawi and Qudsi Arabic carry <br> line breaks
+LINK = re.compile(r"\s*﴿\s*<[^>]*>\s*﴾\s*")  # some Muslim Urdu has ﴿<http : //tanzil.net/>﴾ between ayat
 index = []
 for key, title, langs in BOOKS:
     data = {l: load(f"h-{l}-{key}") for l in langs}
     meta = data["eng"]["metadata"]
     by_num = {l: {h["hadithnumber"]: h for h in d["hadiths"]} for l, d in data.items()}
+    # Sahih Muslim files some hadith under book 0 (the Introduction) although their numbers fall in
+    # later books: put each in the book whose number range holds it (numbers run on across books).
+    ranges = sorted((d["hadithnumber_first"], d["hadithnumber_last"], int(s)) for s, d in meta["section_details"].items() if s != "0")
+    intro_last = meta["section_details"].get("0", {}).get("hadithnumber_last", 0)
+    def book_of(h):
+        b, n = h["reference"]["book"], h["hadithnumber"]
+        if b != 0 or n <= intro_last:
+            return b
+        inside = [s for lo, hi, s in ranges if lo <= n <= hi]
+        before = [s for lo, hi, s in ranges if lo <= n]
+        return inside[0] if inside else before[-1] if before else 0
     sections = []
     for sid, name in meta["sections"].items():
-        det = meta["section_details"][sid]
         if sid == "0" and not name:
             continue
         rows = []
         for h in data["eng"]["hadiths"]:
-            if h["reference"]["book"] != int(sid):
+            if book_of(h) != int(sid):
                 continue
             n = h["hadithnumber"]
             row = {"n": n, "grades": [g["grade"] for g in h.get("grades", [])]}
             for l in langs:
                 other = by_num[l].get(n)
                 if other and other["text"].strip():
-                    row[LANG[l]] = other["text"].strip()
+                    row[LANG[l]] = LINK.sub(" ۝ ", BR.sub("\n", other["text"])).strip()
             if row.get("en") or row.get("ar"):
                 rows.append(row)
         if not rows:
             continue
+        rows.sort(key=lambda r: r["n"])
         dump(f"{OUT}/hadith/{key}/{sid}.json", rows)
-        sections.append({"id": int(sid), "name": name or title, "count": len(rows),
-                         "first": det["hadithnumber_first"], "last": det["hadithnumber_last"]})
+        # From the rows: the source's section_details ranges are wrong for some Muslim books.
+        sections.append({"id": int(sid), "name": (name or title).strip(), "count": len(rows),
+                         "first": int(rows[0]["n"]), "last": int(rows[-1]["n"])})
     index.append({"key": key, "title": title, "langs": [LANG[l] for l in langs], "sections": sections,
                   "count": sum(s["count"] for s in sections)})
 dump(f"{OUT}/hadith/index.json", index)
