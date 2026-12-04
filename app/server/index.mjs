@@ -51,7 +51,7 @@ async function translateRoute(req, res) {
   const from = str(b.from, 30) || 'Arabic';
   if (!text || !lang || !languageName) return json(res, 400, { error: 'text, lang and languageName are needed' });
   const context = Array.isArray(b.context) ? b.context.slice(-4).map((c) => str(c, 600)) : [];
-  const out = await translateText({ text, lang, languageName, from, context });
+  const out = await translateText({ text, lang, languageName, from, context, best: b.best === true });
   return out.text ? json(res, 200, out) : json(res, out.status, { error: out.error });
 }
 

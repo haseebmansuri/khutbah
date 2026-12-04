@@ -52,8 +52,8 @@ async function postJson<T>(path: string, payload: unknown, timeoutMs: number): P
 }
 
 /** The khutbah server's translator (translation memory, then its model). */
-export async function serverTranslate(text: string, lang: string, languageName: string, context: string[], from: string): Promise<string | null> {
-  const r = await postJson<{ text: string }>('/api/translate', { text, lang, languageName, from, context: context.slice(-4) }, 45_000);
+export async function serverTranslate(text: string, lang: string, languageName: string, context: string[], from: string, best = false): Promise<string | null> {
+  const r = await postJson<{ text: string }>('/api/translate', { text, lang, languageName, from, context: context.slice(-4), ...(best ? { best: true } : {}) }, 45_000);
   return r?.text?.trim() || null;
 }
 
@@ -126,11 +126,20 @@ function islamicTerms(text: string, lang: string) {
   if (lang === 'ur') return text.replace(/(^|[^؀-ۿ])خدا(?=[^؀-ۿ]|$)/g, '$1اللہ');
   if (lang === 'hi')
     return text
-      .replace(/,? भगवान उन्हें आशीर्वाद दें और उन्हें शांति प्रदान करें,?/g, ' ﷺ')
+      .replace(/,? ?(अल्लाह|भगवान) (उन्हें|उसे) आशीर्वाद (दें|दे)( और (उन्हें|उसे) शांति प्रदान (करें|करे))?,?/g, ' ﷺ')
+      .replace(/,? ?(उन पर|उस पर) (शांति|सलाम)( और आशीर्वाद)? (हो|हों),?/g, ' ﷺ')
+      .replace(/,? ?शांति और आशीर्वाद (उन पर|उस पर) (हो|हों),?/g, ' ﷺ')
       .replace(/परमेश्वर|ईश्वर|भगवान/g, 'अल्लाह')
+      .replace(/हे अल्लाह/g, 'ऐ अल्लाह')
       .replace(/प्रार्थना/g, 'नमाज़')
       .replace(/स्वर्ग/g, 'जन्नत')
-      .replace(/नरक/g, 'जहन्नम');
+      .replace(/नरक/g, 'जहन्नम')
+      .replace(/धर्म/g, 'दीन')
+      .replace(/विश्वासियों/g, 'ईमान वालों')
+      .replace(/विश्वास/g, 'ईमान')
+      .replace(/उपवास/g, 'रोज़ा')
+      .replace(/क़ुरान|कुरान/g, 'क़ुरआन')
+      .replace(/सेवकों/g, 'बंदों');
   if (lang === 'ur-Latn') {
     // The free translator spells Urdu letter by letter; these are the everyday spellings.
     const words: Record<string, string> = {
@@ -138,6 +147,7 @@ function islamicTerms(text: string, lang: string) {
       wah: 'woh', yah: 'yeh', jant: 'jannat', jahnam: 'jahannam', rasol: 'Rasool', nabi: 'Nabi', apane: 'apne', apani: 'apni',
       cunkah: 'kyunke', kion: 'kyun', ejjat: 'izzat', waldin: 'walidain', koshash: 'koshish', shaqs: 'shakhs', ston: 'sutoon',
       tamahin: 'tumhein', jisa: 'jaisa', chahe: 'chahiye', ap: 'aap', hamin: 'hamein',
+      jas: 'jis', baniyad: 'buniyad', dalon: 'dilon', dal: 'dil', zandgi: 'zindagi', waqat: 'waqt', zikar: 'zikr', fazal: 'fazl', dita: 'deta', diti: 'deti', ditay: 'dete',
     };
     return text
       .replace(/\bsal[iy]? (ad|allah) al[iy]+a? w[ae]? ?s[ae]?l+[ae]?m\b/gi, 'ﷺ')
@@ -155,6 +165,31 @@ export async function freeTranslate(text: string, lang: string, from = 'Arabic')
   if (!r) return null;
   if (lang === 'ur-Latn') return r.roman ? islamicTerms(r.roman, lang) : null;
   return islamicTerms(r.text, lang);
+}
+
+/**
+ * Fast, then best: with the khutbah server's model, the free translator's line (under a second) is
+ * handed to onQuick at once and the model's better one (measured: chrF++ +5 English, +6 Urdu,
+ * +13 Hindi, +11 Roman Urdu on real khutbah sentences; scripts/bench-mt) is returned when it comes.
+ * Anywhere else this is translateLine.
+ */
+export async function translateBest(
+  text: string,
+  languageName: string,
+  context: string[],
+  from: string,
+  lang: string,
+  onQuick: (quick: string) => void,
+): Promise<string | null> {
+  const can = (await getSampler()) ? null : await capabilities();
+  if (!can?.translate) return translateLine(text, languageName, context, from, lang);
+  let settled = false;
+  void freeTranslate(text, lang, from).then((quick) => {
+    if (quick && !settled) onQuick(quick);
+  });
+  const best = await serverTranslate(text, lang, languageName, context, from, true);
+  settled = true;
+  return best ?? freeTranslate(text, lang, from);
 }
 
 export async function translateLine(text: string, languageName: string, context: string[] = [], from = 'Arabic', lang = languageName): Promise<string | null> {

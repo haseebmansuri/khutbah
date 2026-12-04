@@ -26,6 +26,7 @@ const ROMAN = {
   wah: 'woh', yah: 'yeh', jant: 'jannat', jahnam: 'jahannam', rasol: 'Rasool', nabi: 'Nabi', apane: 'apne', apani: 'apni',
   cunkah: 'kyunke', kion: 'kyun', ejjat: 'izzat', waldin: 'walidain', koshash: 'koshish', shaqs: 'shakhs', ston: 'sutoon',
   tamahin: 'tumhein', jisa: 'jaisa', chahe: 'chahiye', ap: 'aap', hamin: 'hamein',
+  jas: 'jis', baniyad: 'buniyad', dalon: 'dilon', dal: 'dil', zandgi: 'zindagi', waqat: 'waqt', zikar: 'zikr', fazal: 'fazl', dita: 'deta', diti: 'deti', ditay: 'dete',
 };
 
 export function freeFixes(text, lang) {
@@ -38,10 +39,20 @@ export function freeFixes(text, lang) {
   }
   if (lang === 'hi') {
     out = out
-      .replace(/,? भगवान उन्हें आशीर्वाद दें और उन्हें शांति प्रदान करें,?/g, ' ﷺ')
+      .replace(/,? ?(अल्लाह|भगवान) (उन्हें|उसे) आशीर्वाद (दें|दे)( और (उन्हें|उसे) शांति प्रदान (करें|करे))?,?/g, ' ﷺ')
+      .replace(/,? ?(उन पर|उस पर) (शांति|सलाम)( और आशीर्वाद)? (हो|हों),?/g, ' ﷺ')
+      .replace(/,? ?शांति और आशीर्वाद (उन पर|उस पर) (हो|हों),?/g, ' ﷺ')
+      .replace(/परमेश्वर|ईश्वर|भगवान/g, 'अल्लाह')
+      .replace(/हे अल्लाह/g, 'ऐ अल्लाह')
       .replace(/प्रार्थना/g, 'नमाज़')
       .replace(/स्वर्ग/g, 'जन्नत')
-      .replace(/नरक/g, 'जहन्नम');
+      .replace(/नरक/g, 'जहन्नम')
+      .replace(/धर्म/g, 'दीन')
+      .replace(/विश्वासियों/g, 'ईमान वालों')
+      .replace(/विश्वास/g, 'ईमान')
+      .replace(/उपवास/g, 'रोज़ा')
+      .replace(/क़ुरान|कुरान/g, 'क़ुरआन')
+      .replace(/सेवकों/g, 'बंदों');
   }
   if (lang === 'ur-Latn') {
     out = out

@@ -13,6 +13,28 @@
 
 It takes about 6 s per sentence on this laptop. It is now built into the server as the first choice (DECISIONS C-1 to C-3).
 
+## The free translator, and "fast, then best" (4 Dec 2026)
+
+The published app (GitHub Pages) has no server, so it now falls back on Google Translate's free web endpoint (`run-free.mjs`, `app/server/free-translate.mjs`), with the app's wording fixes.
+
+| System (real khutbah, chrF++) | en | ur | hi | Roman Urdu | Time per sentence |
+|---|---|---|---|---|---|
+| Gemma-4-E4B + 4 fixed examples (laptop) | **56.1** | **47.9** | **40.6** | **44.0** | 6.2 s (28 s when the laptop is busy) |
+| Free translator + wording fixes | 50.6 | 42.0 | 28.4 | 33.5 | 0.1–0.6 s |
+
+- **Tried and dropped:** Hindi through Urdu (Arabic → Urdu → Hindi) scored 27.8, against 27.5 directly.
+- **Kept, small gains:**
+  - Hindi word fixes (धर्म → दीन, विश्वास → ईमान, the salutation → ﷺ): +1.0.
+  - Roman Urdu spellings: +0.6.
+- **What the app does now, "fast, then best":**
+  - With the laptop's model, the free line shows at once and the model's better line replaces it when it comes. This applies to Listen with my phone and the mosque broadcast.
+  - Without a server, only the free translator is used.
+  - A model line that arrives late is still saved in the translation memory.
+- **Every language pair works:**
+  - Speakers: Arabic, Urdu, Hindi and English.
+  - Listener languages: English, Urdu, Hindi, Roman Urdu, Bengali, Malayalam and Tamil.
+  - 28 pairs tested, each under 2 s.
+
 ## Accuracy now and after
 
 chrF++, 0 to 100. As a rough guide:

@@ -20,7 +20,7 @@ import { phrasebookMatch } from '@/lib/phrasebook';
 import { formatClock, getSaved, saveKhutbah, updateSaved } from '@/lib/sessions';
 import { speakTranslation, stopSpeaking } from '@/lib/speech';
 import { canShareText, flush, track } from '@/lib/telemetry';
-import { translateLine } from '@/lib/translate';
+import { translateBest, translateLine } from '@/lib/translate';
 import { detectVerses, type Piece, type Verse } from '@/lib/verse-detect';
 import { warmVerses } from '@/lib/verse-match';
 import { diacritize, prepareDiacritizer } from '@/lib/tashkeel';
@@ -206,12 +206,12 @@ export default function Listen() {
   };
 
   /** A machine translation arrived; it never replaces a verified verse translation. */
-  const translated = (id: number, patch: Partial<Sentence>) => {
+  const translated = (id: number, patch: Partial<Sentence>, quiet = false) => {
     // Decided here, not inside the state update: React runs that later, so it can't tell us whether to read aloud.
     if (lockedIds.current.has(id)) return;
     lateTranslation(id, patch.tr);
     setSentences((ss) => ss.map((s) => (s.id === id && !s.locked ? { ...s, ...patch } : s)));
-    if (patch.tr) speak(patch);
+    if (patch.tr && !quiet) speak(patch);
   };
 
   /**
@@ -303,15 +303,30 @@ export default function Listen() {
       return translated(id, { tr: formula.tr, ...(formula.ar ? { pieces: [{ text: formula.ar }] } : {}), status: 'done' });
     }
     const lang = langRef.current;
+    // The quick line is shown (and read aloud) first; the better one replaces it quietly.
+    let quick = false;
     if (lang.code === 'ur-Latn') {
       // Roman Urdu is read aloud from the Urdu-script version by an Urdu voice, so fetch both.
-      const [roman, urdu] = await Promise.all([translateLine(ar, 'Roman Urdu (Urdu in Latin letters)', context, 'Arabic', 'ur-Latn'), translateLine(ar, 'Urdu', context, 'Arabic', 'ur')]);
-      countTranslation(!!roman, finalAt);
-      return translated(id, roman ? { tr: { 'ur-Latn': roman, ...(urdu ? { ur: urdu } : {}) }, status: 'done' } : { status: 'arabic-only' });
+      const urduP = translateLine(ar, 'Urdu', context, 'Arabic', 'ur');
+      const roman = await translateBest(ar, 'Roman Urdu (Urdu in Latin letters)', context, 'Arabic', 'ur-Latn', (q) => {
+        quick = true;
+        countTranslation(true, finalAt);
+        translated(id, { tr: { 'ur-Latn': q }, status: 'done' });
+      });
+      const urdu = await urduP;
+      if (!quick) countTranslation(!!roman, finalAt);
+      if (roman) return translated(id, { tr: { 'ur-Latn': roman, ...(urdu ? { ur: urdu } : {}) }, status: 'done' }, quick);
+      if (!quick) translated(id, { status: 'arabic-only' });
+      return;
     }
-    const text = await translateLine(ar, lang.label, context, 'Arabic', lang.code);
-    countTranslation(!!text, finalAt);
-    translated(id, text ? { tr: { [lang.code]: text }, status: 'done' } : { status: 'arabic-only' });
+    const text = await translateBest(ar, lang.label, context, 'Arabic', lang.code, (q) => {
+      quick = true;
+      countTranslation(true, finalAt);
+      translated(id, { tr: { [lang.code]: q }, status: 'done' });
+    });
+    if (!quick) countTranslation(!!text, finalAt);
+    if (text) translated(id, { tr: { [lang.code]: text }, status: 'done' }, quick);
+    else if (!quick) translated(id, { status: 'arabic-only' });
   };
 
   /** The imam's words in a sentence shown as recitation, translated on their own (the verse keeps its verified translation). */
@@ -796,7 +811,7 @@ export default function Listen() {
             )}
             <Button label="Start a new khutbah" icon="mic" kind="secondary" onPress={() => setPhase('idle')} />
             <Text style={{ color: t.faint, fontSize: 12, textAlign: 'center', lineHeight: 18 }}>
-              Automatic captions and translations can contain mistakes. Qur’an verses are always shown from the verified text. Khutbahs are saved only on this device.
+              Automatic captions and translations can contain mistakes. The imam’s sentences are translated by machine (the masjid’s own computer, or Google Translate); Qur’an verses are always shown from the verified text. Khutbahs are saved only on this device.
             </Text>
           </View>
         </ScrollView>
@@ -887,7 +902,7 @@ export default function Listen() {
           <Text style={{ color: t.muted, textAlign: 'center', padding: 20, lineHeight: 21 }}>The khutbah will appear here sentence by sentence: the Arabic, with your translation beneath it.</Text>
 
           <Text style={{ color: t.faint, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 8 }}>
-            Automatic captions and translations can contain mistakes. Qur’an verses are always shown from the verified text. Khutbahs are saved only on this device.
+            Automatic captions and translations can contain mistakes. The imam’s sentences are translated by machine (the masjid’s own computer, or Google Translate); Qur’an verses are always shown from the verified text. Khutbahs are saved only on this device.
           </Text>
         </View>
       </ScrollView>

@@ -18,7 +18,7 @@ import { normalizeArabic } from './arabic.mjs';
 import { requireMasjid } from './auth.mjs';
 import { fail, logError, str } from './http.mjs';
 import { audit, one, q } from './store.mjs';
-import { LANGUAGE_NAMES, translateText } from './translate.mjs';
+import { freeOn, freeTranslate, LANGUAGE_NAMES, translateText, translator } from './translate.mjs';
 
 const LIMITS = { mosque: 120, title: 160, imam: 80, ar: 4000, partial: 2000 };
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: easy to read out and type
@@ -345,16 +345,31 @@ async function translateSegment(s, seg) {
   s.context.push(seg.ar);
   const langs = s.languages.filter((l) => !seg.tr[l]);
   const out = {};
+  // With a model running, the free translator's line (under a second) is shown first and the model's
+  // better one (several seconds) replaces it; without a model, translateText uses the free one.
+  const quickFirst = !!translator() && freeOn();
   await Promise.all(
     langs.map(async (lang) => {
-      const r = await translateText({ text: seg.ar, lang, languageName: LANGUAGE_NAMES[lang], context });
+      let settled = false;
+      // A moment's wait first: a line already in the translation memory needs no quick version.
+      if (quickFirst)
+        setTimeout(() => {
+          if (settled) return;
+          void freeTranslate(seg.ar, lang).then((quick) => {
+            if (!quick || settled || out[lang]) return;
+            seg.tr[lang] = quick;
+            toListeners(s, { type: 'tr', id: seg.id, tr: { [lang]: quick } });
+          });
+        }, 300);
+      const r = await translateText({ text: seg.ar, lang, languageName: LANGUAGE_NAMES[lang], context, best: quickFirst });
+      settled = true;
       if (r.text) out[lang] = r.text;
     }),
   );
   Object.assign(seg.tr, out);
   seg.done = true;
   toListeners(s, { type: 'tr', id: seg.id, tr: out, done: true });
-  if (Object.keys(out).length) write(s, () => q('update transcript_segments set tr = $3 where session_code = $1 and seq = $2', [s.code, seg.id, JSON.stringify(seg.tr)]));
+  if (Object.keys(seg.tr).length) write(s, () => q('update transcript_segments set tr = $3 where session_code = $1 and seq = $2', [s.code, seg.id, JSON.stringify(seg.tr)]));
 }
 
 /** Waits for every pending database write (tests, shutdown). */

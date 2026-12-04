@@ -3,13 +3,15 @@
 //   node chrome/run.mjs --startup [runs=5]         startup delay breakdown
 // Needs Google Chrome installed (branded Chrome carries the speech service).
 // Writes out/chrome.<id>.json and out/chrome.startup.json.
-import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { AUDIO, HERE, OUT, pick } from '../files.mjs';
 
-const LANG = { juma: 'ar-SA', eid: 'ar-SA', emotional: process.env.EMOTIONAL_LANG ?? 'ar-SA' };
+// CHROME_LANG=ar-EG compares another Arabic locale (written to out/locale/<lang>.<id>.json).
+const ONE = process.env.CHROME_LANG;
+const LANG = ONE ? { juma: ONE, eid: ONE, emotional: ONE } : { juma: 'ar-SA', eid: 'ar-SA', emotional: process.env.EMOTIONAL_LANG ?? 'ar-SA' };
 const args = process.argv.slice(2);
 
 // Serve the harness and the audio on localhost (a secure context for the mic).
@@ -58,7 +60,8 @@ if (args[0] === '--startup') {
       await page.goto(`${base}/harness.html`);
       const started = Date.now();
       await page.evaluate((o) => run(o), { wav: `/audio/${f.id}.48k.wav`, lang: LANG[f.id] });
-      writeFileSync(join(OUT, `chrome.${f.id}.json`), JSON.stringify({ provider: 'chrome', lang: LANG[f.id], file: f.id, wallSeconds: (Date.now() - started) / 1000, events }, null, 1));
+      if (ONE) mkdirSync(join(OUT, 'locale'), { recursive: true });
+      writeFileSync(join(OUT, ONE ? `locale/${ONE}${process.env.RUN_TAG ?? ''}.${f.id}.json` : `chrome.${f.id}.json`), JSON.stringify({ provider: 'chrome', lang: LANG[f.id], file: f.id, wallSeconds: (Date.now() - started) / 1000, events }, null, 1));
       console.log(`${f.id}: done, ${lines} lines`);
       await page.context().close();
     }),

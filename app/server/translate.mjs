@@ -23,6 +23,9 @@ const FREE = process.env.FREE_TRANSLATE !== '0';
 const FREE_AFTER_MS = Number(process.env.FREE_AFTER_MS ?? 8000);
 /** Whether anything can translate: a model, or the free translator. */
 export const canTranslate = () => !!translator() || FREE;
+/** Whether the free translator may be used (FREE_TRANSLATE is not 0). */
+export const freeOn = () => FREE;
+export { freeTranslate };
 
 /** The languages a mosque can offer, with the names the model is given. */
 export const LANGUAGE_NAMES = {
@@ -38,7 +41,7 @@ export const LANGUAGE_NAMES = {
 /**
  * Returns { text, source } or { error, status } (503: no memory and no model; 502: the model failed or declined).
  */
-export async function translateText({ text, lang, languageName, from = 'Arabic', context = [] }) {
+export async function translateText({ text, lang, languageName, from = 'Arabic', context = [], best = false }) {
   const norm = textKey(text, from);
   // Text with nothing left after normalising (e.g. only punctuation) is never cached.
   const key = norm ? `${from}:${norm}` : '';
@@ -47,12 +50,14 @@ export async function translateText({ text, lang, languageName, from = 'Arabic',
   const model = translator();
   if (!model && !FREE) return { status: 503, error: 'no translation model: set LOCAL_LLM_URL (free) or ANTHROPIC_API_KEY in app/.env' };
   const viaModel = model ? model.run({ text, lang, languageName, from, context }).catch(() => null) : Promise.resolve(null);
-  const first = FREE ? await Promise.race([viaModel, new Promise((ok) => setTimeout(() => ok('late'), FREE_AFTER_MS))]) : await viaModel;
+  // best: the caller already shows the free translator's line and waits for the model's better one.
+  const first = FREE && !best ? await Promise.race([viaModel, new Promise((ok) => setTimeout(() => ok('late'), FREE_AFTER_MS))]) : await viaModel;
   if (first && first !== 'late') {
     if (key) await remember(key, lang, first, model.name).catch(() => {});
     return { text: first, source: 'model' };
   }
-  // The free translator's lines are not remembered: the model's better one can still be saved later.
+  // The free translator's lines are not remembered; the model's, when it comes late, still is.
+  if (first === 'late' && key) void viaModel.then((late) => late && remember(key, lang, late, model.name).catch(() => {}));
   const free = FREE ? await freeTranslate(text, lang, from) : null;
   if (free) return { text: free, source: 'free' };
   const late = first === 'late' ? await viaModel : null;

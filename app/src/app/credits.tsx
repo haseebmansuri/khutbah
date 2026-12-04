@@ -25,6 +25,8 @@ const CONTENT: Source[] = [
 
 const CODE: Source[] = [
   { what: 'Prayer times', name: 'adhan-js (Batoul Apps)', licence: 'MIT', href: 'https://github.com/batoulapps/adhan-js', status: 'ok' },
+  { what: 'Speech to text (Listen with my phone)', name: 'The browser’s own speech recognition (Google in Chrome, Apple in Safari)', licence: 'The browser maker’s terms', href: 'https://developer.mozilla.org/docs/Web/API/Web_Speech_API', status: 'ok', note: 'The microphone’s sound goes to the browser maker’s speech service; the app keeps only the text.' },
+  { what: 'Translation of the imam’s own words', name: 'Gemma 4 E4B (Google, open model) on the masjid’s own computer; otherwise Google Translate’s free web service', licence: 'Apache-2.0 (Gemma); Google’s terms', href: 'https://ai.google.dev/gemma', status: 'ok', note: 'Each sentence (text only) is sent to the translator. Qur’an verses and known khutbah formulas are never machine-translated.' },
   { what: 'Harakat on the imam’s words (opt-in)', name: 'CATT diacritizer (Abjad AI)', licence: 'Apache-2.0', href: 'https://github.com/abjadai/catt', status: 'ok' },
   { what: 'Arabic and Qur’an fonts', name: 'Amiri and Amiri Quran (Khaled Hosny)', licence: 'SIL Open Font License 1.1', href: 'https://github.com/aliftype/amiri', status: 'ok' },
   { what: 'Urdu font', name: 'Noto Nastaliq Urdu (Google)', licence: 'SIL Open Font License 1.1', href: 'https://fonts.google.com/noto/specimen/Noto+Nastaliq+Urdu', status: 'ok' },

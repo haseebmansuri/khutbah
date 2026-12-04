@@ -1,5 +1,38 @@
 # Results
 
+## Listening and coverage checks (4 Dec 2026)
+
+**Which Arabic locale Chrome should use** (`locale-eval.mjs` over `chrome/run.mjs` with `CHROME_LANG`). Each run is scored against Whisper large-v3-turbo's transcript of the same file. That gives a word error rate for ranking the locales, not the true error rate.
+
+| Locale | Runs | Pooled error rate vs Whisper |
+|---|---|---|
+| **ar-SA (kept)** | Juma ×2, Eid ×2, EMOTIONAL | **0.216** |
+| ar-EG | Juma ×2, Eid ×2, EMOTIONAL | 0.219 |
+| ar-AE | Juma, Eid | 0.182 (Juma and Eid only; ar-SA on the same two runs: 0.195) |
+| ar-JO | Juma, Eid | 0.269 |
+
+- The same locale varies by up to 0.03 between runs (ar-SA on Juma: 0.174 and 0.204), which is more than the gap between ar-SA, ar-EG and ar-AE.
+- So there is no reason to switch. ar-JO is clearly worse.
+
+**The imam's words inside a recited verse** (`leftover-eval.mjs`):
+- A sentence that is mostly verse is shown as recitation.
+- Its other words were never translated: about 1% of each khutbah.
+  - Mostly formulas such as "قال الله عز وجل" and "أعوذ بالله".
+  - Sometimes a du'a.
+- They are translated now.
+
+**Research on better listening** (summary; sources in the commit history):
+- Chrome's on-device recognition and phrase biasing have no Arabic or Urdu, and on-device recognition doesn't run on Android at all, so they can't help.
+- The best free upgrade is NVIDIA Nemotron-3.5 ASR Streaming 0.6B on the laptop:
+  - Arabic and Hindi, about 12–13% error on the FLEURS test set.
+  - OpenMDW licence.
+  - Not tried yet.
+- Hosted options, if paid is ever OK:
+  - Soniox: about $0.06 per 30-minute khutbah, with Arabic, Urdu and Hindi.
+  - Gemini Live: has a free tier.
+  - Deepgram Nova-3 Arabic.
+  - All of them need a small token server; a static page can't hold a key.
+
 ## Phases A–D: validation of the rebuilt "Listen with my phone" (29 Nov 2026)
 
 The real screen (static web build) was fed each recording through its microphone path with Chrome's speech recognition (`chrome/e2e-listen.mjs`). Verse, phrasebook and end detection were also replayed on every transcript (`detect-eval.mjs`, `phrase-eval.mjs`, `end-eval.mjs`).
