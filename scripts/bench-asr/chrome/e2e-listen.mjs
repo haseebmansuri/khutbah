@@ -55,6 +55,8 @@ await ctx.addInitScript(
   { base, id },
 );
 const page = await ctx.newPage();
+// NO_SERVER=1: the khutbah server is unreachable, as on the published GitHub Pages app.
+if (process.env.NO_SERVER) await page.route((url) => url.port === '4000', (r) => r.abort());
 const consoleErrors = [];
 page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
 page.on('pageerror', (e) => consoleErrors.push(String(e)));
@@ -72,7 +74,7 @@ const read = () =>
     // Translation: the lines between the language tabs and the footer's A A, without Arabic letters or verse tags.
     const from = lines.indexOf('Roman');
     const to = lines.findIndex((l, i) => i > from && l === 'A');
-    const liveTr = from < 0 ? '' : lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l && !/[؀-ۿ]/.test(l) && !/^(Qur’an · |Verified text$|Jump to live|Only Qur’an verses|Waiting for the imam)/.test(l)).join(' ');
+    const liveTr = from < 0 ? '' : lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l && !/[؀-ۿ]/.test(l) && !/^(Qur’an · |Verified text$|Jump to live|Only Qur’an verses|A sentence that could not|KHUTBAH · |TRANSLATION · |Waiting for the imam)/.test(l)).join(' ');
     // After the khutbah the screen shows the two paragraphs: the translation is the one under "TRANSLATION · ".
     const ti = lines.findIndex((l) => l.startsWith('TRANSLATION · '));
     const afterTr = ti < 0 ? '' : lines.slice(ti + 1, lines.findIndex((l, i) => i > ti && /^(KHUTBAH · |Qur’an in this khutbah|Listen again|Start again)/.test(l))).filter(Boolean).join(' ');
@@ -86,7 +88,8 @@ const read = () =>
       endedByItself: /listening stopped by itself/.test(text),
       arabic,
       translation,
-      verseCards: (text.match(/^Verified text$/gm) ?? []).length,
+      verseCards: (text.match(/^Verified text$/gm) ?? []).length || new Set(translation.match(/\(\d+:\d+\)/g) ?? []).size,
+      untranslatedNote: /could not be translated|Only Qur’an verses are translated/.test(text),
       keepsStopping: /keeps stopping/i.test(text),
     };
   });
@@ -139,13 +142,15 @@ const result = {
   arabicWords: live.arabic.split(/\s+/).filter(Boolean).length,
   verseCardsWhileLive: Math.max(...samples.map((s) => s.verseCards)),
   verseCardsAfter: after.verseCards,
+  untranslatedNote: samples.some((s) => s.untranslatedNote),
+  translationSentences: live.translation.split(/(?<=[.!?”])\s+/).filter((x) => x.length > 3).length,
   reconnectingSamples: samples.filter((s) => /RECONNECTING/.test(s.header ?? '')).length,
   consoleErrors: consoleErrors.slice(0, 10),
   arabic: live.arabic,
   translation: live.translation,
   samples,
 };
-writeFileSync(join(OUT, `e2e.${id}.${size}.json`), JSON.stringify(result, null, 1));
+writeFileSync(join(OUT, `e2e.${id}.${size}${process.env.NO_SERVER ? '.noserver' : ''}.json`), JSON.stringify(result, null, 1));
 console.log(JSON.stringify({ ...result, arabic: result.arabic.slice(0, 300) + '…', translation: result.translation.slice(0, 300) + '…', samples: undefined }, null, 1));
 await browser.close();
 server.close();

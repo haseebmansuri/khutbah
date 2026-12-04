@@ -150,8 +150,7 @@ ok(/إِنَّ الْحَمْدَ لِلَّهِ/.test(body), 'phone: a known fo
 ok(/praise/i.test(body), 'phone: the formula’s checked translation', body.match(/[^\n]*praise[^\n]*/i)?.[0]?.slice(0, 80));
 ok(/\(3:102\)/.test(body) && /ٱ/.test(body), 'phone: the recited verse in the Uthmani text with its verified translation (3:102)');
 ok(strip(body).includes('عباد الله اوصيكم'), 'phone: the imam’s own sentence');
-ok(/Verified text/.test(body) && /Qur’an · [^\n]*3:102/.test(body), 'phone: the verse sentence is marked as verified Qur’an (3:102)');
-const tvBody = await text(tv.page);
+ok((await phone.page.locator('text=KHUTBAH · ARABIC').count()) === 1 && (await phone.page.getByText(/^TRANSLATION · /).count()) === 1, 'phone: two paragraphs, no cards');const tvBody = await text(tv.page);
 ok(/\(3:102\)/.test(tvBody) && strip(tvBody).includes('عباد الله اوصيكم'), 'TV: shows the Arabic and the translation');
 await tv.page.getByRole('tab', { name: 'اردو' }).click();
 ok(/\(3:102\)/.test(await text(tv.page)), 'TV: switches to Urdu');

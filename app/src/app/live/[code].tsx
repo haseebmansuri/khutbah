@@ -5,9 +5,9 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { Dots, LanguageTabs, LiveFooter, LiveHeader, LiveLine, LiveNote, type LineTranslation, type ListenView } from '@/components/live-session';
+import { LanguageTabs, LiveFooter, LiveHeader, LiveNote, type ListenView } from '@/components/live-session';
 import { useT } from '@/lib/i18n';
-import { FollowScroll, LiveArabic, LiveTranslation, Panel, translationPending } from '@/components/live-text';
+import { LiveArabic, LiveTranslation, Panel } from '@/components/live-text';
 import { Text } from '@/components/text';
 import { Button, column } from '@/components/ui';
 import { StudyToggle } from '@/components/verse-study';
@@ -160,33 +160,6 @@ export default function Live() {
         : { label: isDemo ? T('SAMPLE') : 'LIVE', tone: 'live' as const }
       : { label: T(STATUS_TEXT[live.status]).toUpperCase(), tone: live.status === 'reconnecting' ? ('warn' as const) : ('quiet' as const) };
 
-  // The khutbah sentence by sentence: the Arabic (verses in the verified text), the translation beneath.
-  // Each recited verse's verified translation is shown once; a sentence still being translated shows dots.
-  const seen = new Set<string>();
-  const lines = live.finals.map((s) => {
-    const own = s.recited ? null : pickTranslation(s.tr, language.code);
-    const ownText = own?.text.trim() ?? '';
-    let translations: LineTranslation[] = [];
-    if (ownText) translations = [{ key: 'tr', text: ownText }];
-    else if (s.recited || s.done) {
-      const verses = (s.verses ?? []).filter((v) => !seen.has(v.key));
-      verses.forEach((v) => seen.add(v.key));
-      translations = verses.map((v) => ({ key: v.key, text: pickTranslation(v.tr, language.code).text.trim(), quran: true, ref: v.key }));
-    }
-    const hasQuran = !!s.pieces?.some((p) => p.quran);
-    return (
-      <LiveLine
-        key={s.id}
-        spoken={view === 'translation' ? null : s.pieces?.length ? s.pieces.map((p) => ({ text: p.text, quran: !!p.quran })) : [{ text: s.ar }]}
-        spokenLang="ar"
-        verseRefs={hasQuran ? (s.verses?.map((v) => `${v.surahName ? `${v.surahName} ` : ''}${v.key}`) ?? s.refs?.map((r) => r.label)) : undefined}
-        translations={view === 'spoken' ? null : translations}
-        lang={own?.fallback && ownText ? 'en' : language.code}
-        pending={translationPending(s, language.code)}
-        stop="."
-      />
-    );
-  });
   const following = live.status === 'live' && !live.paused;
 
   return (
@@ -245,23 +218,21 @@ export default function Live() {
         <>
           {live.session?.onHold && !live.paused && <LiveNote tone="warn">The mosque has paused the broadcast. It continues here when they resume.</LiveNote>}
           {live.paused && <LiveNote>Paused. New words are held and appear when you press play.</LiveNote>}
-          <View style={[styles.stream, { maxWidth: wide ? 900 : 720 }]}>
-            <FollowScroll>
-              <View style={styles.lines}>
-                {lines}
-                {live.partial ? (
-                  view === 'translation' ? (
-                    <Dots end={language.code === 'ur'} />
-                  ) : (
-                    <LiveLine spoken={[{ text: live.partial }]} spokenLang="ar" partial translations={null} lang={language.code} />
-                  )
-                ) : null}
-                {!live.finals.length && !live.partial && (
-                  <Text style={{ color: t.muted, lineHeight: 22, textAlign: 'center', paddingVertical: 28 }}>{T(live.status === 'connecting' ? 'Connecting…' : 'Waiting for the imam to begin…')}</Text>
+          <View style={[styles.panels, { flexDirection: wide ? 'row-reverse' : 'column', maxWidth: wide ? 1240 : 820 }]}>
+            {view !== 'translation' && (
+              <Panel label={arabicLabel} live>
+                {live.finals.length || live.partial ? (
+                  <LiveArabic finals={live.finals} partial={live.partial} waiting={following && !live.partial} />
+                ) : (
+                  <Text style={{ color: t.muted, lineHeight: 22 }}>{T(live.status === 'connecting' ? 'Connecting…' : 'Waiting for the imam to begin…')}</Text>
                 )}
-                {following && !live.partial && live.finals.length > 0 && <Dots end />}
-              </View>
-            </FollowScroll>
+              </Panel>
+            )}
+            {view !== 'spoken' && (
+              <Panel label={translationLabel} live>
+                <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} />
+              </Panel>
+            )}
           </View>
         </>
       )}
@@ -305,6 +276,5 @@ export default function Live() {
 
 const styles = StyleSheet.create({
   done: { margin: 16, borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
-  stream: { flex: 1, width: '100%', alignSelf: 'center' },
-  lines: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 24, gap: 6 },
+  panels: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 12 },
 });

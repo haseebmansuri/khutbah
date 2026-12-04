@@ -6,8 +6,8 @@ import { Platform, Pressable, ScrollView, Share, StyleSheet, Text as Span, useWi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { FollowScroll, Panel } from '@/components/live-text';
-import { Dots, LanguageTabs, LiveFooter, LiveHeader, LiveLine, LiveNote, type LineTranslation, type ListenView } from '@/components/live-session';
+import { Panel } from '@/components/live-text';
+import { LanguageTabs, LiveFooter, LiveHeader, LiveNote, type ListenView } from '@/components/live-session';
 import { Pattern } from '@/components/pattern';
 import { Display, Text } from '@/components/text';
 import { ArabicText, Button, column, Segmented, StatusBadge, TranslationText } from '@/components/ui';
@@ -607,7 +607,7 @@ export default function Listen() {
     settings.harakat && spoken === 'ar' ? (
       <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Harakat on the imam’s own words are added automatically and can be wrong. Qur’an verses and known formulas use the verified text.</Text>
     ) : null;
-  const translatorNote = noTranslator ? <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Only Qur’an verses are translated here: other sentences need the app’s translation service.</Text> : null;
+  const translatorNote = noTranslator ? <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>A sentence that could not be translated (no internet?) shows only its Arabic. Qur’an verses always have their verified translation.</Text> : null;
 
   // The khutbah as plain text: both paragraphs, the verses quoted and a link, ready for WhatsApp.
   const khutbahText = () => {
@@ -652,34 +652,6 @@ export default function Listen() {
 
   // ---- while the khutbah runs: sentence by sentence, the Arabic with its translation beneath ----
   if (active) {
-    // Each verse's verified translation is shown once, with the first sentence that carries it.
-    const verseTr = new Map<number, Verse[]>();
-    const seenVerses = new Set<string>();
-    for (const s of sentences) {
-      if (s.tr) continue;
-      const list = (s.shown?.length ? s.shown : s.status === 'arabic-only' ? (s.verses ?? []) : []).filter((v) => !seenVerses.has(v.key));
-      list.forEach((v) => seenVerses.add(v.key));
-      verseTr.set(s.id, list);
-    }
-    const lines = sentences.map((s) => {
-      const parts = shownPieces(s);
-      const own = s.tr ? pickTranslation(s.tr, language.code) : null;
-      const translations: LineTranslation[] = own
-        ? [{ key: 'tr', text: own.text.trim() }]
-        : (verseTr.get(s.id) ?? []).map((v) => ({ key: v.key, text: pickTranslation(v.tr, language.code).text.trim(), quran: true, ref: v.key }));
-      return (
-        <LiveLine
-          key={s.id}
-          spoken={view === 'translation' ? null : parts ? parts.map((p) => ({ text: p.text, quran: !!p.quran })) : [{ text: s.vowelled?.join(' ') ?? s.ar }]}
-          spokenLang={s.lang}
-          verseRefs={parts?.some((p) => p.quran) ? s.verses?.map((v) => `${v.surahName} ${v.key}`) : undefined}
-          translations={view === 'spoken' ? null : translations}
-          lang={own?.fallback ? 'en' : language.code}
-          pending={s.status === 'working'}
-          stop={STOP[s.lang] ?? '.'}
-        />
-      );
-    });
     const tag =
       phase === 'paused'
         ? { label: 'PAUSED', tone: 'quiet' as const }
@@ -699,19 +671,17 @@ export default function Listen() {
           <LanguageTabs />
         </LiveHeader>
         {error && <LiveNote tone="warn">{error}</LiveNote>}
-        <View style={[styles.stream, { maxWidth: wide ? 900 : 720 }]}>
-          <FollowScroll>
-            <View style={styles.lines}>
-              {view !== 'translation' && harakatNote}
-              {view !== 'spoken' && translatorNote}
-              {lines}
-              {partial ? view === 'translation' ? <Dots end={language.code === 'ur'} /> : <LiveLine spoken={[{ text: partial }]} spokenLang={spoken} partial translations={null} lang={language.code} /> : null}
-              {!sentences.length && !partial && (
-                <Text style={{ color: t.muted, lineHeight: 22, textAlign: 'center', paddingVertical: 28 }}>{phase === 'paused' ? 'Paused.' : 'Waiting for the imam to begin…'}</Text>
-              )}
-              {waiting && sentences.length > 0 && <Dots end={spoken === 'ar' || spoken === 'ur'} />}
-            </View>
-          </FollowScroll>
+        <View style={[styles.panels, { flexDirection: wide ? 'row-reverse' : 'column', maxWidth: wide ? 1240 : 820 }]}>
+          {view !== 'translation' && (
+            <Panel label={spokenLabel} live note={harakatNote}>
+              {sentences.length || partial ? sourceParagraph : <Text style={{ color: t.muted, lineHeight: 22 }}>{phase === 'paused' ? 'Paused.' : 'Waiting for the imam to begin…'}</Text>}
+            </Panel>
+          )}
+          {view !== 'spoken' && (
+            <Panel label={translationLabel} live note={translatorNote}>
+              {translationParagraph}
+            </Panel>
+          )}
         </View>
         <LiveFooter
           paused={phase === 'paused'}
@@ -984,8 +954,7 @@ function browserVersion() {
 
 const styles = StyleSheet.create({
   hero: { paddingTop: 26, paddingBottom: 26, overflow: 'hidden', borderBottomLeftRadius: 30, borderBottomRightRadius: 30, marginBottom: 16 },
-  stream: { flex: 1, width: '100%', alignSelf: 'center' },
-  lines: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 24, gap: 6 },
+  panels: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, gap: 12 },
   done: { borderWidth: 1, borderRadius: 22, padding: 20, gap: 10, alignItems: 'center' },
   bigBtn: { width: 130, height: 130, borderRadius: 65, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: 10, borderRadius: 16, padding: 14 },

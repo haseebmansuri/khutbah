@@ -76,9 +76,99 @@ export async function translatorAvailable() {
   return (await getSampler()) !== null;
 }
 
+// The free public translator, used when neither Claude nor the khutbah server can translate (the
+// published web app on a phone in the masjid). One request gives the Urdu and its Roman spelling.
+const FREE_LANGS: Record<string, string> = { Arabic: 'ar', English: 'en', Urdu: 'ur', Hindi: 'hi' };
+const freeCache = new Map<string, Promise<{ text: string; roman: string } | null>>();
+
+function freeFetch(text: string, sl: string, tl: string) {
+  const key = `${sl}|${tl}|${text}`;
+  let hit = freeCache.get(key);
+  if (!hit) {
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=rm&q=${encodeURIComponent(text)}`;
+    const once = () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10_000);
+      return fetch(url, { signal: ctrl.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((j: unknown) => {
+          const rows = Array.isArray(j) && Array.isArray(j[0]) ? (j[0] as unknown[][]) : [];
+          const out = rows.filter((r) => typeof r?.[0] === 'string').map((r) => r[0] as string).join('').trim();
+          const roman = rows.filter((r) => r?.[0] == null && typeof r?.[2] === 'string').map((r) => r[2] as string).join(' ').trim();
+          return out ? { text: out, roman } : null;
+        })
+        .catch(() => null)
+        .finally(() => clearTimeout(timer));
+    };
+    // A refused or dropped request (a weak signal in the masjid) is tried twice more.
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    hit = once()
+      .then((v) => v ?? wait(700).then(once))
+      .then((v) => v ?? wait(2000).then(once));
+    freeCache.set(key, hit);
+    if (freeCache.size > 400) freeCache.delete(freeCache.keys().next().value!);
+    hit.then((v) => v ?? freeCache.delete(key));
+  }
+  return hit;
+}
+
+/** Keeps the names a Muslim listener expects (Allah, not God / Khuda / Parmeshwar). */
+function islamicTerms(text: string, lang: string) {
+  // A salutation said on its own keeps its words; inside a sentence it becomes ﷺ.
+  if (lang === 'en' && /^(and )?(may )?(the )?(peace|blessings|God|Allah)[^.]*upon him\.?$/i.test(text.trim())) return text.replace(/\bGod\b/g, 'Allah');
+  if (lang === 'en')
+    return text
+      .replace(/,? may (God|Allah) bless him and grant him peace,?/gi, ' ﷺ')
+      .replace(/,? (may )?(God|Allah)[’']s (prayers|blessings) and peace be upon him,?/gi, ' ﷺ')
+      .replace(/,? (may )?(the )?(peace and blessings|blessings and peace)( of (God|Allah))? be upon him,?/gi, ' ﷺ')
+      .replace(/,? peace be upon him,?/gi, ' ﷺ')
+      .replace(/\bGod\b/g, 'Allah');
+  if (lang === 'ur') return text.replace(/(^|[^؀-ۿ])خدا(?=[^؀-ۿ]|$)/g, '$1اللہ');
+  if (lang === 'hi')
+    return text
+      .replace(/,? भगवान उन्हें आशीर्वाद दें और उन्हें शांति प्रदान करें,?/g, ' ﷺ')
+      .replace(/परमेश्वर|ईश्वर|भगवान/g, 'अल्लाह')
+      .replace(/प्रार्थना/g, 'नमाज़')
+      .replace(/स्वर्ग/g, 'जन्नत')
+      .replace(/नरक/g, 'जहन्नम');
+  if (lang === 'ur-Latn') {
+    // The free translator spells Urdu letter by letter; these are the everyday spellings.
+    const words: Record<string, string> = {
+      ad: 'Allah', khuda: 'Allah', allah: 'Allah', min: 'mein', hay: 'hai', hayn: 'hain', hen: 'hain', kah: 'ke', or: 'aur',
+      wah: 'woh', yah: 'yeh', jant: 'jannat', jahnam: 'jahannam', rasol: 'Rasool', nabi: 'Nabi', apane: 'apne', apani: 'apni',
+      cunkah: 'kyunke', kion: 'kyun', ejjat: 'izzat', waldin: 'walidain', koshash: 'koshish', shaqs: 'shakhs', ston: 'sutoon',
+      tamahin: 'tumhein', jisa: 'jaisa', chahe: 'chahiye', ap: 'aap', hamin: 'hamein',
+    };
+    return text
+      .replace(/\bsal[iy]? (ad|allah) al[iy]+a? w[ae]? ?s[ae]?l+[ae]?m\b/gi, 'ﷺ')
+      .replace(/[A-Za-z']+/g, (w) => words[w.toLowerCase()] ?? w)
+      .replace(/^./, (c) => c.toUpperCase());
+  }
+  return text;
+}
+
+export async function freeTranslate(text: string, lang: string, from = 'Arabic'): Promise<string | null> {
+  const sl = FREE_LANGS[from] ?? 'auto';
+  const tl = lang === 'ur-Latn' ? 'ur' : lang;
+  if (!/^(en|ur|hi)$/.test(tl)) return null;
+  const r = await freeFetch(text, sl, tl);
+  if (!r) return null;
+  if (lang === 'ur-Latn') return r.roman ? islamicTerms(r.roman, lang) : null;
+  return islamicTerms(r.text, lang);
+}
+
 export async function translateLine(text: string, languageName: string, context: string[] = [], from = 'Arabic', lang = languageName): Promise<string | null> {
   const sample = await getSampler();
-  if (!sample) return serverTranslate(text, lang, languageName, context, from);
+  if (!sample) {
+    if (!HAS_SERVER) return freeTranslate(text, lang, from);
+    // The laptop's model translates best, but while the imam speaks fast it can fall behind: after
+    // 8 s without its answer the free translator's is used, so no sentence waits.
+    const server = serverTranslate(text, lang, languageName, context, from);
+    const late = new Promise<'late'>((r) => setTimeout(() => r('late'), 8000));
+    const first = await Promise.race([server, late]);
+    if (first && first !== 'late') return first;
+    return (await freeTranslate(text, lang, from)) ?? (first === 'late' ? server : null);
+  }
   const prompt = [
     `You translate a Friday khutbah (Islamic sermon) live for a listener in India, like an interpreter.`,
     `Translate the ${from} line below into ${languageName}. It comes from speech recognition, so it may lack punctuation and have slips: use the previous lines to understand it and fix obvious slips silently. A line can be cut mid-sentence; translate what is there naturally.`,
@@ -90,9 +180,9 @@ export async function translateLine(text: string, languageName: string, context:
     .join('\n\n');
   try {
     const r = await sample(prompt, { modelTier: 'quick' });
-    return r.text.trim() || null;
+    return r.text.trim() || freeTranslate(text, lang, from);
   } catch {
-    return null;
+    return freeTranslate(text, lang, from);
   }
 }
 
