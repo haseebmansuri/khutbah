@@ -72,7 +72,11 @@ const read = () =>
     // Translation: the lines between the language tabs and the footer's A A, without Arabic letters or verse tags.
     const from = lines.indexOf('Roman');
     const to = lines.findIndex((l, i) => i > from && l === 'A');
-    const translation = from < 0 ? '' : lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l && !/[؀-ۿ]/.test(l) && !/^(Qur’an · |Verified text$|Jump to live|Only Qur’an verses|Waiting for the imam)/.test(l)).join(' ');
+    const liveTr = from < 0 ? '' : lines.slice(from + 1, to < 0 ? undefined : to).filter((l) => l && !/[؀-ۿ]/.test(l) && !/^(Qur’an · |Verified text$|Jump to live|Only Qur’an verses|Waiting for the imam)/.test(l)).join(' ');
+    // After the khutbah the screen shows the two paragraphs: the translation is the one under "TRANSLATION · ".
+    const ti = lines.findIndex((l) => l.startsWith('TRANSLATION · '));
+    const afterTr = ti < 0 ? '' : lines.slice(ti + 1, lines.findIndex((l, i) => i > ti && /^(KHUTBAH · |Qur’an in this khutbah|Listen again|Start again)/.test(l))).filter(Boolean).join(' ');
+    const translation = from >= 0 ? liveTr : afterTr;
     return {
       t: window.__audio ? +(window.__audio.ctx.currentTime - window.__audio.start).toFixed(1) : null,
       duration: window.__audio?.duration ?? null,
