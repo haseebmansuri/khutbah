@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
+import { TopFade } from '@/components/live-session';
 import { FollowScroll, LiveArabic, LiveTranslation, TV_PALETTE } from '@/components/live-text';
 import { QrCode } from '@/components/qr-code';
 import { Text } from '@/components/text';
@@ -11,13 +12,14 @@ import { useT } from '@/lib/i18n';
 import { joinLink } from '@/lib/links';
 import { useLiveCaptions } from '@/lib/use-live-captions';
 
-// The mosque TV or projector: the khutbah in big text (Arabic, then the chosen translation) and a
-// QR code so people can follow on their own phone. Open it on any smart-TV browser:
-//   <site>/tv/CODE?lang=ur
-// Arrow-key friendly: the language buttons are the only controls.
+// The mosque TV or projector: only the khutbah in big text, the Arabic above its translation.
+// Open it on any smart-TV browser:
+//   <site>/tv/CODE?lang=ur        (the translation shown; the remote's left/right arrows change it)
+//   <site>/tv/CODE?lang=ur&qr=1   (adds the side panel with the masjid's name and a QR code to follow on a phone)
 
 export default function TvScreen() {
-  const { code, lang } = useLocalSearchParams<{ code: string; lang?: string }>();
+  const { code, lang, qr } = useLocalSearchParams<{ code: string; lang?: string; qr?: string }>();
+  const withSide = qr === '1';
   const { language } = useSettings();
   const T = useT();
   const [shown, setShown] = useState(() => (lang && LANGUAGES.some((l) => l.code === lang) ? lang : language.code));
@@ -35,6 +37,17 @@ export default function TvScreen() {
   }, []);
 
   const offered = LANGUAGES.filter((l) => !live.session?.languages || live.session.languages.includes(l.code));
+  // The remote's left/right arrows change the translation (there are no buttons on screen).
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      const codes = offered.map((l) => l.code);
+      setShown((cur) => codes[(codes.indexOf(cur) + (e.key === 'ArrowRight' ? 1 : codes.length - 1)) % codes.length] ?? cur);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [offered]);
   const ended = live.status === 'ended' || live.status === 'waiting';
   const onAir = live.status === 'live' && !live.session?.onHold;
   const statusText = live.error ? live.error : ended ? `${T('Khutbah ended')} · جزاكم الله خيرا` : live.session?.onHold ? T('Paused') : live.status === 'live' ? T('Live') : live.status === 'reconnecting' ? T('Reconnecting…') : T('Connecting…');
@@ -67,13 +80,18 @@ export default function TvScreen() {
     <View style={{ flex: 1, backgroundColor: dark.bg, flexDirection: landscape ? 'row' : 'column' }}>
       <Stack.Screen options={{ headerShown: false, title: `${live.session?.mosque ?? 'Khutbah'} · TV` }} />
       <View style={{ flex: 1, padding: base, gap: base * 0.6 }}>
-        <View style={styles.langs} accessibilityRole="tablist">
+        {!onAir && !withSide && (
+          <Text style={{ color: live.error ? '#e8a08f' : dark.muted, fontSize: base * 0.55, textAlign: 'center' }} accessibilityLiveRegion="polite">
+            {statusText}
+          </Text>
+        )}
+        {withSide && <View style={styles.langs} accessibilityRole="tablist">
           {offered.map((l) => (
             <Pressable key={l.code} accessibilityRole="tab" accessibilityState={{ selected: l.code === shown }} onPress={() => setShown(l.code)} style={[styles.lang, { borderColor: l.code === shown ? dark.gold : 'rgba(255,255,255,0.18)' }]}>
               <Text style={{ color: l.code === shown ? dark.gold : dark.muted, fontSize: 13, fontWeight: '700' }}>{l.native}</Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
         {live.finals.length === 0 && !live.partial ? (
           <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
             <Text style={{ color: dark.muted, fontSize: base, textAlign: 'center' }}>{ended ? T('The khutbah has ended.') : T('The khutbah will appear here when the imam begins.')}</Text>
@@ -84,17 +102,19 @@ export default function TvScreen() {
               <FollowScroll>
                 <LiveArabic finals={live.finals.slice(-12)} partial={live.partial} waiting={!live.partial && !ended} size={base * 1.5} color={dark.text} palette={TV_PALETTE} />
               </FollowScroll>
+              <TopFade color={dark.bg} />
             </View>
             <View style={{ height: 1, backgroundColor: 'rgba(255,255,255,0.12)' }} />
             <View style={{ flex: 1 }}>
               <FollowScroll>
                 <LiveTranslation finals={live.finals.slice(-12)} lang={shown} size={base} color={dark.gold} live={!ended} empty=" " palette={TV_PALETTE} />
               </FollowScroll>
+              <TopFade color={dark.bg} />
             </View>
           </>
         )}
       </View>
-      {side}
+      {withSide && side}
     </View>
   );
 }

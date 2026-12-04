@@ -4,6 +4,7 @@
 // Shared by POST /api/translate (Listen with my phone) and the mosque broadcast (broadcast.mjs).
 import { textKey } from './arabic.mjs';
 import * as claude from './claude.mjs';
+import { freeTranslate } from './free-translate.mjs';
 import * as local from './local-llm.mjs';
 import { recall, remember } from './store.mjs';
 
@@ -13,7 +14,15 @@ export function translator() {
   if (claude.available()) return { name: claude.MODEL, run: (a) => claude.translate(a) };
   return null;
 }
-export const translatorStatus = () => ({ local: local.status(), claude: claude.status(), using: translator()?.name ?? null });
+export const translatorStatus = () => ({ local: local.status(), claude: claude.status(), using: translator()?.name ?? (FREE ? 'free' : null), free: FREE });
+
+// The free public translator stands in when no model runs, when the model fails, and when it has not
+// answered within FREE_AFTER_MS (the imam keeps talking; a late translation is no use to the listener).
+// FREE_TRANSLATE=0 turns it off (nothing is then sent outside this server).
+const FREE = process.env.FREE_TRANSLATE !== '0';
+const FREE_AFTER_MS = Number(process.env.FREE_AFTER_MS ?? 8000);
+/** Whether anything can translate: a model, or the free translator. */
+export const canTranslate = () => !!translator() || FREE;
 
 /** The languages a mosque can offer, with the names the model is given. */
 export const LANGUAGE_NAMES = {
@@ -36,13 +45,20 @@ export async function translateText({ text, lang, languageName, from = 'Arabic',
   const memo = key ? await recall(key, lang).catch(() => null) : null;
   if (memo) return { text: memo.text, source: 'memory' };
   const model = translator();
-  if (!model) return { status: 503, error: 'no translation model: set LOCAL_LLM_URL (free) or ANTHROPIC_API_KEY in app/.env' };
-  try {
-    const out = await model.run({ text, lang, languageName, from, context });
-    if (!out) return { status: 502, error: 'the model declined this line' };
-    if (key) await remember(key, lang, out, model.name).catch(() => {});
-    return { text: out, source: 'model' };
-  } catch {
-    return { status: 502, error: 'translation failed' };
+  if (!model && !FREE) return { status: 503, error: 'no translation model: set LOCAL_LLM_URL (free) or ANTHROPIC_API_KEY in app/.env' };
+  const viaModel = model ? model.run({ text, lang, languageName, from, context }).catch(() => null) : Promise.resolve(null);
+  const first = FREE ? await Promise.race([viaModel, new Promise((ok) => setTimeout(() => ok('late'), FREE_AFTER_MS))]) : await viaModel;
+  if (first && first !== 'late') {
+    if (key) await remember(key, lang, first, model.name).catch(() => {});
+    return { text: first, source: 'model' };
   }
+  // The free translator's lines are not remembered: the model's better one can still be saved later.
+  const free = FREE ? await freeTranslate(text, lang, from) : null;
+  if (free) return { text: free, source: 'free' };
+  const late = first === 'late' ? await viaModel : null;
+  if (late) {
+    if (key) await remember(key, lang, late, model.name).catch(() => {});
+    return { text: late, source: 'model' };
+  }
+  return { status: 502, error: model ? 'the model declined this line' : 'translation failed' };
 }

@@ -124,8 +124,12 @@ const phone = await open();
 await phone.page.goto(`${BASE}/live/${code}`);
 await phone.page.getByRole('tablist', { name: 'Translation language' }).waitFor({ timeout: 15000 });
 const tv = await open({ size: { width: 1920, height: 1080 }, mobile: false });
-await tv.page.goto(`${BASE}/tv/${code}`);
+// With ?qr=1 the TV page adds the side panel (masjid, QR code); without it, only the khutbah.
+await tv.page.goto(`${BASE}/tv/${code}?qr=1`);
 await tv.page.getByText('Scan to follow in your language').waitFor({ timeout: 15000 });
+await tv.page.goto(`${BASE}/tv/${code}`);
+await tv.page.getByText('The khutbah will appear here when the imam begins.').waitFor({ timeout: 15000 });
+ok(!(await tv.page.getByText('Scan to follow in your language').count()) && !(await tv.page.getByRole('tab').count()), 'TV: only the khutbah (no QR panel, no buttons)');
 await imam.page.waitForTimeout(1200);
 ok(/2 listeners/.test(await text(imam.page)), 'console: counts the phone and the TV as listeners', (await text(imam.page)).match(/\d+ listeners?/)?.[0]);
 
@@ -150,10 +154,17 @@ ok(/إِنَّ الْحَمْدَ لِلَّهِ/.test(body), 'phone: a known fo
 ok(/praise/i.test(body), 'phone: the formula’s checked translation', body.match(/[^\n]*praise[^\n]*/i)?.[0]?.slice(0, 80));
 ok(/\(3:102\)/.test(body) && /ٱ/.test(body), 'phone: the recited verse in the Uthmani text with its verified translation (3:102)');
 ok(strip(body).includes('عباد الله اوصيكم'), 'phone: the imam’s own sentence');
-ok((await phone.page.locator('text=KHUTBAH · ARABIC').count()) === 1 && (await phone.page.getByText(/^TRANSLATION · /).count()) === 1, 'phone: two paragraphs, no cards');const tvBody = await text(tv.page);
+ok((await phone.page.locator('text=KHUTBAH · ARABIC').count()) === 1 && (await phone.page.getByText(/^TRANSLATION · /).count()) === 1, 'phone: two paragraphs, no cards');
+const tvBody = await text(tv.page);
 ok(/\(3:102\)/.test(tvBody) && strip(tvBody).includes('عباد الله اوصيكم'), 'TV: shows the Arabic and the translation');
-await tv.page.getByRole('tab', { name: 'اردو' }).click();
-ok(/\(3:102\)/.test(await text(tv.page)), 'TV: switches to Urdu');
+// The remote's right arrow changes the translation (English → Hindi → Urdu).
+const before = await text(tv.page);
+await tv.page.keyboard.press('ArrowRight');
+await tv.page.waitForTimeout(400);
+ok((await text(tv.page)) !== before && /[ऀ-ॿ]/.test(await text(tv.page)), 'TV: the right arrow switches the translation (to Hindi)');
+await tv.page.keyboard.press('ArrowRight');
+await tv.page.waitForTimeout(400);
+ok(/\(3:102\)/.test(await text(tv.page)) && /[؀-ۿ]{3,}.*\(3:102\)/s.test(await text(tv.page)), 'TV: and again to Urdu');
 
 // ---- 6. Pause and resume
 // Wait for the outcome (up to 5 s) rather than a fixed time: CI machines are slower.

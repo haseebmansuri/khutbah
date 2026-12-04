@@ -20,7 +20,7 @@ import { body, clientIp, fail, HttpError, json, limit, logError, logRequest, pre
 import { connect, migrateUp, migrationStatus } from './pg.mjs';
 import { notesKey, recallNotes, rememberNotes, stats, store } from './store.mjs';
 import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
-import { translateText, translator, translatorStatus } from './translate.mjs';
+import { canTranslate, translateText, translatorStatus } from './translate.mjs';
 
 const db = await connect();
 store.db = db;
@@ -129,7 +129,7 @@ const requireSuper = async (req) => {
  */
 const routes = [
   ['GET', /^\/healthz$/, (req, res) => health(res)],
-  ['GET', /^\/api\/capabilities$/, async () => ({ translate: !!translator(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable() })],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable() })],
   ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
   ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],
 

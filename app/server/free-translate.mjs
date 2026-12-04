@@ -1,0 +1,69 @@
+// The free public translator (Google's translate endpoint used by its own web widget: no key, no
+// cost), used when the local model is not running or falls behind the imam. Same rules as the
+// app's own fallback (app/src/lib/translate.ts freeTranslate): one request gives the Urdu and its
+// Roman spelling, and the wording is fixed for a Muslim listener (terms.mjs + the rules below).
+import { fixTerms } from './terms.mjs';
+
+const SOURCE = { Arabic: 'ar', English: 'en', Urdu: 'ur', Hindi: 'hi' };
+
+async function fetchOnce(text, sl, tl) {
+  const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${sl}&tl=${tl}&dt=t&dt=rm&q=${encodeURIComponent(text)}`;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    const rows = Array.isArray(j?.[0]) ? j[0] : [];
+    const out = rows.filter((x) => typeof x?.[0] === 'string').map((x) => x[0]).join('').trim();
+    const roman = rows.filter((x) => x?.[0] == null && typeof x?.[2] === 'string').map((x) => x[2]).join(' ').trim();
+    return out ? { text: out, roman } : null;
+  } catch {
+    return null;
+  }
+}
+
+const ROMAN = {
+  ad: 'Allah', khuda: 'Allah', allah: 'Allah', min: 'mein', hay: 'hai', hayn: 'hain', hen: 'hain', kah: 'ke', or: 'aur',
+  wah: 'woh', yah: 'yeh', jant: 'jannat', jahnam: 'jahannam', rasol: 'Rasool', nabi: 'Nabi', apane: 'apne', apani: 'apni',
+  cunkah: 'kyunke', kion: 'kyun', ejjat: 'izzat', waldin: 'walidain', koshash: 'koshish', shaqs: 'shakhs', ston: 'sutoon',
+  tamahin: 'tumhein', jisa: 'jaisa', chahe: 'chahiye', ap: 'aap', hamin: 'hamein',
+};
+
+export function freeFixes(text, lang) {
+  let out = text;
+  if (lang === 'en' && !/^(and )?(may )?(the )?(peace|blessings|God|Allah)[^.]*upon him\.?$/i.test(out.trim())) {
+    out = out
+      .replace(/,? may (God|Allah) bless him and grant him peace,?/gi, ' ﷺ')
+      .replace(/,? (may )?(God|Allah)[’']s (prayers|blessings) and peace be upon him,?/gi, ' ﷺ')
+      .replace(/,? (may )?(the )?(peace and blessings|blessings and peace)( of (God|Allah))? be upon him,?/gi, ' ﷺ');
+  }
+  if (lang === 'hi') {
+    out = out
+      .replace(/,? भगवान उन्हें आशीर्वाद दें और उन्हें शांति प्रदान करें,?/g, ' ﷺ')
+      .replace(/प्रार्थना/g, 'नमाज़')
+      .replace(/स्वर्ग/g, 'जन्नत')
+      .replace(/नरक/g, 'जहन्नम');
+  }
+  if (lang === 'ur-Latn') {
+    out = out
+      .replace(/\bsal[iy]? (ad|allah) al[iy]+a? w[ae]? ?s[ae]?l+[ae]?m\b/gi, 'ﷺ')
+      .replace(/[A-Za-z']+/g, (w) => ROMAN[w.toLowerCase()] ?? w)
+      .replace(/^./, (c) => c.toUpperCase());
+  }
+  return fixTerms(out, lang);
+}
+
+/** One line into one language, or null. Tried three times (a dropped request on a weak connection). */
+export async function freeTranslate(text, lang, from = 'Arabic') {
+  const sl = SOURCE[from] ?? 'auto';
+  const tl = lang === 'ur-Latn' ? 'ur' : lang;
+  if (!/^[a-z]{2,3}$/.test(tl)) return null;
+  let r = await fetchOnce(text, sl, tl);
+  for (const wait of [700, 2000]) {
+    if (r) break;
+    await new Promise((ok) => setTimeout(ok, wait));
+    r = await fetchOnce(text, sl, tl);
+  }
+  if (!r) return null;
+  const out = lang === 'ur-Latn' ? r.roman : r.text;
+  return out ? freeFixes(out, lang) : null;
+}

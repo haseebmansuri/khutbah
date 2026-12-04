@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { LanguageTabs, LiveFooter, LiveHeader, LiveNote, type ListenView } from '@/components/live-session';
+import { BigKhutbah, LanguageTabs, LiveFooter, LiveHeader, LiveNote, liveTextScale, type ListenView } from '@/components/live-session';
 import { useT } from '@/lib/i18n';
 import { LiveArabic, LiveTranslation, Panel } from '@/components/live-text';
 import { Text } from '@/components/text';
@@ -41,6 +41,8 @@ export default function Live() {
   const { width } = useWindowDimensions();
   const [readAloud, setReadAloud] = useState(false);
   const [savedId, setSavedId] = useState<string | null>(null);
+  // Full screen for a TV or projector: only the khutbah and translation, in big text.
+  const [big, setBig] = useState(false);
   const started = useRef(Date.now());
   const wentLive = useRef(false);
   const pausedFor = useRef({ total: 0, since: 0 });
@@ -161,6 +163,25 @@ export default function Live() {
       : { label: T(STATUS_TEXT[live.status]).toUpperCase(), tone: live.status === 'reconnecting' ? ('warn' as const) : ('quiet' as const) };
 
   const following = live.status === 'live' && !live.paused;
+  const k = liveTextScale(width, big && !ended);
+
+  if (big && !ended)
+    return (
+      <>
+        <Stack.Screen options={{ title: live.session?.mosque ?? 'Khutbah', headerShown: false }} />
+        <BigKhutbah
+          spoken={
+            view === 'translation' ? null : live.finals.length || live.partial ? (
+              <LiveArabic finals={live.finals} partial={live.partial} waiting={following && !live.partial} size={24 * k} />
+            ) : (
+              <Text style={{ color: t.muted, fontSize: 18 * k }}>{T('Waiting for the imam to begin…')}</Text>
+            )
+          }
+          translation={view === 'spoken' ? null : <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} size={17 * k} />}
+          onExit={() => setBig(false)}
+        />
+      </>
+    );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
@@ -222,7 +243,7 @@ export default function Live() {
             {view !== 'translation' && (
               <Panel label={arabicLabel} live>
                 {live.finals.length || live.partial ? (
-                  <LiveArabic finals={live.finals} partial={live.partial} waiting={following && !live.partial} />
+                  <LiveArabic finals={live.finals} partial={live.partial} waiting={following && !live.partial} size={24 * k} />
                 ) : (
                   <Text style={{ color: t.muted, lineHeight: 22 }}>{T(live.status === 'connecting' ? 'Connecting…' : 'Waiting for the imam to begin…')}</Text>
                 )}
@@ -230,7 +251,7 @@ export default function Live() {
             )}
             {view !== 'spoken' && (
               <Panel label={translationLabel} live>
-                <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} />
+                <LiveTranslation finals={live.finals} lang={language.code} live={!!live.partial || live.finals.length > 0} size={17 * k} />
               </Panel>
             )}
           </View>
@@ -267,6 +288,7 @@ export default function Live() {
             setReadAloud(!readAloud);
           }}
           onStop={stop}
+          onFullScreen={() => setBig(true)}
           bottom={insets.bottom}
         />
       )}

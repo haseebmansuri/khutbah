@@ -150,7 +150,7 @@ function islamicTerms(text: string, lang: string) {
 export async function freeTranslate(text: string, lang: string, from = 'Arabic'): Promise<string | null> {
   const sl = FREE_LANGS[from] ?? 'auto';
   const tl = lang === 'ur-Latn' ? 'ur' : lang;
-  if (!/^(en|ur|hi)$/.test(tl)) return null;
+  if (!/^[a-z]{2,3}$/.test(tl)) return null;
   const r = await freeFetch(text, sl, tl);
   if (!r) return null;
   if (lang === 'ur-Latn') return r.roman ? islamicTerms(r.roman, lang) : null;

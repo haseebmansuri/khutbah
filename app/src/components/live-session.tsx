@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Icon } from "@/components/icon";
+import { FollowScroll } from "@/components/live-text";
 import { Display, Text } from "@/components/text";
 import { ArabicText, TranslationText } from "@/components/ui";
 import { LANGUAGES, TEXT_SIZES, useSettings } from "@/lib/languages";
@@ -714,6 +715,7 @@ export function LiveFooter({
   readAloud,
   onToggleRead,
   onStop,
+  onFullScreen,
   bottom,
 }: {
   paused: boolean;
@@ -734,6 +736,8 @@ export function LiveFooter({
   readAloud: boolean;
   onToggleRead: () => void;
   onStop: () => void;
+  /** Shows only the khutbah and its translation, in big text (a TV or projector). */
+  onFullScreen?: () => void;
   bottom: number;
 }) {
   const t = useTheme();
@@ -823,6 +827,22 @@ export function LiveFooter({
               </Text>
             </Pressable>
           </View>
+          {onFullScreen && (
+            <Pressable
+              onPress={() => {
+                setOpen(false);
+                onFullScreen();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Full screen: only the khutbah and translation, for a TV or projector"
+              style={[styles.moreBtn, { borderColor: t.border }]}
+            >
+              <Icon name="focus" size={18} color={t.text} />
+              <Text numberOfLines={1} style={{ color: t.text, fontWeight: "600", fontSize: 13, flexShrink: 1 }}>
+                Full screen (TV)
+              </Text>
+            </Pressable>
+          )}
         </FadeIn>
       )}
       <View style={styles.footRow}>
@@ -950,8 +970,78 @@ export function LevelMeter({ level }: { level: number }) {
   );
 }
 
+/** Newest text scrolls in from below; the line half out of view at the top fades instead of being cut. */
+export function TopFade({ color }: { color: string }) {
+  return (
+    <View pointerEvents="none" style={styles.fade}>
+      {[0.92, 0.7, 0.45, 0.22, 0.08].map((o) => (
+        <View key={o} style={{ flex: 1, backgroundColor: color, opacity: o }} />
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Full screen for a TV or projector: only the khutbah and its translation, in big text, Arabic above.
+ * On the web it also asks the browser for full screen; Esc, the browser's own exit or the faint
+ * close button come back to the normal screen.
+ */
+export function BigKhutbah({ spoken, translation, onExit }: { spoken: ReactNode | null; translation: ReactNode | null; onExit: () => void }) {
+  const t = useTheme();
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
+    let entered = false;
+    el.requestFullscreen?.().then(() => (entered = true), () => {});
+    const onChange = () => {
+      if (entered && !document.fullscreenElement) exitRef.current();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && exitRef.current();
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("keydown", onKey);
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    };
+  }, []);
+  return (
+    <View style={{ flex: 1, backgroundColor: t.background }}>
+      <View style={styles.big}>
+        {spoken != null && (
+          <View style={{ flex: translation != null ? 1.15 : 1 }}>
+            <FollowScroll>{spoken}</FollowScroll>
+            <TopFade color={t.background} />
+          </View>
+        )}
+        {spoken != null && translation != null && <View style={{ height: 1, backgroundColor: t.border }} />}
+        {translation != null && (
+          <View style={{ flex: 1 }}>
+            <FollowScroll>{translation}</FollowScroll>
+            <TopFade color={t.background} />
+          </View>
+        )}
+      </View>
+      <Pressable onPress={onExit} accessibilityRole="button" accessibilityLabel="Exit full screen" style={[styles.bigExit, { borderColor: t.border }]}>
+        <Icon name="close" size={18} color={t.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** How much bigger the khutbah text is: a laptop gets a little more, full screen a lot (readable across a hall). */
+export function liveTextScale(width: number, big: boolean) {
+  if (big) return Math.min(3, Math.max(1.2, width / 700));
+  return width >= 1100 ? 1.25 : 1;
+}
+
 const styles = StyleSheet.create({
-  head: { paddingHorizontal: 14, paddingBottom: 8, gap: 10, zIndex: 2 },
+  fade: { position: "absolute", top: 0, left: 0, right: 0, height: 36 },
+  big: { flex: 1, width: "100%", maxWidth: 1800, alignSelf: "center", paddingHorizontal: 28, paddingVertical: 20, gap: 14 },
+  bigExit: { position: "absolute", top: 10, right: 10, width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center", opacity: 0.6 },
+  head: { paddingHorizontal: 14, paddingBottom: 8, gap: 10, zIndex: 2, width: "100%", maxWidth: 1240, alignSelf: "center" },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1052,7 +1142,7 @@ const styles = StyleSheet.create({
   dots: { flexDirection: "row", gap: 4, paddingVertical: 6 },
   dot: { width: 5, height: 5, borderRadius: 3 },
   foot: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, gap: 10 },
-  footRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  footRow: { flexDirection: "row", alignItems: "center", gap: 10, width: "100%", maxWidth: 1240, alignSelf: "center" },
   wave: {
     height: 34,
     flexDirection: "row",
@@ -1061,7 +1151,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   waveBar: { width: 3, height: 30, borderRadius: 2 },
-  more: { borderWidth: 1, borderRadius: 18, padding: 12, gap: 12 },
+  more: { borderWidth: 1, borderRadius: 18, padding: 12, gap: 12, width: "100%", maxWidth: 1240, alignSelf: "center" },
   moreBtn: {
     flex: 1,
     minHeight: 42,

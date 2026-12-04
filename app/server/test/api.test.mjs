@@ -41,6 +41,7 @@ function start(env = {}) {
         LOG: 'off',
         ANTHROPIC_API_KEY: '',
         LOCAL_LLM_URL: '',
+        FREE_TRANSLATE: '0', // the tests never call the free public translator
         KHUTBAH_DB: ':memory:',
         ...env,
       },

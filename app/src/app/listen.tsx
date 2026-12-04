@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { Panel } from '@/components/live-text';
-import { LanguageTabs, LiveFooter, LiveHeader, LiveNote, type ListenView } from '@/components/live-session';
+import { BigKhutbah, LanguageTabs, LiveFooter, LiveHeader, LiveNote, liveTextScale, type ListenView } from '@/components/live-session';
 import { Pattern } from '@/components/pattern';
 import { Display, Text } from '@/components/text';
 import { ArabicText, Button, column, Segmented, StatusBadge, TranslationText } from '@/components/ui';
@@ -44,6 +44,8 @@ type Sentence = {
   /** Verses whose verified translation is shown with this sentence (each verse once). */
   shown?: Verse[];
   tr?: Record<string, string>;
+  /** The imam's own words around a recited verse ("قال الله عز وجل", a du'a after it), translated. */
+  extra?: Record<string, string>;
   status: 'working' | 'done' | 'arabic-only';
   /** Shows the verified verse translation; a late machine translation must not replace it. */
   locked?: boolean;
@@ -135,6 +137,9 @@ export default function Listen() {
   const hearing = listening && (source === 'sample' || (wordsOnly ? now - lastWordAt.current < 2500 : level > 0.08));
   const active = phase === 'listening' || phase === 'paused';
   const wide = width >= 900;
+  // Full screen for a TV or projector: only the khutbah and translation, in big text.
+  const [big, setBig] = useState(false);
+  const k = liveTextScale(width, big);
   const spoken = source === 'sample' ? 'ar' : speaker;
   const spokenShort = SPEAKER_LANGUAGES.find((l) => l.code === spoken)?.label ?? 'Arabic';
 
@@ -258,17 +263,26 @@ export default function Listen() {
       const d = await detectVerses(ar, prev && { ...prev, recentSurahs });
       if (d.kind !== 'none') d.verses.forEach((v) => (mine.verseKeys.add(v.key), stats.current.verses.add(v.key)));
       // The imam paused inside a verse already shown: show its next words, no new translation.
-      if (d.kind === 'continues') return update(id, { verses: d.verses, pieces: d.pieces, status: 'done', locked: true });
+      if (d.kind === 'continues') {
+        update(id, { verses: d.verses, pieces: d.pieces, status: 'done', locked: true });
+        return void translateExtra(id, d.pieces, context);
+      }
       // A verse that began in the previous sentence: snap both halves. Its translation is shown once,
       // with the half that is mostly verse; a half that also holds the imam's own words is translated as usual.
       if (d.kind === 'completes' && prev) {
         d.verses.forEach((v) => prev.verseKeys.add(v.key));
         if (d.prevMostly) update(prev.id, { verses: d.verses, shown: d.verses, pieces: d.prevPieces, tr: undefined, status: 'done', locked: true });
         else update(prev.id, { verses: d.verses, pieces: d.prevPieces });
-        if (d.curMostly) return update(id, { verses: d.verses, pieces: d.pieces, shown: d.prevMostly ? undefined : d.verses, status: 'done', locked: true });
+        if (d.curMostly) {
+          update(id, { verses: d.verses, pieces: d.pieces, shown: d.prevMostly ? undefined : d.verses, status: 'done', locked: true });
+          return void translateExtra(id, d.pieces, context);
+        }
         update(id, { verses: d.verses, pieces: d.pieces });
       }
-      if (d.kind === 'recited') return update(id, { verses: d.verses, shown: d.fresh, pieces: d.pieces, status: 'done', locked: true });
+      if (d.kind === 'recited') {
+        update(id, { verses: d.verses, shown: d.fresh, pieces: d.pieces, status: 'done', locked: true });
+        return void translateExtra(id, d.pieces, context);
+      }
       // A quotation inside the imam's own sentence: the quoted verse is shown in its verified text, the
       // sentence is translated (or, with no translator, the verse's own translation is shown).
       if (d.kind === 'quoted') update(id, { verses: d.verses, pieces: d.pieces });
@@ -298,6 +312,28 @@ export default function Listen() {
     const text = await translateLine(ar, lang.label, context, 'Arabic', lang.code);
     countTranslation(!!text, finalAt);
     translated(id, text ? { tr: { [lang.code]: text }, status: 'done' } : { status: 'arabic-only' });
+  };
+
+  /** The imam's words in a sentence shown as recitation, translated on their own (the verse keeps its verified translation). */
+  const translateExtra = async (id: number, pieces: Piece[] | undefined, context: string[]) => {
+    const rest = (pieces ?? []).filter((p) => !p.quran).map((p) => p.text).join(' ').trim();
+    if (rest.split(/\s+/).filter(Boolean).length < 3) return;
+    const formula = phrasebookMatch(rest);
+    let extra: Record<string, string> | null = formula ? formula.tr : null;
+    if (!extra) {
+      const lang = langRef.current;
+      if (lang.code === 'ur-Latn') {
+        const [roman, urdu] = await Promise.all([translateLine(rest, 'Roman Urdu (Urdu in Latin letters)', context, 'Arabic', 'ur-Latn'), translateLine(rest, 'Urdu', context, 'Arabic', 'ur')]);
+        extra = roman ? { 'ur-Latn': roman, ...(urdu ? { ur: urdu } : {}) } : null;
+      } else {
+        const text = await translateLine(rest, lang.label, context, 'Arabic', lang.code);
+        extra = text ? { [lang.code]: text } : null;
+      }
+    }
+    if (!extra) return;
+    const got = extra;
+    setSentences((ss) => ss.map((x) => (x.id === id ? { ...x, extra: got } : x)));
+    if (readRef.current) speakTranslation(got, langRef.current.code);
   };
 
   const countTranslation = (ok: boolean, since: number) => {
@@ -476,7 +512,7 @@ export default function Listen() {
     const ended = clock.current.ended || Date.now();
     const listened = ended - clock.current.started - clock.current.pausedTotal;
     // A verse spread over several sentences is saved once.
-    const out = dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? {}, verses: s.verses }));
+    const out = dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? s.extra ?? {}, verses: s.verses }));
     const id = saveKhutbah({
       title: source === 'sample' ? 'Sample khutbah' : 'Khutbah I listened to',
       source: source === 'sample' ? 'sample' : 'phone',
@@ -568,7 +604,7 @@ export default function Listen() {
     return <Span key={s.id}>{(endsSentence(text) ? text : text + stopMark) + ' '}</Span>;
   });
   const sourceParagraph = (
-    <SpokenText lang={spoken} size={24}>
+    <SpokenText lang={spoken} size={24 * k}>
       {spokenNodes}
       {partial ? <Span style={{ color: t.muted }}>{partial}</Span> : null}
       {waiting ? <Span style={{ color: t.faint }}>…</Span> : null}
@@ -585,18 +621,22 @@ export default function Listen() {
     // No translator for a sentence quoting a verse: at least the verse's verified translation is shown.
     const list = (s.shown?.length ? s.shown : s.status === 'arabic-only' ? (s.verses ?? []) : []).filter((v) => !versesShown.has(v.key));
     list.forEach((v) => versesShown.add(v.key));
-    return list.map((v) => (
-      <Span key={`${s.id}-${v.key}`}>
-        <Span style={{ color: t.quran }}>{pickTranslation(v.tr, language.code).text.trim()}</Span>
-        <Span style={{ color: t.faint, fontSize: 13 }}>{` (${v.key}) `}</Span>
-      </Span>
-    ));
+    const extra = s.extra ? pickTranslation(s.extra, language.code).text.trim() : '';
+    return [
+      ...list.map((v) => (
+        <Span key={`${s.id}-${v.key}`}>
+          <Span style={{ color: t.quran }}>{pickTranslation(v.tr, language.code).text.trim()}</Span>
+          <Span style={{ color: t.faint, fontSize: 13 }}>{` (${v.key}) `}</Span>
+        </Span>
+      )),
+      ...(extra ? [<Span key={`${s.id}-extra`}>{(endsSentence(extra) ? extra : `${extra}.`) + ' '}</Span>] : []),
+    ];
   });
   const translating = sentences.some((s) => s.status === 'working') || (listening && !!partial);
   const noTranslator = sentences.some((s) => s.status === 'arabic-only');
   const translationParagraph =
     translationNodes.length || translating ? (
-      <TranslationText lang={language.code} size={17}>
+      <TranslationText lang={language.code} size={17 * k}>
         {translationNodes}
         {translating ? <Span style={{ color: t.faint }}>…</Span> : null}
       </TranslationText>
@@ -626,7 +666,8 @@ export default function Listen() {
           const text = pickTranslation(x.tr, language.code).text.trim();
           return text ? [endsSentence(text) ? text : `${text}.`] : [];
         }
-        return (x.verses ?? []).filter((v) => !seen.has(v.key) && seen.add(v.key)).map((v) => `${pickTranslation(v.tr, language.code).text.trim()} (${v.key})`);
+        const extra = x.extra ? pickTranslation(x.extra, language.code).text.trim() : '';
+        return [...(x.verses ?? []).filter((v) => !seen.has(v.key) && seen.add(v.key)).map((v) => `${pickTranslation(v.tr, language.code).text.trim()} (${v.key})`), ...(extra ? [extra] : [])];
       })
       .join(' ');
     const refs = uniqueVerses(sentences).map((v) => `${v.surahName} ${v.key}`).join(', ');
@@ -660,6 +701,17 @@ export default function Listen() {
           : ending
             ? { label: 'ENDING', tone: 'warn' as const }
             : { label: source === 'mic' ? 'LIVE' : 'SAMPLE', tone: 'live' as const };
+    if (big)
+      return (
+        <>
+          <Stack.Screen options={{ title: 'Khutbah', headerShown: false }} />
+          <BigKhutbah
+            spoken={view === 'translation' ? null : sentences.length || partial ? sourceParagraph : <Text style={{ color: t.muted, fontSize: 18 * k }}>{phase === 'paused' ? 'Paused.' : 'Waiting for the imam to begin…'}</Text>}
+            translation={view === 'spoken' ? null : translationParagraph}
+            onExit={() => setBig(false)}
+          />
+        </>
+      );
     return (
       <View style={{ flex: 1, backgroundColor: t.background }}>
         <Stack.Screen options={{ title: 'Listen with my phone', headerShown: false }} />
@@ -699,6 +751,7 @@ export default function Listen() {
             setReadAloud(!readAloud);
           }}
           onStop={() => stop('user')}
+          onFullScreen={() => setBig(true)}
           bottom={insets.bottom}
         />
       </View>
