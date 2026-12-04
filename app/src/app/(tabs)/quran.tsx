@@ -154,7 +154,7 @@ export default function Quran() {
 
   const header = (
     <View style={{ gap: 14, paddingBottom: 8 }}>
-      <PageTitle kicker={T('Read and listen')} title={T('Qur’an')} subtitle={T('114 surahs with Arabic, transliteration and translation in English, Hindi, Urdu, Bengali, Malayalam and Tamil. Listen ayah by ayah.')} />
+      <PageTitle kicker={T('Read and listen')} title={T('Qur’an')} />
       <View style={[styles.search, { backgroundColor: t.card, borderColor: t.border }]}>
         <Icon name="search" size={18} color={t.faint} />
         <TextInput value={query} onChangeText={setQuery} placeholder={T('Surah name, number, 2:255, or Arabic words')} placeholderTextColor={t.faint} style={[styles.input, { color: t.text, fontFamily: fonts.body }]} accessibilityLabel="Search the Qur’an" />
@@ -298,7 +298,7 @@ export default function Quran() {
 const SurahRow = memo(function SurahRow({ s, first }: { s: SurahInfo; first: boolean }) {
   const t = useTheme();
   return (
-    <Pressable onPress={() => openSurah(s.n)} accessibilityRole="link" style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.cardAlt : t.card, borderColor: t.border, borderTopWidth: first ? StyleSheet.hairlineWidth : 0 }, first && styles.firstRow]}>
+    <Pressable onPress={() => openSurah(s.n)} accessibilityRole="link" style={({ pressed }) => [styles.row, { backgroundColor: pressed ? t.cardAlt : 'transparent' }, first && styles.firstRow]}>
       <Star color={t.gold} size={40}>
         <Text style={{ color: t.accentDark, fontWeight: '700', fontSize: 12 }}>{s.n}</Text>
       </Star>
@@ -308,7 +308,7 @@ const SurahRow = memo(function SurahRow({ s, first }: { s: SurahInfo; first: boo
           {s.meaning} · {s.ayahs} ayat · {s.type === 'Mecca' ? 'Makki' : 'Madani'}
         </Text>
       </View>
-      <ArabicText size={20} style={{ color: t.accent, lineHeight: 34 }}>{s.ar}</ArabicText>
+      <ArabicText size={22} style={{ color: t.gold, lineHeight: 36 }}>{/^سُ?و?رَ?ةُ?\s/.test(s.ar) ? s.ar.replace(/^\S+\s+/, '') : s.ar}</ArabicText>
     </Pressable>
   );
 });
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, minHeight: 50 },
   input: { flex: 1, fontSize: 15, paddingVertical: 10 },
   hit: { borderRadius: 14, padding: 14, gap: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12, borderLeftWidth: StyleSheet.hairlineWidth, borderRightWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 4, paddingVertical: 10, borderRadius: 14 },
   sunnah: { width: 190, minHeight: 168, borderRadius: radius.md, borderWidth: 1, padding: 14, gap: 6 },
   box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.md, overflow: 'hidden' },
   boxRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 12 },

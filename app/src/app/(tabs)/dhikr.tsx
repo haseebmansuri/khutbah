@@ -114,7 +114,7 @@ export default function Tasbih() {
           <Text style={{ color: t.muted, fontSize: 11, fontWeight: '700', letterSpacing: 1.4 }}>{T(kicker).toUpperCase()}</Text>
           <Display style={{ color: t.text, fontSize: 22 }}>{d.name}</Display>
         </View>
-        <Text style={{ color: t.gold, fontWeight: '700' }}>{T('Change')}</Text>
+        <Text style={{ color: t.accent, fontWeight: '700' }}>{T('Change')}</Text>
         <Icon name="chevron" size={16} color={t.muted} />
       </Pressable>
 
@@ -134,7 +134,7 @@ export default function Tasbih() {
           {d.steps.map((x, i) => {
             const done = i < stage || (finished && i === stage);
             const name = x.tl.split(',')[0].split(' ').slice(0, 2).join(' ');
-            return <View key={i} accessible accessibilityLabel={`${done ? 'Done: ' : i === stage ? 'Now: ' : ''}${name} ${x.n}`} style={[styles.bar, { backgroundColor: done || i === stage ? t.gold : t.border, opacity: i === stage && !done ? 0.75 : 1 }]} />;
+            return <View key={i} accessible accessibilityLabel={`${done ? 'Done: ' : i === stage ? 'Now: ' : ''}${name} ${x.n}`} style={[styles.bar, { backgroundColor: done || i === stage ? t.accent : t.border, opacity: i === stage && !done ? 0.75 : 1 }]} />;
           })}
         </View>
       )}
@@ -189,7 +189,7 @@ export default function Tasbih() {
         <Animated.View style={[styles.glow, { backgroundColor: t.gold }, glowStyle]} />
         <Animated.View style={[styles.ring, ringStyle]}>
           <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} style={StyleSheet.absoluteFill}>
-            <Beads lap={lap} filled={inLap} color={t.gold} empty={t.border} />
+            <Beads lap={lap} filled={inLap} color={t.gold} empty={t.cardAlt} line={t.border} />
             <Path d={`M${SIZE / 2 - 7} 2 L${SIZE / 2 + 7} 2 L${SIZE / 2} 13 Z`} fill={t.gold} />
           </Svg>
           <Text style={{ color: t.text, fontFamily: fonts.medium, fontSize: s.count > 999 ? 60 : 84, lineHeight: 100, letterSpacing: -2, fontVariant: ['tabular-nums'] }}>{finished ? '✓' : String(s.count).padStart(2, '0')}</Text>
@@ -236,13 +236,13 @@ export default function Tasbih() {
 }
 
 /** The beads of one round, placed around the circle; the counted ones glow gold. */
-function Beads({ lap, filled, color, empty }: { lap: number; filled: number; color: string; empty: string }) {
-  const r = lap > 20 ? 5 : lap > 8 ? 7 : 9;
+function Beads({ lap, filled, color, empty, line }: { lap: number; filled: number; color: string; empty: string; line: string }) {
+  const r = lap > 20 ? 7.5 : lap > 8 ? 9 : 10;
   return (
     <>
       {Array.from({ length: lap }, (_, i) => {
         const a = (i / lap) * Math.PI * 2 - Math.PI / 2;
-        return <Circle key={i} cx={SIZE / 2 + R * Math.cos(a)} cy={SIZE / 2 + R * Math.sin(a)} r={i < filled ? r + 0.8 : r} fill={i < filled ? color : empty} />;
+        return <Circle key={i} cx={SIZE / 2 + R * Math.cos(a)} cy={SIZE / 2 + R * Math.sin(a)} r={i < filled ? r + 0.8 : r} fill={i < filled ? color : empty} stroke={i < filled ? 'none' : line} strokeWidth={1.2} />;
       })}
     </>
   );

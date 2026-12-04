@@ -31,7 +31,7 @@ export default function TabsLayout() {
   );
 }
 
-/** The floating glass bar from the design: the open tab sits in a soft gold pill. */
+/** The floating glass bar from the design: the open tab sits in a soft green pill. */
 function FloatingBar({ state, navigation }: BarProps) {
   const t = useTheme();
   const T = useT();
@@ -43,7 +43,7 @@ function FloatingBar({ state, navigation }: BarProps) {
           const tab = TABS[route.name];
           if (!tab) return null;
           const on = state.index === i;
-          const color = on ? t.gold : t.muted;
+          const color = on ? t.accent : t.muted;
           return (
             <Pressable
               key={route.key}
@@ -58,7 +58,7 @@ function FloatingBar({ state, navigation }: BarProps) {
                 }
               }}
               style={styles.item}>
-              {on && <Animated.View entering={FadeIn.duration(220)} style={[styles.pill, { backgroundColor: t.goldSoft }]} />}
+              {on && <Animated.View entering={FadeIn.duration(220)} style={[styles.pill, { backgroundColor: t.night ? 'rgba(216,184,106,0.14)' : 'rgba(30,90,67,0.14)' }]} />}
               <View>
                 <Icon name={tab.icon} size={21} color={color} strokeWidth={1.8} />
                 {route.name === 'jumuah' && <View style={[styles.dot, { backgroundColor: t.live, borderColor: t.card }]} />}

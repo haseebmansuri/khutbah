@@ -116,7 +116,7 @@ function Stat({ value, label }: { value: number; label: string }) {
   const t = useTheme();
   return (
     <View style={[styles.stat, { backgroundColor: t.card, borderColor: t.border }]}>
-      <Text style={{ color: t.text, fontSize: 28, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{value}</Text>
+      <Display style={{ color: t.text, fontSize: 28, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{value}</Display>
       <Text style={{ color: t.muted, fontSize: 12, lineHeight: 17 }}>{label}</Text>
     </View>
   );
