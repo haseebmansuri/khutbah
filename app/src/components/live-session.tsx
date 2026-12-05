@@ -994,7 +994,11 @@ export function BigKhutbah({ spoken, translation, onExit }: { spoken: ReactNode 
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const el = document.documentElement as HTMLElement & { requestFullscreen?: () => Promise<void> };
     let entered = false;
-    el.requestFullscreen?.().then(() => (entered = true), () => {});
+    let closed = false;
+    el.requestFullscreen?.().then(() => {
+      entered = true;
+      if (closed) document.exitFullscreen?.().catch(() => {});
+    }, () => {});
     const onChange = () => {
       if (entered && !document.fullscreenElement) exitRef.current();
     };
@@ -1002,6 +1006,7 @@ export function BigKhutbah({ spoken, translation, onExit }: { spoken: ReactNode 
     document.addEventListener("fullscreenchange", onChange);
     document.addEventListener("keydown", onKey);
     return () => {
+      closed = true;
       document.removeEventListener("fullscreenchange", onChange);
       document.removeEventListener("keydown", onKey);
       if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});

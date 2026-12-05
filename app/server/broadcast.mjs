@@ -362,7 +362,7 @@ async function translateSegment(s, seg) {
           });
         }, 300);
       const r = await translateText({ text: seg.ar, lang, languageName: LANGUAGE_NAMES[lang], context, best: quickFirst });
-      settled = true;
+      settled = !!r.text;
       if (r.text) out[lang] = r.text;
     }),
   );

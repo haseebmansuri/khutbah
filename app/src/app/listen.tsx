@@ -187,12 +187,13 @@ export default function Listen() {
     else s.shown?.forEach((v) => speakTranslation(v.tr, lang));
   };
 
-  // Leaving the screen saves at once; translations still on their way are then added to the saved copy.
+  // Once saved (on Stop, or at once when leaving the screen), translations still on their way, such as the
+  // model's better line replacing the quick one, are added to the saved copy.
   const late = useRef<{ left: boolean; id?: Promise<string>; ids: number[]; lines: { ar: string; tr: Record<string, string>; verses?: Verse[] }[]; chain: Promise<unknown> }>({ left: false, ids: [], lines: [], chain: Promise.resolve() });
   const lateTranslation = (sid: number, tr?: Record<string, string>) => {
     const l = late.current;
     const i = l.ids.indexOf(sid);
-    if (!l.left || !l.id || !tr || i < 0) return;
+    if (!l.id || !tr || i < 0) return;
     l.lines[i] = { ...l.lines[i], tr: { ...l.lines[i].tr, ...tr } };
     const saving = l.id;
     l.chain = l.chain.then(() => saving.then((id) => updateSaved(id, { lines: [...l.lines] }))).catch(() => {});
@@ -311,11 +312,11 @@ export default function Listen() {
       const roman = await translateBest(ar, 'Roman Urdu (Urdu in Latin letters)', context, 'Arabic', 'ur-Latn', (q) => {
         quick = true;
         countTranslation(true, finalAt);
-        translated(id, { tr: { 'ur-Latn': q }, status: 'done' });
+        translated(id, { tr: { 'ur-Latn': q }, status: 'done' }, true);
       });
       const urdu = await urduP;
       if (!quick) countTranslation(!!roman, finalAt);
-      if (roman) return translated(id, { tr: { 'ur-Latn': roman, ...(urdu ? { ur: urdu } : {}) }, status: 'done' }, quick);
+      if (roman) return translated(id, { tr: { 'ur-Latn': roman, ...(urdu ? { ur: urdu } : {}) }, status: 'done' });
       if (!quick) translated(id, { status: 'arabic-only' });
       return;
     }
@@ -511,6 +512,7 @@ export default function Listen() {
     reportEnd(by);
     closingAt.current = null;
     setEnding(false);
+    setBig(false);
     setPhase('stopped');
   };
   // The khutbah ended (closing words, then silence; or the iqamah): stop and show the notes.
@@ -527,7 +529,7 @@ export default function Listen() {
     const ended = clock.current.ended || Date.now();
     const listened = ended - clock.current.started - clock.current.pausedTotal;
     // A verse spread over several sentences is saved once.
-    const out = dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? s.extra ?? {}, verses: s.verses }));
+    const out = dedupeVerses(lines).map((s) => ({ ar: s.ar, tr: s.tr ?? {}, verses: s.verses }));
     const id = saveKhutbah({
       title: source === 'sample' ? 'Sample khutbah' : 'Khutbah I listened to',
       source: source === 'sample' ? 'sample' : 'phone',

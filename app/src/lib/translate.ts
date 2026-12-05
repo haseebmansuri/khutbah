@@ -112,6 +112,17 @@ function freeFetch(text: string, sl: string, tl: string) {
   return hit;
 }
 
+const OTHER_PROPHETS = /\b(Moses|Musa|Jesus|Isa|Abraham|Ibrahim|Noah|Nuh|Joseph|Yusuf|David|Dawud|Solomon|Sulaiman|Sulayman|Jonah|Yunus|Adam|Mary|Maryam|Jacob|Yaqub|Isaac|Ishaq|Ishmael|Ismail|Lot|Lut|Aaron|Harun|Zechariah|Zakariya|Yahya|Elijah|Ilyas|Job|Ayyub|Hud|Salih|Shuaib|Idris|Gabriel|Jibril)\b/g;
+/** Whether the nearest name before `at` is a prophet other than Muhammad ﷺ (whose salutation is not ﷺ). Same as server/terms.mjs. */
+function otherProphetBefore(all: string, at: number) {
+  const before = all.slice(Math.max(0, at - 80), at);
+  const other = [...before.matchAll(OTHER_PROPHETS)].pop();
+  if (!other || other.index === undefined) return false;
+  return !/\b(Prophet|Messenger|Muhammad|Mohammed)\b/i.test(before.slice(other.index + other[0].length));
+}
+
+// "विश्वास करते" (believe) is "ईमान लाते" in a khutbah.
+const HI_BELIEVE: Record<string, string> = { करते: 'लाते', करता: 'लाता', करती: 'लाती', करो: 'लाओ', करें: 'लाएँ', किया: 'लाए' };
 /** Keeps the names a Muslim listener expects (Allah, not God / Khuda / Parmeshwar). */
 function islamicTerms(text: string, lang: string) {
   // A salutation said on its own keeps its words; inside a sentence it becomes ﷺ.
@@ -121,22 +132,39 @@ function islamicTerms(text: string, lang: string) {
       .replace(/,? may (God|Allah) bless him and grant him peace,?/gi, ' ﷺ')
       .replace(/,? (may )?(God|Allah)[’']s (prayers|blessings) and peace be upon him,?/gi, ' ﷺ')
       .replace(/,? (may )?(the )?(peace and blessings|blessings and peace)( of (God|Allah))? be upon him,?/gi, ' ﷺ')
-      .replace(/,? peace be upon him,?/gi, ' ﷺ')
+      .replace(/,? peace be upon him,?/gi, (m: string, at: number, all: string) => (otherProphetBefore(all, at) ? m : ' ﷺ'))
       .replace(/\bGod\b/g, 'Allah');
   if (lang === 'ur') return text.replace(/(^|[^؀-ۿ])خدا(?=[^؀-ۿ]|$)/g, '$1اللہ');
   if (lang === 'hi')
     return text
       .replace(/,? ?(अल्लाह|भगवान) (उन्हें|उसे) आशीर्वाद (दें|दे)( और (उन्हें|उसे) शांति प्रदान (करें|करे))?,?/g, ' ﷺ')
-      .replace(/,? ?(उन पर|उस पर) (शांति|सलाम)( और आशीर्वाद)? (हो|हों),?/g, ' ﷺ')
+      .replace(/,? ?(उन पर|उस पर) (शांति|सलाम) और आशीर्वाद (हो|हों),?/g, ' ﷺ')
       .replace(/,? ?शांति और आशीर्वाद (उन पर|उस पर) (हो|हों),?/g, ' ﷺ')
+      .replace(/,? ?(उन पर|उस पर) (शांति|सलाम) (हो|हों),?/g, ' अलैहिस्सलाम')
       .replace(/परमेश्वर|ईश्वर|भगवान/g, 'अल्लाह')
-      .replace(/हे अल्लाह/g, 'ऐ अल्लाह')
-      .replace(/प्रार्थना/g, 'नमाज़')
-      .replace(/स्वर्ग/g, 'जन्नत')
-      .replace(/नरक/g, 'जहन्नम')
-      .replace(/धर्म/g, 'दीन')
+      .replace(/(?<![ऀ-ॿ])हे अल्लाह/g, 'ऐ अल्लाह')
+      .replace(/हे (तुम|लोगों),? जो विश्वास (करते हो|लाए हो|करते हैं|लाये हो)/g, 'ऐ ईमान वालो')
+      .replace(/अविश्वासियों/g, 'काफ़िरों')
+      .replace(/अविश्वासी/g, 'काफ़िर')
+      .replace(/अविश्वास/g, 'कुफ़्र')
+      .replace(/विश्वासघात/g, 'ख़यानत')
+      .replace(/विश्वास को धोखा/g, 'भरोसे को धोखा')
       .replace(/विश्वासियों/g, 'ईमान वालों')
+      .replace(/विश्वास (नहीं )?(करते|करता|करती|करो|करें|किया)(?![\u0900-\u097F])/g, (_m: string, neg: string | undefined, v: string) => 'ईमान ' + (neg ?? '') + (HI_BELIEVE[v] ?? v))
       .replace(/विश्वास/g, 'ईमान')
+      .replace(/से प्रार्थना/g, 'से दुआ')
+      .replace(/प्रार्थना ही पूजा/g, 'दुआ ही इबादत')
+      .replace(/प्रार्थना (स्थापित|कायम|क़ायम)/g, 'नमाज़ क़ायम')
+      .replace(/प्रार्थना/g, 'नमाज़')
+      .replace(/मूर्ति ?पूजा/g, 'बुत परस्ती')
+      .replace(/पूजा/g, 'इबादत')
+      .replace(/स्वर्ग(?!ीय)/g, 'जन्नत')
+      .replace(/(?<![ऀ-ॿ])नरक/g, 'जहन्नम')
+      .replace(/अधर्मी/g, 'गुनहगार')
+      .replace(/अधर्म/g, 'गुनाह')
+      .replace(/धर्मी/g, 'परहेज़गार')
+      .replace(/धर्मात्मा/g, 'नेक')
+      .replace(/धर्म/g, 'दीन')
       .replace(/उपवास/g, 'रोज़ा')
       .replace(/क़ुरान|कुरान/g, 'क़ुरआन')
       .replace(/सेवकों/g, 'बंदों');
