@@ -3,6 +3,7 @@
 // PDF/DOC editions and extracts their text with pdftotext.
 //   node collect-uae.mjs index      -> data/uae/index.json (every sermon and its files)
 //   node collect-uae.mjs files      -> data/uae/<date>.<lang>.txt
+//   node collect-uae.mjs audio      -> data/uae/audio/<date>.mp3 (Arabic audio, where the Arabic text exists)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -53,4 +54,25 @@ if (step === 'files') {
     }
   }
   console.log(`extracted ${n} files`);
+}
+
+// The imam's Arabic audio, for khutbahs whose Arabic text we have: a speech test set and training data.
+if (step === 'audio') {
+  const index = JSON.parse(readFileSync(join(OUT, 'index.json'), 'utf8'));
+  mkdirSync(join(OUT, 'audio'), { recursive: true });
+  let n = 0;
+  for (const s of index) {
+    const ed = s.editions.find((e) => e.lang === 'ar' && e.format === 'mp3');
+    const mp3 = join(OUT, 'audio', `${s.date}.mp3`);
+    if (!ed || !existsSync(join(OUT, `${s.date}.ar.txt`)) || existsSync(mp3)) continue;
+    const r = await politeGet(ed.url, { cache: false, timeoutMs: 300_000 });
+    if (r.status !== 200) {
+      console.log('failed', s.date, r.status);
+      continue;
+    }
+    writeFileSync(mp3, r.body);
+    n++;
+    if (n % 10 === 0) console.log(`${n} downloaded (${s.date})`);
+  }
+  console.log(`audio: ${n} new files`);
 }

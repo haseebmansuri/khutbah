@@ -68,8 +68,9 @@ const key = (url) => createHash('sha1').update(url).digest('hex');
 
 /**
  * Fetches a URL politely. Returns { status, body (Buffer), type, cached } or { status: 'robots' | 'blocked' }.
+ * cache: false for big files the caller stores itself (audio), so they are not kept twice.
  */
-export async function politeGet(url, { binary = false } = {}) {
+export async function politeGet(url, { binary = false, cache = true, timeoutMs = 30_000 } = {}) {
   const u = new URL(url);
   if (BLOCKED.test(u.hostname)) return { status: 'blocked' };
   const file = join(CACHE, key(url));
@@ -89,7 +90,7 @@ export async function politeGet(url, { binary = false } = {}) {
   let r;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      r = await fetch(url, { headers: { 'user-agent': AGENT, 'accept-language': 'ar,en;q=0.8' }, signal: AbortSignal.timeout(30_000), redirect: 'follow' });
+      r = await fetch(url, { headers: { 'user-agent': AGENT, 'accept-language': 'ar,en;q=0.8' }, signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
       if (r.status !== 429 && r.status < 500) break;
     } catch {
       r = null;
@@ -102,7 +103,7 @@ export async function politeGet(url, { binary = false } = {}) {
   }
   const body = Buffer.from(await r.arrayBuffer());
   const meta = { status: r.status, type: r.headers.get('content-type') ?? '', url: r.url };
-  if (r.ok) {
+  if (r.ok && cache) {
     writeFileSync(file, body);
     writeFileSync(file + '.json', JSON.stringify(meta));
   }
