@@ -37,6 +37,12 @@ function build() {
       }
     }
   }
+  // Real khutbah prose with its official translation (UAE Awqaf, scripts/data-collect/uae-pairs.mjs).
+  if (process.env.UAE_PAIRS)
+    readFileSync(process.env.UAE_PAIRS, 'utf8').split('\n').filter(Boolean).forEach((l, i) => {
+      const p = JSON.parse(l);
+      for (const lang of ['en', 'ur']) if (p[lang]) push(lang, `uae-${p.date}-${i}`, p.ar, p[lang]);
+    });
   const items = JSON.parse(readFileSync(join(HERE, 'data', 'testset.json'), 'utf8'));
   for (const it of items) if (it.domain === 'formula') for (const [l, tr] of Object.entries(it.refs)) push(l, it.id, it.ar, tr);
   // Document frequency per language, for IDF weights.
