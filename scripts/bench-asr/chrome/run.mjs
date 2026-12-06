@@ -59,9 +59,9 @@ if (args[0] === '--startup') {
       });
       await page.goto(`${base}/harness.html`);
       const started = Date.now();
-      await page.evaluate((o) => run(o), { wav: `/audio/${f.id}.48k.wav`, lang: LANG[f.id] });
+      await page.evaluate((o) => run(o), { wav: `/audio/${f.id}.48k.wav`, lang: LANG[f.id] ?? ONE ?? 'ar-SA' });
       if (ONE) mkdirSync(join(OUT, 'locale'), { recursive: true });
-      writeFileSync(join(OUT, ONE ? `locale/${ONE}${process.env.RUN_TAG ?? ''}.${f.id}.json` : `chrome.${f.id}.json`), JSON.stringify({ provider: 'chrome', lang: LANG[f.id], file: f.id, wallSeconds: (Date.now() - started) / 1000, events }, null, 1));
+      writeFileSync(join(OUT, ONE ? `locale/${ONE}${process.env.RUN_TAG ?? ''}.${f.id}.json` : `chrome.${f.id}.json`), JSON.stringify({ provider: 'chrome', lang: LANG[f.id] ?? ONE ?? 'ar-SA', file: f.id, wallSeconds: (Date.now() - started) / 1000, events }, null, 1));
       console.log(`${f.id}: done, ${lines} lines`);
       await page.context().close();
     }),

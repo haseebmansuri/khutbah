@@ -34,13 +34,16 @@ def transcribe(path):
     text = text[0] if isinstance(text, list) else text
     return text, time.time() - t, len(audio) / 16000
 
+# Files to transcribe this run (empty = every clip and full recording, plus the 5 s chunk timing).
+ONLY = ["masjid1.16k.wav", "masjid2.16k.wav"]
 res = {"model": MID, "files": {}}
 # Short-window cost: what a chunked live caption would pay per update.
-clip = load_audio(find("juma.16k.wav"), sampling_rate=16000)[16000 * 30: 16000 * 35]
-sf.write("/tmp/chunk5.wav", clip, 16000)
-transcribe("/tmp/chunk5.wav")
-res["chunk5sMs"] = [round(transcribe("/tmp/chunk5.wav")[1] * 1000) for _ in range(5)]
-names = sorted(os.path.basename(p) for p in glob.glob("/kaggle/input/**/*.mp3", recursive=True)) + ["juma.16k.wav", "eid.16k.wav", "emotional.16k.wav"]
+if not ONLY:
+  clip = load_audio(find("juma.16k.wav"), sampling_rate=16000)[16000 * 30: 16000 * 35]
+  sf.write("/tmp/chunk5.wav", clip, 16000)
+  transcribe("/tmp/chunk5.wav")
+  res["chunk5sMs"] = [round(transcribe("/tmp/chunk5.wav")[1] * 1000) for _ in range(5)]
+names = ONLY or sorted(os.path.basename(p) for p in glob.glob("/kaggle/input/**/*.mp3", recursive=True)) + ["juma.16k.wav", "eid.16k.wav", "emotional.16k.wav"]
 for name in names:
     text, sec, dur = transcribe(find(name))
     res["files"][name] = {"text": text, "seconds": round(sec, 2), "duration": round(dur, 2)}
