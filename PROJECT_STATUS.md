@@ -2,6 +2,13 @@
 
 **Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
+**Accurate words on the imam's console (6 Dec 2026, free):**
+- The khutbah server can run Cohere Transcribe Arabic as int8 on its own CPU (`app/asr/cohere_server.py`, `LOCAL_ASR_URL`). About 3 GB of memory; 0.6–0.9 s of work per second of audio on this laptop, so it keeps up.
+- The console records the microphone in 22–30 s pieces cut at the imam's pauses. Listeners see the browser's quick draft at once, then the accurate words replace it about half a minute later. If the recogniser is down, slow (over 60 s behind) or hears nothing, the browser's words go out instead.
+- The imam can choose "Instant only". Through a masjid loudspeaker it is much better than Chrome (see `scripts/bench-asr/RESULTS.md`).
+- Tests: API 27/27 (2 new), accurate-check 8/8, broadcast-check passes, typecheck clean.
+- Open: no real masjid test yet; the saved database `app/server/data/pg` no longer opens (PGlite aborts at start); Deepgram and Speechmatics free credits not tested (need the user's sign-up).
+
 **The demo's look across the whole app (4 Dec 2026, user's "demo UI UX in our app, exact"):**
 - Tabs are now **Today · Live · Qur'an · Dhikr · You** in a floating glass bar. Duas and Learn moved to `/duas` and `/learn` (reached from Today's tiles and You > More). `/tasbih` links open the Dhikr tab.
 - Colours follow the sky: the night palette (green-black and lantern gold) runs from Maghrib to sunrise, using the real prayer times for the chosen city. You > Theme sets Auto, Day or Night.

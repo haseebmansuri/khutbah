@@ -72,6 +72,24 @@ export function body(req, max = 1e6) {
   });
 }
 
+/** The request body as bytes (audio), up to `max` bytes. */
+export function rawBody(req, max = 2e6) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > max) {
+        req.removeAllListeners('data');
+        req.resume();
+        reject(new HttpError(413, 'request too large'));
+      } else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
 /**
  * The caller's IP: the socket's, or, behind TRUST_PROXY=N proxies (usually 1: the host's), the
  * address the nearest of them saw. Each proxy appends to X-Forwarded-For, so that is the N-th

@@ -13,10 +13,11 @@ import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
 import { actor, cleanUp, me, requireActor, signInAvailable, signOut, startSignIn, verifySignIn } from './auth.mjs';
 import { scheduleBackups } from './backup.mjs';
-import { activeSessions, createSession, findSession, flushWrites, joinConsole, joinListener, restoreSessions, searchTranscripts, sessionHistory } from './broadcast.mjs';
+import * as asr from './asr.mjs';
+import { activeSessions, consoleAllowed, createSession, findSession, flushWrites, joinConsole, joinListener, restoreSessions, searchTranscripts, sessionHistory } from './broadcast.mjs';
 import * as claude from './claude.mjs';
 import { addMember, claimMasjid, decide, getMasjid, listMasjids, listMembers, listProfiles, listVerifications, putProfile, removeMember, seedDirectory, submitMasjid } from './directory.mjs';
-import { body, clientIp, fail, HttpError, json, limit, logError, logRequest, preflight, str } from './http.mjs';
+import { body, clientIp, rawBody, fail, HttpError, json, limit, logError, logRequest, preflight, str } from './http.mjs';
 import { connect, migrateUp, migrationStatus } from './pg.mjs';
 import { notesKey, recallNotes, rememberNotes, stats, store } from './store.mjs';
 import { adminAllowed, adminPage, overview, record } from './telemetry.mjs';
@@ -53,6 +54,22 @@ async function translateRoute(req, res) {
   const context = Array.isArray(b.context) ? b.context.slice(-4).map((c) => str(c, 600)) : [];
   const out = await translateText({ text, lang, languageName, from, context, best: b.best === true });
   return out.text ? json(res, 200, out) : json(res, out.status, { error: out.error });
+}
+
+// POST /api/asr?code=&key=  body: 16 kHz mono 16-bit PCM (2 to 45 s) -> {text, ms, skipped?}
+// Only for a running broadcast's console: the recogniser is one CPU-heavy model on this computer.
+async function asrRoute(req, res, url) {
+  const code = str(url.searchParams.get('code'), 12).toUpperCase();
+  if (!consoleAllowed(code, url.searchParams.get('key'))) return json(res, 403, { error: 'only the console of a running broadcast can use the recogniser' });
+  limit('asr', code, 20, 60_000);
+  if (!asr.available()) return json(res, 503, { error: 'the recogniser is not running' });
+  const pcm = await rawBody(req, 45 * 16000 * 2);
+  if (pcm.length < 2 || pcm.length % 2) return json(res, 400, { error: 'send 16 kHz 16-bit mono PCM' });
+  try {
+    return json(res, 200, await asr.transcribe(pcm));
+  } catch {
+    return json(res, 502, { error: 'the recogniser failed' });
+  }
 }
 
 // POST /api/notes {lines: [{ar, tr?, verses?}], lang, languageName}
@@ -129,7 +146,8 @@ const requireSuper = async (req) => {
  */
 const routes = [
   ['GET', /^\/healthz$/, (req, res) => health(res)],
-  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable() })],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable(), asr: asr.available() })],
+  ['POST', /^\/api\/asr$/, (req, res, m, url) => asrRoute(req, res, url)],
   ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
   ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],
 

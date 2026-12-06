@@ -44,6 +44,14 @@ The user's rule (2 Dec): free first; pay only when nothing free works. Measured 
 | C-2 | **Model: Gemma-4-E4B** (Apache-2.0, Q4 GGUF, 5 GB), with 4 fixed phrasebook examples per language and the glossary fixes (`terms.mjs`). On real khutbah sentences, in chrF++: 56 English, 48 Urdu, 41 Hindi, 44 Roman Urdu. It takes about 6 s a sentence on this laptop's CPU | It scored best of the 8 free options tested, and is faster than the second best (Qwen3.5-4B) |
 | C-3 | **Our own model, kept as the on-device fallback:** khutbah-mt, opus-mt-ar-en fine-tuned on Qur'an and hadith (CC-BY-4.0 base). It is 77M parameters and takes 0.4 s. It scores 40 in English (the base model scores 32). Not in the app yet | It could run in the phone's browser with no server. Its training data includes translations whose licence is still under review (P-6), so it ships only after P-6 |
 
+## Free accurate recogniser, built 6 Dec 2026 (open to review)
+
+| # | Choice | Why |
+|---|---|---|
+| E-1 | **Cohere Transcribe Arabic (Apache-2.0), int8 on the server's CPU**, official weights and PyTorch's own quantization only | Best measured on masjid loudspeaker audio; free; int8 runs faster than real time on a laptop. Third-party loader code was not used |
+| E-2 | **"Fast, then best" for speech too:** the browser's words show at once as a draft, the accurate words replace them about 30–40 s later. The imam can pick "Instant only" | The recogniser needs 22–30 s pieces (shorter ones invent text), so it can't be instant |
+| E-3 | **Console only, audio not kept:** only a running broadcast's console (code + key) can use it; the audio is sent half a minute at a time and not stored | One CPU-heavy model per server; privacy text on the console says so |
+
 ## Data for accuracy (user's decision, 5 Dec 2026)
 
 | # | Decision | Notes |

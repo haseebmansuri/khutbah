@@ -113,6 +113,8 @@ ok((await imam.page.locator('iframe[title^="Map of"]').count()) === 1, 'masjid p
 await imam.page.goto(`${BASE}/console`);
 await imam.page.getByRole('button', { name: /Start live khutbah/ }).waitFor();
 ok((await imam.page.getByRole('button', { name: /Ahmed Shah Mosque/, pressed: true }).count()) === 1, 'console: masjid chosen from the dashboard');
+// This check drives the browser's words directly: no accurate words, even when the recogniser runs (accurate-check.mjs covers them).
+if (await imam.page.getByRole('button', { name: 'Instant only' }).count()) await imam.page.getByRole('button', { name: 'Instant only' }).click();
 await imam.page.getByRole('button', { name: /Start live khutbah/ }).click();
 await imam.page.getByText('LISTENERS JOIN WITH').waitFor({ timeout: 15000 });
 const code = (await text(imam.page)).match(/Code\s*\n?\s*([A-Z2-9]{6})/)?.[1];

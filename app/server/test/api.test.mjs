@@ -41,6 +41,7 @@ function start(env = {}) {
         LOG: 'off',
         ANTHROPIC_API_KEY: '',
         LOCAL_LLM_URL: '',
+        LOCAL_ASR_URL: '',
         FREE_TRANSLATE: '0', // the tests never call the free public translator
         KHUTBAH_DB: ':memory:',
         ...env,
@@ -627,5 +628,60 @@ describe('production settings', () => {
 
   test('a hosted database without NODE_ENV counts as production', async () => {
     await assert.rejects(start({ DATABASE_URL: 'postgres://user:pw@127.0.0.1:1/khutbah', AUTH_SECRET: '' }), /AUTH_SECRET/);
+  });
+});
+
+describe('the accurate recogniser (console only)', () => {
+  let srv, call, fake, received;
+  before(async () => {
+    // A stand-in for app/asr/cohere_server.py: answers with the number of bytes it got.
+    fake = createServer((req, res) => {
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
+      req.on('end', () => {
+        received = Buffer.concat(chunks).length;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ text: 'الحمد لله رب العالمين', ms: 5 }));
+      });
+    });
+    await new Promise((r) => fake.listen(0, r));
+    srv = await start({ LOCAL_ASR_URL: `http://127.0.0.1:${fake.address().port}` });
+    call = api(srv.url);
+  });
+  after(async () => {
+    await srv?.stop();
+    fake?.close();
+  });
+
+  test("only a running broadcast's console gets words back", async () => {
+    assert.equal((await call('GET', '/api/capabilities')).body.asr, true);
+    const { code, key } = (await call('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+    const pcm = new Uint8Array(32000 * 3);
+    const asr = (k, raw = pcm) => call('POST', `/api/asr?code=${code}&key=${encodeURIComponent(k)}`, { headers: { 'content-type': 'application/octet-stream' }, raw });
+    assert.equal((await asr('wrong')).status, 403);
+    assert.equal((await call('POST', `/api/asr?code=NOPE&key=${encodeURIComponent(key)}`, { raw: pcm })).status, 403);
+    const ok = await asr(key);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.text, 'الحمد لله رب العالمين');
+    assert.equal(received, pcm.length, 'the audio reaches the recogniser unchanged');
+    assert.equal((await asr(key, new Uint8Array(3))).status, 400, 'odd byte count is not 16-bit PCM');
+    assert.equal((await asr(key, new Uint8Array(46 * 32000))).status, 413, 'over 45 s');
+    const con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    await con.next((m) => m.type === 'welcome');
+    con.send({ type: 'end' });
+    await con.next((m) => m.type === 'ended');
+    assert.equal((await asr(key)).status, 403, 'not after the end');
+  });
+
+  test('without a recogniser the console is told it is not running', async () => {
+    const plain = await start();
+    try {
+      const c = api(plain.url);
+      assert.equal((await c('GET', '/api/capabilities')).body.asr, false);
+      const { code, key } = (await c('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+      assert.equal((await c('POST', `/api/asr?code=${code}&key=${encodeURIComponent(key)}`, { raw: new Uint8Array(64000) })).status, 503);
+    } finally {
+      await plain.stop();
+    }
   });
 });

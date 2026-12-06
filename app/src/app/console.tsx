@@ -16,6 +16,7 @@ import { accountLabel, signOut, useAccount } from '@/lib/account';
 import { connectConsole, sentencePreparer, type ConsoleConnection, type ConsoleState } from '@/lib/broadcast';
 import { API_URL, HAS_SERVER } from '@/lib/config';
 import { LANGUAGES } from '@/lib/languages';
+import { accurateSupported, recordPieces, splitSentences, transcribePiece, type Piece } from '@/lib/accurate';
 import { listenWithMic, micSupported, type Stop } from '@/lib/listener';
 import { appLink, joinLink } from '@/lib/links';
 import { activeSessions, createLiveSession, loadProfile } from '@/lib/mosque';
@@ -30,6 +31,8 @@ import { warmVerses } from '@/lib/verse-match';
 
 type Phase = 'setup' | 'live' | 'ended';
 type Mic = 'off' | 'listening' | 'reconnecting' | 'error';
+/** One start of the microphone: accurate words on or off, and the browser's sentences still waiting for them. */
+type Run = { accurate: boolean; draft: { at: number; text: string }[]; partial: string };
 type Stored = { code: string; key: string; startedAt: number; mosque: string; title: string };
 const RESUME_KEY = 'khutbah.console.v1';
 
@@ -48,6 +51,12 @@ export default function Console() {
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
   const [canTranslate, setCanTranslate] = useState<boolean | null>(null);
+  // The server's free accurate recogniser (app/asr): on when it runs, unless the imam turns it off.
+  const [asrReady, setAsrReady] = useState(false);
+  const [accurate, setAccurate] = useState(true);
+  // While live: is it in use (it falls back to the browser's words if recording fails), and how far behind.
+  const [accurateOn, setAccurateOn] = useState(false);
+  const [behind, setBehind] = useState(0);
   const [resumable, setResumable] = useState<Stored | null>(null);
 
   const [phase, setPhase] = useState<Phase>('setup');
@@ -71,6 +80,11 @@ export default function Console() {
   const lastWord = useRef(0);
   const nextId = useRef(1);
   const heldMs = useRef({ total: 0, since: 0 });
+  const sessionRef = useRef<Stored | null>(null);
+  // Accurate words: the browser's sentences wait here as a draft (shown live) until the recogniser's
+  // words for the same stretch replace them; pieces are handled in order.
+  const runRef = useRef<Run | null>(null);
+  const pieces = useRef(Promise.resolve());
 
   // Sign-in, the mosque's saved profile, a broadcast to resume, and whether the server can translate.
   useEffect(() => {
@@ -94,7 +108,13 @@ export default function Console() {
       if (HAS_SERVER)
         fetch(`${API_URL}/api/capabilities`)
           .then((r) => r.json())
-          .then((c: { translate?: boolean }) => setCanTranslate(!!c.translate), () => setCanTranslate(false));
+          .then(
+            (c: { translate?: boolean; asr?: boolean }) => {
+              setCanTranslate(!!c.translate);
+              setAsrReady(!!c.asr && accurateSupported());
+            },
+            () => setCanTranslate(false),
+          );
     })();
     return () => {
       stopMic.current?.();
@@ -134,19 +154,82 @@ export default function Console() {
     });
   };
 
+  /** Accurate words: the draft (browser sentences not yet replaced, then the words being heard), last 40 words. */
+  const showDraft = (run: Run) => {
+    if (run !== runRef.current) return;
+    const words = [...run.draft.map((d) => d.text), run.partial].join(' ').split(/\s+/).filter(Boolean);
+    const text = words.slice(-40).join(' ');
+    setPartial(text);
+    if (text) connection.current?.partial(text);
+  };
+
+  /** Recording failed: this run's draft goes out as it is, and the browser's words from now on. */
+  const dropAccurate = (run: Run, message: string) => {
+    if (!run.accurate) return;
+    run.accurate = false;
+    if (run === runRef.current) {
+      setAccurateOn(false);
+      setMicError(message);
+    }
+    pieces.current = pieces.current.then(() => {
+      for (const d of run.draft.splice(0)) send(d.text);
+    });
+  };
+
+  /**
+   * One recorded piece: the recogniser's words replace the browser's draft for that stretch. If the
+   * recogniser fails, is too far behind, or heard nothing, the browser's sentences go out instead.
+   */
+  const handlePiece = (run: Run, piece: Piece) => {
+    pieces.current = pieces.current.then(async () => {
+      const s = sessionRef.current;
+      let text = '';
+      if (s && Date.now() - piece.endedAt < 60_000) {
+        try {
+          text = await transcribePiece(s.code, s.key, piece.pcm);
+        } catch {
+          /* the browser's words below */
+        }
+      }
+      // Browser sentences that ended by about a second after the piece (they arrive a little late).
+      const cut = piece.endedAt + 1200;
+      const mine = run.draft.filter((d) => d.at <= cut);
+      run.draft = run.draft.filter((d) => d.at > cut);
+      const sentences = text ? splitSentences(text) : mine.map((d) => d.text);
+      for (const sentence of sentences) send(sentence);
+      if (run === runRef.current) setBehind(Math.round((Date.now() - piece.endedAt) / 1000 + piece.seconds));
+      await chain.current;
+      showDraft(run);
+    });
+  };
+
   const startMic = () => {
     stopMic.current?.();
     setMicError('');
     setMic('listening');
-    stopMic.current = listenWithMic(
+    const run: Run = { accurate: asrReady && accurate, draft: [], partial: '' };
+    runRef.current = run;
+    setAccurateOn(run.accurate);
+    setBehind(0);
+    const stopRecording = run.accurate ? recordPieces((p) => handlePiece(run, p), (m) => dropAccurate(run, m)) : null;
+    const stopListening = listenWithMic(
       {
         partial: (text) => {
           lastWord.current = Date.now();
+          if (run.accurate) {
+            run.partial = text;
+            return showDraft(run);
+          }
           setPartial(text);
           if (text) connection.current?.partial(text);
         },
         final: (text) => {
           lastWord.current = Date.now();
+          if (run.accurate) {
+            run.draft.push({ at: Date.now(), text });
+            run.partial = '';
+            return showDraft(run);
+          }
           setPartial('');
           send(text);
         },
@@ -159,9 +242,20 @@ export default function Console() {
       },
       'ar',
     );
+    // Stopping (pause, end): the browser hands over its last sentence, then the recorder its last piece;
+    // whatever draft is left after that piece (too short to send) goes out as the browser heard it.
+    stopMic.current = () => {
+      stopListening();
+      stopRecording?.();
+      if (!run.accurate) return;
+      pieces.current = pieces.current.then(() => {
+        for (const d of run.draft.splice(0)) send(d.text);
+      });
+    };
   };
 
   const goLive = (s: Stored) => {
+    sessionRef.current = s;
     setSession(s);
     setPhase('live');
     endingRef.current = false;
@@ -230,6 +324,7 @@ export default function Console() {
       stopMic.current?.();
       stopMic.current = null;
       setPartial('');
+      await pieces.current;
       await chain.current;
       endingRef.current = true;
       // The connection stays open (and reconnects if offline) until the server confirms the end,
@@ -336,6 +431,11 @@ export default function Console() {
         </View>
         <StatusLine icon="mic" ok={hearing && !onHold} warn={mic === 'error' || mic === 'reconnecting'} text={micText} />
         <StatusLine icon="globe" ok={conn === 'online'} warn={conn !== 'online'} text={netText} />
+        {accurateOn && !onHold ? (
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>
+            Accurate words on: listeners see the browser’s quick draft at once, then the accurate words{behind ? ` about ${behind} s later` : ' about half a minute later'}.
+          </Text>
+        ) : null}
         {micError ? <Text style={{ color: t.live, lineHeight: 20 }}>{micError}</Text> : null}
         {mic === 'error' && !onHold && <Button label="Restart microphone" icon="repeat" kind="secondary" onPress={startMic} />}
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Uses this computer’s default microphone; choose it in the computer’s sound settings. Best: a cable from the mosque’s sound mixer.</Text>
@@ -450,12 +550,28 @@ export default function Console() {
             <Chip key={l.code} label={l.native === l.label ? l.label : `${l.label} · ${l.native}`} on={languages.includes(l.code)} onPress={() => toggleLang(l.code)} />
           ))}
         </View>
+        {asrReady ? (
+          <>
+            <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Words</Text>
+            <View style={styles.chips}>
+              <Chip label="Accurate (half a minute behind)" on={accurate} onPress={() => setAccurate(true)} />
+              <Chip label="Instant only" on={!accurate} onPress={() => setAccurate(false)} />
+            </View>
+            <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
+              Accurate: the khutbah server’s own recogniser rewrites each half minute much better than the browser, also through a loudspeaker. Listeners see the browser’s draft until then.
+            </Text>
+          </>
+        ) : null}
         {formError ? <Text style={{ color: t.live }}>{formError}</Text> : null}
         <View style={styles.row}>
           <Button label={busy ? 'Starting…' : 'Start live khutbah'} icon="mic" onPress={start} />
           <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
         </View>
-        <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Speech is recognised by this browser (Chrome or Edge). The words, not the audio, go to the khutbah server; no recording is kept.</Text>
+        <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
+          {asrReady && accurate
+            ? 'Speech is recognised by this browser (Chrome or Edge) and, for accurate words, by the khutbah server, which gets the audio half a minute at a time. No recording is kept.'
+            : 'Speech is recognised by this browser (Chrome or Edge). The words, not the audio, go to the khutbah server; no recording is kept.'}
+        </Text>
       </Card>
     </Shell>
   );

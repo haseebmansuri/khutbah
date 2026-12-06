@@ -64,3 +64,6 @@ scripts/bench-mt/models/
 scripts/bench-mt/out/
 app/server/data/pg-live/
 app/server/data/pg-*/
+
+# Local recogniser model (app/asr)
+app/asr/models/

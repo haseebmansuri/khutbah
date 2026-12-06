@@ -1,5 +1,20 @@
 # Results
 
+## Accurate words on the imam's console (6 Dec 2026)
+
+Cohere Transcribe Arabic, official weights made int8 with PyTorch (`app/asr/cohere_server.py`), fed the way the console feeds it: pieces cut at the imam's pauses (`console_pieces.py`, same rule as `app/src/lib/accurate.ts`). The score is the word difference from the full model (bf16, whole file on Kaggle), not a true error rate.
+
+| File | Fixed 25 s pieces (int8) | Pause cuts, 25–40 s | **Pause cuts, 22–30 s (shipped)** | Time per audio second |
+|---|---|---|---|---|
+| juma (clean) | – | 0.032 | – | 0.89 (laptop under load) |
+| masjid2 (loudspeaker) | 0.220 | 0.155 | **0.115** | 0.67 |
+| masjid1 (loudspeaker, hard) | 0.649 (one phrase looped 20×) | 0.537 | **0.500** | 0.61 |
+
+- Pieces over 30 s are split inside the model's processor (`max_audio_clip_s` 35 minus a 5 s search window); the short leftover lost about 20 words. So pieces stay at 22–30 s.
+- A 3.4 s tail came back as the noise tag `@@@ضوضاء`: tags are removed and pieces under 3 s are not sent.
+- Relative loudness can't find speech or pauses through a loudspeaker (masjid1: room 0.09 RMS, speech 0.13). The service skips only near-silence, and the console's pause is a dip near the bottom of the last 30 s.
+- End to end in Chrome (`chrome/accurate-check.mjs`, masjid2 as the microphone): the browser's draft shows at once and the accurate words replace it about 36 s later, with the verse recognised and translated.
+
 ## Listening and coverage checks (4 Dec 2026)
 
 **Which Arabic locale Chrome should use** (`locale-eval.mjs` over `chrome/run.mjs` with `CHROME_LANG`). Each run is scored against Whisper large-v3-turbo's transcript of the same file. That gives a word error rate for ranking the locales, not the true error rate.

@@ -200,13 +200,22 @@ export async function joinListener(ws, code) {
   return true;
 }
 
-/** The imam's console. Returns false when the code or key is wrong. */
-export function joinConsole(ws, code, key) {
+/** The running broadcast whose console key this is, or null. */
+function withKey(code, key) {
   const s = live.get(code);
-  if (!s || typeof key !== 'string' || key.length > 200) return false;
+  if (!s || typeof key !== 'string' || key.length > 200) return null;
   const a = Buffer.from(keyHash(key));
   const b = Buffer.from(s.keyHash);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return false;
+  return a.length === b.length && timingSafeEqual(a, b) ? s : null;
+}
+
+/** True for the console of a broadcast that has not ended (for console-only services such as the recogniser). */
+export const consoleAllowed = (code, key) => !!withKey(code, key) && !live.get(code).ended;
+
+/** The imam's console. Returns false when the code or key is wrong. */
+export function joinConsole(ws, code, key) {
+  const s = withKey(code, key);
+  if (!s) return false;
   // Already ended (here or elsewhere): the console shows that rather than staying "live".
   if (s.ended) {
     send(ws, { type: 'ended' });
