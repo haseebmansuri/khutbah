@@ -4,7 +4,7 @@
 //   cd app/server && npm test
 import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect as netConnect, createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -143,6 +143,14 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const ALL_MIGRATIONS = ['001_init', '002_signin_ip_hold'];
 const OSM_A = 'osm-w323895529'; // Ahmed Shah Mosque (Ahmedabad), from the OSM layer
 const OSM_B = 'osm-w605637928';
+
+describe('the masjid seed', () => {
+  test('the server copy matches the app copy (hosts build the server from app/server alone)', () => {
+    const server = readFileSync(new URL('../data/masjids-gujarat.json', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../../src/data/masjids-gujarat.json', import.meta.url), 'utf8');
+    assert.equal(server, app, 'copy app/src/data/masjids-gujarat.json to app/server/data/');
+  });
+});
 
 describe('migrations', () => {
   test('run up, down and up again on an empty database', async () => {
@@ -670,7 +678,7 @@ function fakeSmtp() {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, mails, close: () => new Promise((r) => server.close(r)) })));
 }
 
-describe('sign-in codes by email (production)', () => {
+describe('sign-in codes by email over SMTP (production)', () => {
   let srv, call, smtp;
   before(async () => {
     smtp = await fakeSmtp();
@@ -710,22 +718,86 @@ describe('sign-in codes by email (production)', () => {
     await wait(100);
     assert.ok(!srv.log().includes(code), 'the code is not logged');
   });
+});
+
+describe('sign-in codes by email through the Brevo API (production)', () => {
+  let srv, call, brevo;
+  const sent = [];
+  let answer = 201;
+  before(async () => {
+    // A stand-in for api.brevo.com: keeps each request; a refusal repeats the email's text, as a
+    // careless provider might, to check that the code is blanked out of the log.
+    brevo = createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        const body = JSON.parse(raw);
+        sent.push({ path: req.url, key: req.headers['api-key'], body });
+        if (answer === 201) return res.writeHead(201, { 'content-type': 'application/json' }).end('{"messageId":"<1@fake>"}');
+        res.writeHead(answer, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 'invalid_parameter', message: `rejected: ${body.textContent}` }));
+      });
+    });
+    await new Promise((r) => brevo.listen(0, '127.0.0.1', r));
+    srv = await start({
+      NODE_ENV: 'production',
+      AUTH_SECRET: 'z'.repeat(40),
+      AUTH_DEV_ECHO: '',
+      BREVO_API_KEY: 'xkeysib-test',
+      BREVO_API_URL: `http://127.0.0.1:${brevo.address().port}/v3/smtp/email`,
+      MAIL_FROM: 'codes@example.org',
+      LOG: '',
+    });
+    call = api(srv.url);
+  });
+  after(async () => {
+    await srv?.stop();
+    await new Promise((r) => brevo?.close(r));
+  });
+
+  test('the emailed code signs in; it is never in the reply or the log', async () => {
+    const caps = (await call('GET', '/api/capabilities')).body;
+    assert.equal(caps.signIn, true);
+    assert.deepEqual(caps.signInWith, ['email']);
+    const id = 'secretary@example.org';
+    const s = await call('POST', '/api/auth/start', { body: { identifier: id } });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.equal(s.body.devCode, undefined, 'no code in the reply in production');
+    assert.equal(sent.length, 1);
+    const { path, key, body } = sent[0];
+    assert.equal(path, '/v3/smtp/email');
+    assert.equal(key, 'xkeysib-test');
+    assert.deepEqual(body.sender, { name: 'Khutbah', email: 'codes@example.org' });
+    assert.deepEqual(body.to, [{ email: id }]);
+    const code = body.subject.match(/(\d{6})/)?.[1];
+    assert.match(code ?? '', /^\d{6}$/);
+    assert.ok(body.textContent.includes(code) && body.htmlContent.includes(code), 'plain text and HTML carry the code');
+    const v = await call('POST', '/api/auth/verify', { body: { identifier: id, code } });
+    assert.equal(v.status, 200, JSON.stringify(v.body));
+    assert.equal(v.body.user.email, id);
+    await wait(100);
+    assert.ok(!srv.log().includes(code), 'the code is not logged');
+  });
 
   test('a phone number is told to use an email address', async () => {
-    const before = smtp.mails.length;
+    const before = sent.length;
     const r = await call('POST', '/api/auth/start', { body: { identifier: '98765 43210' } });
     assert.equal(r.status, 400);
     assert.match(r.body.error, /Sign in with an email address/);
-    assert.equal(smtp.mails.length, before, 'nothing sent');
+    assert.equal(sent.length, before, 'nothing sent');
   });
 
-  test('when the mail server is down, the person is told and no code is kept', async () => {
-    await smtp.close();
-    const id = 'down@example.org';
+  test('a refusal from Brevo is reported, logged without the code, and no code is kept', async () => {
+    answer = 400;
+    const id = 'refused@example.org';
     const r = await call('POST', '/api/auth/start', { body: { identifier: id } });
+    answer = 201;
     assert.equal(r.status, 502);
     assert.match(r.body.error, /could not be sent/);
-    const v = await call('POST', '/api/auth/verify', { body: { identifier: id, code: '123456' } });
+    const code = sent.at(-1).body.subject.match(/(\d{6})/)[1];
+    await wait(100);
+    assert.match(srv.log(), /Brevo answered 400/, 'the refusal is logged');
+    assert.ok(!srv.log().includes(code), 'the code is blanked out of the log');
+    const v = await call('POST', '/api/auth/verify', { body: { identifier: id, code } });
     assert.match(v.body.error, /expired/, 'no code was stored');
   });
 });

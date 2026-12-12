@@ -7,9 +7,11 @@
 // How the code reaches the person (AUTH_DELIVERY) is pluggable, because the choice between email
 // and SMS (and the provider) is still the owner's decision (ROADMAP, Phase 2):
 //   console  development only: the code is written to the server log (never in production)
+//   brevo    email through Brevo's HTTPS API (mail.mjs: BREVO_API_KEY and MAIL_FROM). The default
+//            when set; works on free hosts, which block SMTP ports.
 //   smtp     email through any SMTP server (mail.mjs: SMTP_URL or SMTP_HOST..., and MAIL_FROM).
-//            The default whenever SMTP is set. Phone numbers get a clear "use an email address"
-//            until an SMS provider is chosen.
+//            The default when SMTP is set and Brevo is not.
+//   With email only, phone numbers get a clear "use an email address" until SMS is chosen.
 // AUTH_DEV_ECHO=1 (or `npm run server:dev`) also returns the code in the response, so the sign-in
 // screen shows it: for demos and automated tests on a development server, never in production.
 //
@@ -22,7 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { fail, limit, logError } from './http.mjs';
-import { mailConfigured, sendCodeEmail } from './mail.mjs';
+import { brevoConfigured, sendCodeEmail, smtpConfigured } from './mail.mjs';
 import { isPrivateIp, PROD } from './mode.mjs';
 import { one, q } from './store.mjs';
 
@@ -65,12 +67,13 @@ export function normalizeIdentifier(raw) {
 
 const mask = (v) => (v.includes('@') ? v.replace(/^(.).*(@.*)$/, '$1***$2') : v.replace(/^(.*)(\d{3})$/, (_, a, b) => `${a.replace(/\d/g, '*')}${b}`));
 
-const delivery = () => process.env.AUTH_DELIVERY || (mailConfigured() ? 'smtp' : PROD ? '' : 'console');
+const delivery = () => process.env.AUTH_DELIVERY || (brevoConfigured() ? 'brevo' : smtpConfigured() ? 'smtp' : PROD ? '' : 'console');
+const emailReady = (mode) => (mode === 'brevo' && brevoConfigured()) || (mode === 'smtp' && smtpConfigured());
 /** What people can sign in with on this server: ['email', 'phone'], ['email'] or [] (in /api/capabilities). */
 export function signInWith() {
   const mode = delivery();
   if (mode === 'console' && !PROD) return ['email', 'phone'];
-  if (mode === 'smtp' && mailConfigured()) return ['email'];
+  if (emailReady(mode)) return ['email'];
   return [];
 }
 /** Whether this server can send sign-in codes at all (shown by /api/capabilities). */
@@ -82,11 +85,11 @@ async function deliver(id, code) {
     console.log(JSON.stringify({ t: new Date().toISOString(), level: 'info', msg: 'sign-in code (development delivery)', to: mask(id.value), code }));
     return;
   }
-  if (mode === 'smtp' && mailConfigured()) {
+  if (emailReady(mode)) {
     try {
-      await sendCodeEmail(id.value, code, CODE_TTL_MIN);
+      await sendCodeEmail(mode, id.value, code, CODE_TTL_MIN);
     } catch (e) {
-      // The error carries the SMTP server's reply, never the code.
+      // The provider's reply, with the code blanked out (mail.mjs).
       logError('sign-in email', e);
       fail(502, 'The email could not be sent. Try again in a minute.');
     }
