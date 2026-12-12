@@ -1,0 +1,39 @@
+# Render Blueprint for the khutbah backend (the backup host; Railway is the default, see DEPLOY.md).
+# Render > New > Blueprint > pick this repository. Values marked sync: false are asked for once,
+# when the Blueprint is first created; later edits go in the service's Environment tab.
+# Free plan: sleeps after 15 minutes without requests (first request then takes about a minute),
+# and outgoing SMTP ports are blocked, so sign-in codes go by Brevo's HTTPS API.
+services:
+  - type: web
+    name: khutbah-server
+    runtime: docker
+    plan: free
+    region: singapore          # closest to India; can't be changed later
+    rootDir: app/server        # Docker services see only this folder
+    dockerfilePath: ./Dockerfile   # relative to rootDir
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: 1
+      - key: CORS_ORIGINS
+        value: https://khutbah-green.vercel.app
+      - key: AUTH_DELIVERY
+        value: brevo
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: DATABASE_URL       # Neon: postgres://...neon.tech/neondb?sslmode=require
+        sync: false
+      - key: ADMIN_TOKEN        # a long random string you keep: the operator's first sign-in
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: MAIL_FROM          # a sender address verified in Brevo
+        sync: false
+      - key: SUPER_ADMINS       # comma-separated emails of the super-admins
+        sync: false
