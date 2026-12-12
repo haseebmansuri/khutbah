@@ -23,6 +23,7 @@ import { activeSessions, createLiveSession, loadProfile } from '@/lib/mosque';
 import { formatClock } from '@/lib/sessions';
 import { radius, useTheme } from '@/lib/theme';
 import type { Segment } from '@/lib/types';
+import { followScript, scriptSentences, type Follower } from '@/lib/script-follow';
 import { warmVerses } from '@/lib/verse-match';
 
 // The imam's (or the mosque's) console for a live khutbah. This computer's browser recognises the
@@ -35,6 +36,8 @@ type Mic = 'off' | 'listening' | 'reconnecting' | 'error';
 type Run = { accurate: boolean; draft: { at: number; text: string }[]; partial: string };
 type Stored = { code: string; key: string; startedAt: number; mosque: string; title: string };
 const RESUME_KEY = 'khutbah.console.v1';
+/** The prepared khutbah text, kept on this computer so a reload or the next Friday still has it. */
+const SCRIPT_KEY = 'khutbah.console.script.v1';
 
 export default function Console() {
   const t = useTheme();
@@ -58,6 +61,9 @@ export default function Console() {
   const [accurateOn, setAccurateOn] = useState(false);
   const [behind, setBehind] = useState(0);
   const [resumable, setResumable] = useState<Stored | null>(null);
+  // The khutbah text prepared in advance: listeners get its exact words; the recogniser only finds the place.
+  const [script, setScript] = useState('');
+  const [scriptAt, setScriptAt] = useState({ sent: 0, at: 0, total: 0 });
 
   const [phase, setPhase] = useState<Phase>('setup');
   const [session, setSession] = useState<Stored | null>(null);
@@ -85,6 +91,7 @@ export default function Console() {
   // words for the same stretch replace them; pieces are handled in order.
   const runRef = useRef<Run | null>(null);
   const pieces = useRef(Promise.resolve());
+  const follower = useRef<Follower | null>(null);
 
   // Sign-in, the mosque's saved profile, a broadcast to resume, and whether the server can translate.
   useEffect(() => {
@@ -97,6 +104,7 @@ export default function Console() {
         setImam(p.imam);
         if (p.languages.length) setLanguages(p.languages);
       }
+      AsyncStorage.getItem(SCRIPT_KEY).then((v) => v && setScript(v), () => {});
       try {
         const raw = await AsyncStorage.getItem(RESUME_KEY);
         const s = raw ? (JSON.parse(raw) as Stored) : null;
@@ -191,6 +199,15 @@ export default function Console() {
           /* the browser's words below */
         }
       }
+      const f = follower.current;
+      if (f) {
+        // Following a prepared text: the browser's words already went out; the accurate words only
+        // bring out prepared sentences the browser missed (through a loudspeaker it misses many).
+        for (const sentence of text ? splitSentences(text) : []) for (const out of f.catchUp(sentence, piece.endedAt)) send(out);
+        setScriptAt({ ...f.progress(), total: f.total });
+        if (run === runRef.current) setBehind(Math.round((Date.now() - piece.endedAt) / 1000 + piece.seconds));
+        return;
+      }
       // Browser sentences that ended by about a second after the piece (they arrive a little late).
       const cut = piece.endedAt + 1200;
       const mine = run.draft.filter((d) => d.at <= cut);
@@ -216,6 +233,14 @@ export default function Console() {
       {
         partial: (text) => {
           lastWord.current = Date.now();
+          const f = follower.current;
+          if (f) {
+            // The prepared words the imam has reached, or what is heard while he is off the text.
+            const shown = f.peek(text) || text;
+            setPartial(shown);
+            if (shown) connection.current?.partial(shown);
+            return;
+          }
           if (run.accurate) {
             run.partial = text;
             return showDraft(run);
@@ -225,6 +250,13 @@ export default function Console() {
         },
         final: (text) => {
           lastWord.current = Date.now();
+          const f = follower.current;
+          if (f) {
+            setPartial('');
+            for (const out of f.follow(text).send) send(out);
+            setScriptAt({ ...f.progress(), total: f.total });
+            return;
+          }
           if (run.accurate) {
             run.draft.push({ at: Date.now(), text });
             run.partial = '';
@@ -247,6 +279,15 @@ export default function Console() {
     stopMic.current = () => {
       stopListening();
       stopRecording?.();
+      const f = follower.current;
+      if (f) {
+        // Paused or ended: the prepared sentence the imam was well into goes out whole.
+        pieces.current = pieces.current.then(() => {
+          for (const out of f.flush()) send(out);
+          setScriptAt({ ...f.progress(), total: f.total });
+        });
+        return;
+      }
       if (!run.accurate) return;
       pieces.current = pieces.current.then(() => {
         for (const d of run.draft.splice(0)) send(d.text);
@@ -255,6 +296,8 @@ export default function Console() {
   };
 
   const goLive = (s: Stored) => {
+    follower.current = script.trim() ? followScript(script) : null;
+    setScriptAt({ sent: 0, at: 0, total: follower.current?.total ?? 0 });
     sessionRef.current = s;
     setSession(s);
     setPhase('live');
@@ -296,6 +339,7 @@ export default function Console() {
       const r = await createLiveSession({ mosque: mosque.trim(), title: title.trim(), imam: imam.trim() || undefined, masjidId, languages });
       const s: Stored = { code: r.code, key: r.key, startedAt: Date.now(), mosque: r.session.mosque, title: r.session.title };
       await AsyncStorage.setItem(RESUME_KEY, JSON.stringify(s)).catch(() => {});
+      await AsyncStorage.setItem(SCRIPT_KEY, script).catch(() => {});
       goLive(s);
     } catch (e) {
       setFormError((e as Error).message);
@@ -403,7 +447,7 @@ export default function Console() {
             <Text style={{ color: t.muted, lineHeight: 22 }}>{finals.length} sentences arrived. Each listener’s phone saved the khutbah with its notes.</Text>
           )}
           <View style={styles.row}>
-            <Button label="Start another khutbah" icon="mic" onPress={() => { connection.current?.close(); setEnding(null); setFinals([]); setSession(null); setViewers(0); setOnHold(false); heldMs.current = { total: 0, since: 0 }; prepare.current = sentencePreparer(); setPhase('setup'); }} />
+            <Button label="Start another khutbah" icon="mic" onPress={() => { connection.current?.close(); setEnding(null); setFinals([]); setSession(null); setViewers(0); setOnHold(false); heldMs.current = { total: 0, since: 0 }; prepare.current = sentencePreparer(); follower.current = null; setScriptAt({ sent: 0, at: 0, total: 0 }); setPhase('setup'); }} />
             <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
           </View>
         </Card>
@@ -431,7 +475,12 @@ export default function Console() {
         </View>
         <StatusLine icon="mic" ok={hearing && !onHold} warn={mic === 'error' || mic === 'reconnecting'} text={micText} />
         <StatusLine icon="globe" ok={conn === 'online'} warn={conn !== 'online'} text={netText} />
-        {accurateOn && !onHold ? (
+        {scriptAt.total ? (
+          <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>
+            Following the prepared text: {scriptAt.at < scriptAt.total ? `sentence ${scriptAt.at + 1} of ${scriptAt.total}` : 'all of it said'} · {scriptAt.sent} sent. Listeners get its exact words; what the imam adds goes out as heard.
+          </Text>
+        ) : null}
+        {accurateOn && !onHold && !scriptAt.total ? (
           <Text style={{ color: t.muted, fontSize: 13, lineHeight: 19 }}>
             Accurate words on: listeners see the browser’s quick draft at once, then the accurate words{behind ? ` about ${behind} s later` : ' about half a minute later'}.
           </Text>
@@ -550,6 +599,25 @@ export default function Console() {
             <Chip key={l.code} label={l.native === l.label ? l.label : `${l.label} · ${l.native}`} on={languages.includes(l.code)} onPress={() => toggleLang(l.code)} />
           ))}
         </View>
+        <Field
+          label="Prepared khutbah text (optional, most accurate)"
+          value={script}
+          onChangeText={setScript}
+          multiline
+          numberOfLines={8}
+          placeholder="Paste the Arabic khutbah the imam will read…"
+          style={{ minHeight: 160, paddingVertical: 10, textAlignVertical: 'top', writingDirection: 'rtl', textAlign: 'right' }}
+          hint={
+            script.trim()
+              ? `${scriptSentences(script).length} sentences. Listeners get these exact words as the imam reaches each one; words he adds go out as recognised, and parts he skips are never shown.`
+              : 'With the text, every word listeners see is the written one, at once; the recogniser only finds where the imam is. Without it, they see what the recogniser hears.'
+          }
+        />
+        {script.trim() ? (
+          <Text style={{ color: t.accent, fontWeight: '700', fontSize: 13 }} accessibilityRole="button" onPress={() => (setScript(''), void AsyncStorage.removeItem(SCRIPT_KEY).catch(() => {}))}>
+            Clear the text
+          </Text>
+        ) : null}
         {asrReady ? (
           <>
             <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Words</Text>
