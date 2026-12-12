@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { connect as netConnect } from 'node:net';
+import { connect as netConnect, createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
@@ -628,6 +628,105 @@ describe('production settings', () => {
 
   test('a hosted database without NODE_ENV counts as production', async () => {
     await assert.rejects(start({ DATABASE_URL: 'postgres://user:pw@127.0.0.1:1/khutbah', AUTH_SECRET: '' }), /AUTH_SECRET/);
+  });
+});
+
+/** A stand-in SMTP server on this computer: accepts every message and keeps it (raw text). */
+function fakeSmtp() {
+  const mails = [];
+  const server = createNetServer((sock) => {
+    let buf = '';
+    let data = null;
+    let rcpt = [];
+    const reply = (line) => sock.write(`${line}\r\n`);
+    reply('220 fake.smtp ESMTP');
+    sock.on('data', (chunk) => {
+      buf += chunk;
+      for (;;) {
+        if (data !== null) {
+          const end = buf.indexOf('\r\n.\r\n');
+          if (end < 0) return;
+          mails.push({ to: rcpt, raw: data + buf.slice(0, end) });
+          buf = buf.slice(end + 5);
+          data = null;
+          rcpt = [];
+          reply('250 queued');
+          continue;
+        }
+        const nl = buf.indexOf('\r\n');
+        if (nl < 0) return;
+        const line = buf.slice(0, nl);
+        buf = buf.slice(nl + 2);
+        const cmd = line.slice(0, 4).toUpperCase();
+        if (cmd === 'EHLO' || cmd === 'HELO') reply('250 fake.smtp');
+        else if (cmd === 'RCPT') (rcpt.push(line.match(/<(.*)>/)?.[1]), reply('250 ok'));
+        else if (cmd === 'DATA') ((data = ''), reply('354 go ahead'));
+        else if (cmd === 'QUIT') (reply('221 bye'), sock.end());
+        else reply('250 ok');
+      }
+    });
+    sock.on('error', () => {});
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ port: server.address().port, mails, close: () => new Promise((r) => server.close(r)) })));
+}
+
+describe('sign-in codes by email (production)', () => {
+  let srv, call, smtp;
+  before(async () => {
+    smtp = await fakeSmtp();
+    srv = await start({
+      NODE_ENV: 'production',
+      AUTH_SECRET: 'y'.repeat(40),
+      AUTH_DEV_ECHO: '',
+      SMTP_URL: `smtp://127.0.0.1:${smtp.port}`,
+      MAIL_FROM: 'Khutbah <codes@example.org>',
+      LOG: '',
+    });
+    call = api(srv.url);
+  });
+  after(async () => {
+    await srv?.stop();
+    await smtp?.close();
+  });
+
+  test('the code arrives by email and signs in; it is never in the reply or the log', async () => {
+    const caps = (await call('GET', '/api/capabilities')).body;
+    assert.equal(caps.signIn, true);
+    assert.deepEqual(caps.signInWith, ['email']);
+    const id = 'committee@example.org';
+    const s = await call('POST', '/api/auth/start', { body: { identifier: id } });
+    assert.equal(s.status, 200, JSON.stringify(s.body));
+    assert.equal(s.body.devCode, undefined, 'no code in the reply in production');
+    assert.equal(smtp.mails.length, 1);
+    const mail = smtp.mails[0];
+    assert.deepEqual(mail.to, [id]);
+    assert.match(mail.raw, /^From: Khutbah <codes@example\.org>/m);
+    const code = mail.raw.match(/^Subject: .*?(\d{6})/m)?.[1];
+    assert.match(code ?? '', /^\d{6}$/, 'the subject carries the code');
+    assert.ok(mail.raw.includes('text/plain') && mail.raw.includes('text/html'), 'plain text and HTML');
+    const v = await call('POST', '/api/auth/verify', { body: { identifier: id, code } });
+    assert.equal(v.status, 200, JSON.stringify(v.body));
+    assert.equal(v.body.user.email, id);
+    await wait(100);
+    assert.ok(!srv.log().includes(code), 'the code is not logged');
+  });
+
+  test('a phone number is told to use an email address', async () => {
+    const before = smtp.mails.length;
+    const r = await call('POST', '/api/auth/start', { body: { identifier: '98765 43210' } });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /Sign in with an email address/);
+    assert.equal(smtp.mails.length, before, 'nothing sent');
+  });
+
+  test('when the mail server is down, the person is told and no code is kept', async () => {
+    await smtp.close();
+    const id = 'down@example.org';
+    const r = await call('POST', '/api/auth/start', { body: { identifier: id } });
+    assert.equal(r.status, 502);
+    assert.match(r.body.error, /could not be sent/);
+    const v = await call('POST', '/api/auth/verify', { body: { identifier: id, code: '123456' } });
+    assert.match(v.body.error, /expired/, 'no code was stored');
   });
 });
 

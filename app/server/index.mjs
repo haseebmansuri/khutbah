@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
-import { actor, cleanUp, me, requireActor, signInAvailable, signOut, startSignIn, verifySignIn } from './auth.mjs';
+import { actor, cleanUp, me, requireActor, signInAvailable, signInWith, signOut, startSignIn, verifySignIn } from './auth.mjs';
 import { scheduleBackups } from './backup.mjs';
 import * as asr from './asr.mjs';
 import { activeSessions, consoleAllowed, createSession, findSession, flushWrites, joinConsole, joinListener, restoreSessions, searchTranscripts, sessionHistory } from './broadcast.mjs';
@@ -146,7 +146,7 @@ const requireSuper = async (req) => {
  */
 const routes = [
   ['GET', /^\/healthz$/, (req, res) => health(res)],
-  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable(), asr: asr.available() })],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable(), signInWith: signInWith(), asr: asr.available() })],
   ['POST', /^\/api\/asr$/, (req, res, m, url) => asrRoute(req, res, url)],
   ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
   ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],

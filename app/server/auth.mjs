@@ -7,7 +7,9 @@
 // How the code reaches the person (AUTH_DELIVERY) is pluggable, because the choice between email
 // and SMS (and the provider) is still the owner's decision (ROADMAP, Phase 2):
 //   console  development only: the code is written to the server log (never in production)
-//   (email and SMS providers plug in here once chosen)
+//   smtp     email through any SMTP server (mail.mjs: SMTP_URL or SMTP_HOST..., and MAIL_FROM).
+//            The default whenever SMTP is set. Phone numbers get a clear "use an email address"
+//            until an SMS provider is chosen.
 // AUTH_DEV_ECHO=1 (or `npm run server:dev`) also returns the code in the response, so the sign-in
 // screen shows it: for demos and automated tests on a development server, never in production.
 //
@@ -19,7 +21,8 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { fail, limit } from './http.mjs';
+import { fail, limit, logError } from './http.mjs';
+import { mailConfigured, sendCodeEmail } from './mail.mjs';
 import { isPrivateIp, PROD } from './mode.mjs';
 import { one, q } from './store.mjs';
 
@@ -62,14 +65,31 @@ export function normalizeIdentifier(raw) {
 
 const mask = (v) => (v.includes('@') ? v.replace(/^(.).*(@.*)$/, '$1***$2') : v.replace(/^(.*)(\d{3})$/, (_, a, b) => `${a.replace(/\d/g, '*')}${b}`));
 
-const delivery = () => process.env.AUTH_DELIVERY || (PROD ? '' : 'console');
+const delivery = () => process.env.AUTH_DELIVERY || (mailConfigured() ? 'smtp' : PROD ? '' : 'console');
+/** What people can sign in with on this server: ['email', 'phone'], ['email'] or [] (in /api/capabilities). */
+export function signInWith() {
+  const mode = delivery();
+  if (mode === 'console' && !PROD) return ['email', 'phone'];
+  if (mode === 'smtp' && mailConfigured()) return ['email'];
+  return [];
+}
 /** Whether this server can send sign-in codes at all (shown by /api/capabilities). */
-export const signInAvailable = () => delivery() === 'console' && !PROD;
+export const signInAvailable = () => signInWith().length > 0;
 
 async function deliver(id, code) {
   const mode = delivery();
   if (mode === 'console' && !PROD) {
     console.log(JSON.stringify({ t: new Date().toISOString(), level: 'info', msg: 'sign-in code (development delivery)', to: mask(id.value), code }));
+    return;
+  }
+  if (mode === 'smtp' && mailConfigured()) {
+    try {
+      await sendCodeEmail(id.value, code, CODE_TTL_MIN);
+    } catch (e) {
+      // The error carries the SMTP server's reply, never the code.
+      logError('sign-in email', e);
+      fail(502, 'The email could not be sent. Try again in a minute.');
+    }
     return;
   }
   fail(503, 'Sign-in by code is not set up on this server yet.');
@@ -79,6 +99,8 @@ async function deliver(id, code) {
 export async function startSignIn(b, ip) {
   const id = normalizeIdentifier(b.identifier);
   if (!id) fail(400, 'Enter an email address or a mobile number.');
+  const kinds = signInWith();
+  if (kinds.length && !kinds.includes(id.kind)) fail(400, 'Sign in with an email address. Codes by text message are not available yet.');
   limit('auth-start-ip', ip, 20, 3600_000);
   const ipHash = hash(`ip:${ip}`);
   const recent = await one(
