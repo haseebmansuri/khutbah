@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const BASE = (process.argv[2] ?? 'http://localhost:8081').replace(/\/$/, '');
-const TOKEN = (readFileSync(new URL('../../../app/.env', import.meta.url), 'utf8').match(/^ADMIN_TOKEN=(.*)$/m)?.[1] ?? '').trim();
+const TOKEN = process.env.ADMIN_TOKEN || (readFileSync(new URL('../../../app/.env', import.meta.url), 'utf8').match(/^ADMIN_TOKEN=(.*)$/m)?.[1] ?? '').trim();
 const read = (f) => JSON.parse(readFileSync(new URL(`../out/${f}`, import.meta.url), 'utf8'));
 let failed = 0;
 const ok = (cond, name, detail = '') => {
