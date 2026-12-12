@@ -1,0 +1,16 @@
+# Kept out of the container image: installed fresh by npm ci, local data, secrets, tests.
+node_modules
+npm-debug.log*
+*.log
+.env
+.env.*
+test
+data/pg
+data/backups
+data/.auth-secret
+data/*.db
+data/*.db-*
+khutbah.db*
+Dockerfile
+.dockerignore
+railway.json
