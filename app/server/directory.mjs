@@ -1,5 +1,7 @@
 // The masjid directory and who manages each masjid.
-//   * The OpenStreetMap layer (ODbL) is loaded from app/src/data/masjids-gujarat.json at start-up.
+//   * The OpenStreetMap layer (ODbL) is loaded at start-up from server/data/masjids-gujarat.json,
+//     a copy of the app's app/src/data/masjids-gujarat.json kept inside server/ because hosts
+//     build the server from app/server alone. The API tests fail when the two copies differ.
 //   * A masjid not in it can be added by its committee; it is listed once a super-admin approves it.
 //   * A committee claims a listed masjid; a super-admin approves the claim. Approved admins add
 //     their committee members by email or phone.
@@ -13,7 +15,7 @@ import { fail, str } from './http.mjs';
 import { audit, one, q, tx } from './store.mjs';
 import { LANGUAGE_NAMES } from './translate.mjs';
 
-const SEED = new URL('../src/data/masjids-gujarat.json', import.meta.url);
+const SEED = new URL('./data/masjids-gujarat.json', import.meta.url);
 
 /** Loads (or refreshes) the OSM layer. Masjid-submitted rows are never touched. */
 export async function seedDirectory() {

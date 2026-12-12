@@ -1,6 +1,8 @@
 // The central database: PostgreSQL (+ pgvector).
 //   * DATABASE_URL set (production, any managed Postgres): the `pg` driver with a small pool.
-//     SSL and the rest come from the URL (e.g. ?sslmode=require).
+//     SSL and the rest come from the URL (e.g. ?sslmode=require). Needs the pgvector extension:
+//     the first migration runs `create extension if not exists vector` (Neon, Supabase and most
+//     hosts allow it for the database owner; elsewhere run it once as an admin).
 //   * Not set (local development and tests): PGlite, the same PostgreSQL compiled to WebAssembly,
 //     stored in server/data/pg (or PGLITE_DIR; 'memory://' keeps it in memory, for tests).
 // Both expose the same small interface: query(sql, params) -> rows, exec(sql), tx(fn), close().
@@ -15,7 +17,17 @@ export const PGLITE_DIR = process.env.PGLITE_DIR || fileURLToPath(new URL('./dat
 export async function connect({ url = process.env.DATABASE_URL, dir = PGLITE_DIR, loadDataDir } = {}) {
   if (url) {
     const { default: pg } = await import('pg');
-    const pool = new pg.Pool({ connectionString: url, max: Number(process.env.PG_POOL ?? 10) });
+    // Free hosted Postgres (Neon) suspends after 5 idle minutes and drops its connections. Idle
+    // connections are closed after 10 s, so the pool never hands out one the database has dropped,
+    // and the first query after a pause opens a fresh one; that may wait while the database wakes
+    // (a few seconds), hence the generous connect timeout.
+    const pool = new pg.Pool({
+      connectionString: url,
+      max: Number(process.env.PG_POOL ?? 10),
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 20_000,
+      keepAlive: true,
+    });
     pool.on('error', (e) => console.error(JSON.stringify({ level: 'error', msg: 'postgres pool', error: e.message })));
     const wrap = (c) => ({ query: (sql, params) => c.query(sql, params).then((r) => r.rows), exec: (sql) => c.query(sql).then(() => undefined) });
     return {
