@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Field } from '@/components/field';
 import { Text } from '@/components/text';
 import { Button, Card } from '@/components/ui';
 import { startSignIn, signInWithAdminToken, verifyCode } from '@/lib/account';
+import { API_URL, HAS_SERVER } from '@/lib/config';
 import { useTheme } from '@/lib/theme';
 
 /**
@@ -21,6 +22,16 @@ export function SignInCard({ intro }: { intro: string }) {
   const [devCode, setDevCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // How this server can send codes: a hosted server sends by email only (no text messages yet).
+  const [phone, setPhone] = useState(true);
+  useEffect(() => {
+    if (!HAS_SERVER) return;
+    fetch(`${API_URL}/api/capabilities`)
+      .then((r) => r.json())
+      .then((c: { signInWith?: string[] }) => Array.isArray(c.signInWith) && setPhone(c.signInWith.includes('phone')))
+      .catch(() => {});
+  }, []);
+  const what = phone ? 'Email or mobile number' : 'Email address';
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -36,7 +47,7 @@ export function SignInCard({ intro }: { intro: string }) {
 
   const send = () =>
     run(async () => {
-      if (!who.trim()) throw new Error('Enter your email address or mobile number.');
+      if (!who.trim()) throw new Error(phone ? 'Enter your email address or mobile number.' : 'Enter your email address.');
       const r = await startSignIn(who.trim());
       setSentTo(r.to);
       setDevCode(r.devCode ?? '');
@@ -55,14 +66,14 @@ export function SignInCard({ intro }: { intro: string }) {
       {step === 'who' && (
         <>
           <Field
-            label="Email or mobile number"
+            label={what}
             value={who}
             onChangeText={setWho}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
             autoComplete="email"
-            placeholder="name@example.org or 98765 43210"
+            placeholder={phone ? 'name@example.org or 98765 43210' : 'name@example.org'}
             onSubmitEditing={send}
             error={error}
           />
@@ -91,7 +102,7 @@ export function SignInCard({ intro }: { intro: string }) {
           <Field label="Admin token" value={token} onChangeText={setToken} secureTextEntry autoCapitalize="none" autoCorrect={false} onSubmitEditing={admin} error={error} hint="ADMIN_TOKEN in the khutbah server’s settings. Kept on this device only." />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Button label="Sign in" icon="shield" onPress={admin} />
-            <Button label="Use email or phone" kind="secondary" onPress={() => (setError(''), setStep('who'))} />
+            <Button label={phone ? 'Use email or phone' : 'Use email'} kind="secondary" onPress={() => (setError(''), setStep('who'))} />
           </View>
         </>
       )}

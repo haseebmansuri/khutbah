@@ -42,6 +42,14 @@ function start(env = {}) {
         ANTHROPIC_API_KEY: '',
         LOCAL_LLM_URL: '',
         LOCAL_ASR_URL: '',
+        // Settings this computer's app/.env may hold (hosting, email) must not reach the tests.
+        CORS_ORIGINS: '',
+        DATABASE_URL: '',
+        AUTH_DELIVERY: '',
+        BREVO_API_KEY: '',
+        SMTP_URL: '',
+        SMTP_HOST: '',
+        MAIL_FROM: '',
         FREE_TRANSLATE: '0', // the tests never call the free public translator
         KHUTBAH_DB: ':memory:',
         ...env,

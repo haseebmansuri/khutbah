@@ -2,6 +2,15 @@
 
 **Current phase:** Phases 0, 1 and 2 are built and tested (1 Dec 2026). Phase 2 was built without a paid provider, on the user's "first do everything, after that we will think about it". The choices it needed are recorded as DECISIONS B-1 to B-7 for review. Hosting, sign-in delivery (email or SMS), P-3/P-4 and P-6 are **still the user's decisions**. Phase 3 has not started.
 
+**Launch prep: online, free, no laptop (13 Dec 2026):**
+- **Prepared khutbah text** (`app/src/lib/script-follow.ts`, console). The imam or the masjid pastes the khutbah before starting. The browser's recogniser only finds where the imam is; listeners get the written sentences word for word as he finishes each one. Words he adds go out as recognised; parts he skips are never shown; a jump far ahead needs the next sentence to confirm it. The server's accurate recogniser, if running, only brings out sentences the browser missed.
+  - `scripts/bench-asr/follow-eval.mjs`: 16/16 checks (follow, skip, asides, reload) on juma, eid, emotional and masjid2. Delay after the imam finishes a sentence: median 2–8 s.
+  - Known limit: through a loudspeaker the browser hears so little that a short skipped part can still be shown (the catch-up that restores missed sentences also restores it). A cable from the mixer avoids this.
+- **Free hosting ready** (`DEPLOY.md`): Railway free + Neon free Postgres + Brevo email API (300/day) for sign-in codes; Render as backup; Dockerfile; keep-awake on Fridays (GitHub cron + cron-job.org). Free hosts block SMTP, so email goes over Brevo's HTTPS API. Hugging Face Docker Spaces now need a paid plan.
+- **CI fixed**: a committed `app/expo-types.d.ts` gives a fresh clone Expo's web style types (CI had failed since 4 Dec).
+- **Needs the owner**: Neon, Brevo and Railway sign-ups and their keys; Vercel `EXPO_PUBLIC_API_URL`; a real Friday test.
+- **Next for accuracy off the text**: Deepgram Nova-3 Arabic ($200 free credit, no card) and Speechmatics ($100) streaming, once signed up.
+
 **Accurate words on the imam's console (6 Dec 2026, free):**
 - The khutbah server can run Cohere Transcribe Arabic as int8 on its own CPU (`app/asr/cohere_server.py`, `LOCAL_ASR_URL`). About 3 GB of memory; 0.6–0.9 s of work per second of audio on this laptop, so it keeps up.
 - The console records the microphone in 22–30 s pieces cut at the imam's pauses. Listeners see the browser's quick draft at once, then the accurate words replace it about half a minute later. If the recogniser is down, slow (over 60 s behind) or hears nothing, the browser's words go out instead.
