@@ -1,7 +1,8 @@
 # AGENTS.md: Islamic AI & Mosque Intelligence Platform
 
-Permanent instructions for every agent working in this repository. Read this file, then
-[PROJECT_STATUS.md](PROJECT_STATUS.md), [DECISIONS.md](DECISIONS.md) and [ROADMAP.md](ROADMAP.md)
+Permanent instructions for every agent working in this repository. Read this file, then the
+"Where we are now" section at the top of [PROMPT_LOG.md](PROMPT_LOG.md) (the last thing done and
+what is waiting), then [PROJECT_STATUS.md](PROJECT_STATUS.md), [DECISIONS.md](DECISIONS.md) and [ROADMAP.md](ROADMAP.md)
 at the start of every session, find the current phase, and continue from the last verified checkpoint.
 Expo-specific rules live in [app/AGENTS.md](app/AGENTS.md) and also apply.
 
