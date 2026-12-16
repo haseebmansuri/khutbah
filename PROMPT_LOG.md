@@ -169,7 +169,7 @@ commits it produced.
 | [120](#p120) | 2026-12-15 12:00 | also make a file where we post all prompts and what that prompt did to… | This prompt log |  |
 | [121](#p121) | 2026-12-15 15:46 | and also everytime the if i open somethingelse so this session is miss… | Why this chat disappears in VS Code |  |
 | [122](#p122) | 2026-12-15 15:47 | so thts ewhy we made this file for updates and everything so that can … | Log shows where we are now |  |
-| [123](#p123) | 2026-12-16 15:51 | check accuracy now ? do testing | Accuracy + tests; fixed a phone bug |  |
+| [123](#p123) | 2026-12-16 15:51 | check accuracy now ? do testing | Accuracy + tests; fixed a phone bug | 2 |
 
 ## Saturday, 28 November 2026
 
@@ -1934,4 +1934,16 @@ commits it produced.
 **Before:** If the server or the phone's data was slow for 2.5 s when the page opened, the phone showed "No live khutbah with that code" and never recovered (reproduced on the live site with SLOW_API=4000: 0 of 39 sentences).
 
 **Now:** With a 4 s slow server the phone still gets 36 of 39 prepared sentences word for word (12/12 checks); broadcast check all passed. Live site gets the fix after "push".
+
+**Commits:**
+
+- `efdde04` 2026-12-16 16:00: Phones keep joining a live khutbah when the server answers slowly (3 files, +33 −8)
+  - `app/src/lib/api.ts` +22 −7
+  - `app/src/lib/use-live-captions.ts` +7 −1
+  - `scripts/bench-asr/chrome/script-check.mjs` +4 −0
+- `86b8b7c` 2026-12-16 16:00: Prompt log: every prompt with its time, result, before/now and commits (4 files, +2281 −2)
+  - `AGENTS.md` +3 −2
+  - `PROMPT_LOG.md` +1937 −0
+  - `scripts/prompt-log/build.mjs` +187 −0
+  - `scripts/prompt-log/notes.json` +154 −0
 
