@@ -24,14 +24,20 @@ export const DEMO_SESSION: LiveSession = {
 };
 
 let offline: Promise<boolean> | null = null;
-/** True when the server can't be reached; checked once per app launch. With no server at all, answers at once. */
+/**
+ * True when the server can't be reached. With no server at all, answers at once. A reachable server
+ * is remembered for the app's life; an unreachable one only for 15 s, so a slow first answer (a
+ * database waking up, weak mobile data in the masjid) doesn't cut the phone off for good.
+ */
 export function isOffline() {
-  offline ??= !HAS_SERVER
-    ? Promise.resolve(true)
-    : fetch(`${API_URL}/api/khutbahs`, { signal: AbortSignal.timeout(2500) }).then(
-        (r) => !r.ok,
-        () => true,
-      );
+  if (!HAS_SERVER) return Promise.resolve(true);
+  offline ??= fetch(`${API_URL}/api/khutbahs`, { signal: AbortSignal.timeout(10_000) }).then(
+    (r) => !r.ok,
+    () => true,
+  ).then((off) => {
+    if (off) setTimeout(() => { offline = null; }, 15_000);
+    return off;
+  });
   return offline;
 }
 
@@ -55,6 +61,15 @@ export const api = {
     return { ...k, audioUrl: `${API_URL}${k.audioUrl}` };
   },
   liveSession: async (code: string) => {
+    // With a server, ask it directly: a slow answer must not turn into "no live khutbah".
+    if (HAS_SERVER) {
+      try {
+        return await get<LiveSession>(`/api/live/${encodeURIComponent(code)}`);
+      } catch (e) {
+        if (e instanceof TypeError) throw new Error('Can’t reach the khutbah server. Check the internet and try again.');
+        throw e;
+      }
+    }
     if (await isOffline()) {
       if (code === DEMO_SESSION.code) return DEMO_SESSION;
       throw new Error('No live khutbah with that code. Try DEMO01.');

@@ -107,6 +107,10 @@ ok(!!code, 'console: live', code);
 ok(/Following the prepared text/.test(await text(imam.page)), 'console: says it follows the prepared text');
 
 const phone = await open();
+// SLOW_API=ms: the phone's server requests answer that much later (a database waking up, weak mobile
+// data). Before 16 Dec a first answer over 2.5 s made the phone think there was no server at all.
+const SLOW = Number(process.env.SLOW_API || 0);
+if (SLOW) await phone.page.route(/\/api\//, async (route) => { await new Promise((r) => setTimeout(r, SLOW)); await route.continue(); });
 await phone.page.goto(`${BASE}/live/${code}`, { timeout: 120_000 });
 await phone.page.getByRole('tablist', { name: 'Translation language' }).waitFor({ timeout: 15_000 });
 await imam.page.waitForTimeout(1500);

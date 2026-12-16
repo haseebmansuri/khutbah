@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { isOffline } from './api';
-import { WS_URL } from './config';
+import { HAS_SERVER, WS_URL } from './config';
 import { startDemoLive, type DemoControl } from './demo-live';
 import type { LiveMessage, LiveSession, Segment } from './types';
 
@@ -86,6 +86,12 @@ export function useLiveCaptions(code: string): LiveControl {
       };
     };
 
+    // With a server, always connect: the socket retries every 2 s, so a slow or lost first answer
+    // shows "Reconnecting…" and recovers, instead of a wrong "No live khutbah with that code".
+    if (HAS_SERVER) {
+      connect();
+      return () => ctl.current.close?.();
+    }
     isOffline().then((off) => {
       if (closed) return;
       if (!off) return connect();
