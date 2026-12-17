@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 16 Dec 2026, 16:30 IST)
+## Where we are now (updated 17 Dec 2026, 13:30 IST)
 
 **Live now**
 
@@ -23,6 +23,8 @@ commits it produced.
 
 **Last thing we did**
 
+- 16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.
+- 16 Dec: asked what is left for 50 people at once. Capacity is already fine (500-phone load test). Left: push the fix, keep-awake job, rotate keys, Railway trial ending, masjid test, rehearsal with real phones.
 - 16 Dec: full accuracy and test run. Prepared text 16/16 (97–100% of the khutbah word for word), server tests 32/32, typecheck clean, live website check 12/12 (4 of 5 runs; see the bug below), 200-phone load test 2000/2000 Arabic (0.3 s) and 2000/2000 translations (p95 2.6 s), free translator chrF++ en 50.5 / ur 41.3 / hi 28.4 / Roman Urdu 33.2. Found and fixed a phone bug: a server answer slower than 2.5 s made the phone show "No live khutbah with that code" for good. Fixed on this computer, NOT yet on the live site.
 - 15 Dec: made this prompt log (PROMPT_LOG.md, built by scripts/prompt-log/build.mjs) and a Desktop shortcut "Khutbah app (Claude)" that opens VS Code on the folder whose Claude chats hold this project.
 - 14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10.
@@ -30,6 +32,7 @@ commits it produced.
 **Waiting for you**
 
 - Say "push" BEFORE FRIDAY: the slow-server phone fix (app/src/lib/api.ts, use-live-captions.ts) reaches the live site only after a push (Vercel builds from GitHub).
+- The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
 - cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.
 - A real masjid test with a cable from the mixer.
@@ -38,6 +41,7 @@ commits it produced.
 
 **Next steps**
 
+- After Friday: recognition on the server (the phone only sends sound) so anything recited in Arabic comes out right. Test Deepgram and Speechmatics free credits on the masjid recordings first.
 - If the plan is approved: benchmark Cohere Transcribe 2, Soniox and Chrome on the masjid recordings, and Haiku vs Gemini on the translation test.
 - Server-side speech recognition through the API, so the console works from any phone.
 - Translate the prepared text before Friday.
@@ -169,7 +173,16 @@ commits it produced.
 | [120](#p120) | 2026-12-15 12:00 | also make a file where we post all prompts and what that prompt did to… | This prompt log |  |
 | [121](#p121) | 2026-12-15 15:46 | and also everytime the if i open somethingelse so this session is miss… | Why this chat disappears in VS Code |  |
 | [122](#p122) | 2026-12-15 15:47 | so thts ewhy we made this file for updates and everything so that can … | Log shows where we are now |  |
-| [123](#p123) | 2026-12-16 15:51 | check accuracy now ? do testing | Accuracy + tests; fixed a phone bug | 2 |
+| [123](#p123) | 2026-12-16 15:51 | check accuracy now ? do testing | Accuracy + tests; fixed a phone bug | 3 |
+| [124](#p124) | 2026-12-16 18:00 | how we can make this ready to production to use around 50 people at sa… | What is left to run it for 50 people at once |  |
+| [125](#p125) | 2026-12-16 19:42 | so now i can share with my friedns and all so we can here and do in fr… | Can I share it with friends and use it on Friday |  |
+| [126](#p126) | 2026-12-16 23:07 | how to do how to run ? | How to run it |  |
+| [127](#p127) | 2026-12-16 23:08 | i will use my phone in masjid not laptop | The console will run on a phone in the masjid, not a laptop |  |
+| [128](#p128) | 2026-12-16 23:12 | also can you check the khutbah book i think imam recite khutbah from k… | The imam reads from a khutbah book that repeats every year |  |
+| [129](#p129) | 2026-12-17 12:50 | no not this every imam in india have a khutbah book i want to know hat… | Which khutbah book Indian imams use |  |
+| [130](#p130) | 2026-12-17 13:43 | so everything is good we can use phone and herard everything on this f… | Is everything ready to use from a phone tomorrow |  |
+| [131](#p131) | 2026-12-17 13:45 | so this can detec all surah all dua anything in rabic and like if imam… | Does it detect every surah and dua in Arabic |  |
+| [132](#p132) | 2026-12-17 13:49 | no like if imam recites anything in arabic or i recite anything so its… | Will it work for anything recited in Arabic, by the imam or by us |  |
 
 ## Saturday, 28 November 2026
 
@@ -1946,4 +1959,107 @@ commits it produced.
   - `PROMPT_LOG.md` +1937 −0
   - `scripts/prompt-log/build.mjs` +187 −0
   - `scripts/prompt-log/notes.json` +154 −0
+- `d87cb7d` 2026-12-16 16:00: Prompt log: map today's commits (1 file, +13 −1)
+  - `PROMPT_LOG.md` +13 −1
+
+<a id="p124"></a>
+### 124. 2026-12-16 18:00 IST
+
+> how we can make this ready to production to use around 50 people at same time ?
+
+**What it did:** Answered with a checklist. No code changed. 50 phones at once is already covered: the live server took 200 and 500 phones in load tests with nothing lost. What is left is reliability on Friday: push the slow-server fix, keep the server and database awake, rotate the leaked keys, a real masjid test with the mixer cable, and a rehearsal with real phones.
+
+**Before:** Load-tested to 500 phones; slow-server fix only on this computer.
+
+**Now:** Same; checklist given, waiting for the user.
+
+<a id="p125"></a>
+### 125. 2026-12-16 19:42 IST
+
+> so now i can share with my friedns and all so we can here and do in fridsay ? and use on fridsay ?
+
+**What it did:** Yes, after three things: push the slow-server fix (the live server took 7 s to wake up when checked), change the leaked keys, and set up the keep-awake job. Listeners only need the /join link and the 6-letter code.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p126"></a>
+### 126. 2026-12-16 23:07 IST
+
+> how to do how to run ?
+
+**What it did:** Step-by-step guide: the imam console at /console (sign in, choose the masjid, title and languages, paste the khutbah text, Start live khutbah, the code and QR appear, End khutbah). Listeners scan the QR or type the code at /join.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p127"></a>
+### 127. 2026-12-16 23:08 IST
+
+> i will use my phone in masjid not laptop
+
+**What it did:** It works from a phone, but no real phone has been tested yet. Advice: Android with Chrome, keep the console screen open, Do Not Disturb on, the phone on a stand 1-2 m from a loudspeaker, a power bank, always paste the prepared text. The Accurate words option is not on the live server yet. Practise with friends first.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p128"></a>
+### 128. 2026-12-16 23:12 IST
+
+> also can you check the khutbah book i think imam  recite khutbah from khutbah book every year that gebrate every year
+
+**What it did:** No book was found on this computer. Asked the user for the name of the book and photos or a PDF of it. Plan: put the whole book in the app so the console picks this Friday’s khutbah by itself (by the Hijri date, then by matching the first sentences), with translations prepared in advance and checked once, then used every year.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+## Thursday, 17 December 2026
+
+<a id="p129"></a>
+### 129. 2026-12-17 12:50 IST
+
+> no not this every imam in india have a khutbah book i want to know hat book
+
+**What it did:** Looked it up. The most common one in Deobandi masjids (most of Gujarat) is Maulana Ashraf Ali Thanwi’s Khutbat al-Ahkam li Jumu‘at al-‘Am: 50 Arabic Friday khutbahs plus Eid, istisqa and nikah, read again every year. Barelvi masjids use other books. The Arabic text is free to use (Thanwi died in 1943); edited versions with footnotes or translations are not. No free PDF found online yet. No code changed.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p130"></a>
+### 130. 2026-12-17 13:43 IST
+
+> so everything is good we can use phone and herard everything on this friday ?
+
+**What it did:** Not yet. Three things today: the text of tomorrow’s khutbah (photos of the book pages; through a loudspeaker the phone alone only catches pieces), push the slow-server fix, and one practice run on a real phone.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p131"></a>
+### 131. 2026-12-17 13:45 IST
+
+> so this can detec all surah all dua anything in rabic and like if imam recite anything in arabic this works ?
+
+**What it did:** Answered: all 6,236 Qur’an verses (exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Other duas and the imam’s own words come out as heard: about 80% right on a clear voice, only pieces through a loudspeaker. Urdu and Gujarati are not recognised.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p132"></a>
+### 132. 2026-12-17 13:49 IST
+
+> no like if imam recites anything in arabic or i recite anything so its owrk right ? because imam or we do anything and recite everything and anything so i want that too
+
+**What it did:** Answered: it covers the Qur’an (all 6,236 verses, shown in the exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Anything else comes out as the phone hears it: about 80% of words right on a clear close voice, only pieces through a loudspeaker. Getting anything recited right needs a better recogniser on the server, with the phone only sending sound. Plan after Friday: test Deepgram ($200 free credit) and Speechmatics ($100 free credit) on the masjid recordings, then build it.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
 
