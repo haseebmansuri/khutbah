@@ -11,18 +11,19 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 17 Dec 2026, 13:30 IST)
+## Where we are now (updated 17 Dec 2026, 14:00 IST)
 
 **Live now**
 
 - Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.
 - Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.
 - Prepared-text mode: paste the khutbah in the console and listeners get its exact sentences as the imam reaches them.
-- Tested: CI green; live e2e 12/12; load test 500 phones, nothing lost (Arabic p95 0.3 s).
+- Tested 17 Dec: live phone test 12/12 even with a server slowed by 4 s; load test 500 phones, nothing lost (Arabic p95 0.3 s).
 - Backup tag before the launch changes: backup-2026-12-13-before-live-online.
 
 **Last thing we did**
 
+- 17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).
 - 16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.
 - 16 Dec: asked what is left for 50 people at once. Capacity is already fine (500-phone load test). Left: push the fix, keep-awake job, rotate keys, Railway trial ending, masjid test, rehearsal with real phones.
 - 16 Dec: full accuracy and test run. Prepared text 16/16 (97–100% of the khutbah word for word), server tests 32/32, typecheck clean, live website check 12/12 (4 of 5 runs; see the bug below), 200-phone load test 2000/2000 Arabic (0.3 s) and 2000/2000 translations (p95 2.6 s), free translator chrF++ en 50.5 / ur 41.3 / hi 28.4 / Roman Urdu 33.2. Found and fixed a phone bug: a server answer slower than 2.5 s made the phone show "No live khutbah with that code" for good. Fixed on this computer, NOT yet on the live site.
@@ -31,13 +32,11 @@ commits it produced.
 
 **Waiting for you**
 
-- Say "push" BEFORE FRIDAY: the slow-server phone fix (app/src/lib/api.ts, use-live-captions.ts) reaches the live site only after a push (Vercel builds from GitHub).
 - The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
 - cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.
 - A real masjid test with a cable from the mixer.
 - Rotate the keys pasted in chat on 12 Dec (Neon password, Brevo key and MCP key, Railway token), then put the new ones in Railway Variables yourself (not in chat).
-- Say "push" to put PROMPT_LOG.md and scripts/prompt-log on GitHub (the repo is public; secrets are hidden).
 
 **Next steps**
 
@@ -183,6 +182,7 @@ commits it produced.
 | [130](#p130) | 2026-12-17 13:43 | so everything is good we can use phone and herard everything on this f… | Is everything ready to use from a phone tomorrow |  |
 | [131](#p131) | 2026-12-17 13:45 | so this can detec all surah all dua anything in rabic and like if imam… | Does it detect every surah and dua in Arabic |  |
 | [132](#p132) | 2026-12-17 13:49 | no like if imam recites anything in arabic or i recite anything so its… | Will it work for anything recited in Arabic, by the imam or by us |  |
+| [133](#p133) | 2026-12-17 16:44 | push | push | 1 |
 
 ## Saturday, 28 November 2026
 
@@ -2062,4 +2062,21 @@ commits it produced.
 **Before:** No code changed.
 
 **Now:** No code changed.
+
+<a id="p133"></a>
+### 133. 2026-12-17 16:44 IST
+
+> push
+
+**What it did:** Pushed the slow-server phone fix and the prompt log to GitHub. Vercel built it in about 2 minutes. The live phone test with a server slowed by 4 s passed 12/12 (36 of 39 sentences word for word); before the fix the same test got 0 of 39.
+
+**Before:** The fix was only on this computer; live phones could get stuck on “No live khutbah” when the server was slow.
+
+**Now:** Live at https://khutbah-green.vercel.app: phones keep retrying every 2 s until the khutbah is reached.
+
+**Commits:**
+
+- `4a0866b` 2026-12-17 16:44: Prompt log: questions from 16-17 Dec (Friday readiness, phone console, khutbah book) (2 files, +743 −126)
+  - `PROMPT_LOG.md` +118 −2
+  - `scripts/prompt-log/notes.json` +625 −124
 
