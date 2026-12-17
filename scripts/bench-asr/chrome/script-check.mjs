@@ -65,8 +65,9 @@ function fakeRecognition() {
   };
 }
 
-async function open({ size = { width: 390, height: 844 }, mobile = true, init = [], token = false } = {}) {
-  const ctx = await browser.newContext({ viewport: size, isMobile: mobile, hasTouch: mobile, permissions: ['microphone'] });
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A156E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+async function open({ size = { width: 390, height: 844 }, mobile = true, init = [], token = false, userAgent } = {}) {
+  const ctx = await browser.newContext({ viewport: size, isMobile: mobile, hasTouch: mobile, permissions: ['microphone'], ...(userAgent ? { userAgent } : {}) });
   await ctx.addInitScript(
     ([tok]) => {
       if (!localStorage.getItem('khutbah.settings.v1')) localStorage.setItem('khutbah.settings.v1', JSON.stringify({ onboarded: true, language: 'en', place: { name: 'Ahmedabad', lat: 23.0225, lng: 72.5714, tz: 'Asia/Kolkata' } }));
@@ -86,7 +87,8 @@ const text = (page) => page.evaluate(() => document.body.innerText.replace(/[⁦
 const norm = (s) => s.replace(/[ً-ٰٟۖ-ۭـ]/g, '').replace(/[آأإٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[^ء-ي\s]/g, ' ').replace(/\s+/g, ' ').trim();
 const shows = (page, sentence) => text(page).then((t) => norm(t).includes(norm(sentence)));
 
-const imam = await open({ size: { width: 1440, height: 900 }, mobile: false, init: [fakeRecognition], token: true });
+// CONSOLE_PHONE=1: the imam's console on an Android phone (Chrome), as used in the masjid.
+const imam = await open(process.env.CONSOLE_PHONE ? { userAgent: ANDROID, init: [fakeRecognition], token: true } : { size: { width: 1440, height: 900 }, mobile: false, init: [fakeRecognition], token: true });
 await imam.page.goto(`${BASE}/console`, { timeout: 300_000 });
 await imam.page.getByRole('button', { name: /Start live khutbah/ }).waitFor({ timeout: 30_000 });
 const field = imam.page.getByLabel(/Prepared khutbah text/);

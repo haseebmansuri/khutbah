@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 17 Dec 2026, 14:00 IST)
+## Where we are now (updated 17 Dec 2026, 14:30 IST)
 
 **Live now**
 
@@ -23,6 +23,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).
 - 17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).
 - 16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.
 - 16 Dec: asked what is left for 50 people at once. Capacity is already fine (500-phone load test). Left: push the fix, keep-awake job, rotate keys, Railway trial ending, masjid test, rehearsal with real phones.
@@ -182,7 +183,8 @@ commits it produced.
 | [130](#p130) | 2026-12-17 13:43 | so everything is good we can use phone and herard everything on this f… | Is everything ready to use from a phone tomorrow |  |
 | [131](#p131) | 2026-12-17 13:45 | so this can detec all surah all dua anything in rabic and like if imam… | Does it detect every surah and dua in Arabic |  |
 | [132](#p132) | 2026-12-17 13:49 | no like if imam recites anything in arabic or i recite anything so its… | Will it work for anything recited in Arabic, by the imam or by us |  |
-| [133](#p133) | 2026-12-17 16:44 | push | push | 1 |
+| [133](#p133) | 2026-12-17 16:44 | push | push | 2 |
+| [134](#p134) | 2026-12-17 19:13 | check and test | Check and test |  |
 
 ## Saturday, 28 November 2026
 
@@ -2079,4 +2081,18 @@ commits it produced.
 - `4a0866b` 2026-12-17 16:44: Prompt log: questions from 16-17 Dec (Friday readiness, phone console, khutbah book) (2 files, +743 −126)
   - `PROMPT_LOG.md` +118 −2
   - `scripts/prompt-log/notes.json` +625 −124
+- `3471cea` 2026-12-17 16:47: Prompt log: slow-server fix pushed and verified on the live site (2 files, +31 −9)
+  - `PROMPT_LOG.md` +21 −4
+  - `scripts/prompt-log/notes.json` +10 −5
+
+<a id="p134"></a>
+### 134. 2026-12-17 19:13 IST
+
+> check and test
+
+**What it did:** Tested the live site again, now with the imam console running as an Android phone in Chrome (new CONSOLE_PHONE=1 option in chrome/script-check.mjs). Live phone console: 12/12, 36 of 39 sentences word for word. Live with a 4 s slow server: 12/12. Live load test with 60 phones: Arabic 1200/1200 (p95 0.3 s), translations in 4 languages 1200/1200 (p95 4.8 s, slower than on 16 Dec), 0 dropped. Server tests 32/32, typecheck clean, prepared-text check 16/16 (masjid recording 22 of 22 sentences).
+
+**Before:** The live test ran the console only as a desktop browser.
+
+**Now:** It can also run the console as an Android phone; both pass on the live site.
 
