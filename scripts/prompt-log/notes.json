@@ -1,6 +1,6 @@
 {
   "_status": {
-    "updated": "17 Dec 2026, 14:30 IST",
+    "updated": "18 Dec 2026, IST",
     "live": [
       "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
       "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
@@ -9,6 +9,7 @@
       "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
     ],
     "last": [
+      "18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.",
       "17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).",
       "17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).",
       "16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.",
@@ -663,5 +664,11 @@
     "did": "Tested the live site again, now with the imam console running as an Android phone in Chrome (new CONSOLE_PHONE=1 option in chrome/script-check.mjs). Live phone console: 12/12, 36 of 39 sentences word for word. Live with a 4 s slow server: 12/12. Live load test with 60 phones: Arabic 1200/1200 (p95 0.3 s), translations in 4 languages 1200/1200 (p95 4.8 s, slower than on 16 Dec), 0 dropped. Server tests 32/32, typecheck clean, prepared-text check 16/16 (masjid recording 22 of 22 sentences).",
     "before": "The live test ran the console only as a desktop browser.",
     "now": "It can also run the console as an Android phone; both pass on the live site."
+  },
+  "2026-12-18T06:13:47": {
+    "short": "Is everything ready, give me the link",
+    "did": "Checked the live site on Friday morning: server and database up (it took 5 s to wake up), console and join pages up, live phone-console test 12/12. Gave the links: /console for the imam phone, /join for listeners.",
+    "before": "No code changed.",
+    "now": "No code changed."
   }
 }

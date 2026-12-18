@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 17 Dec 2026, 14:30 IST)
+## Where we are now (updated 18 Dec 2026, IST)
 
 **Live now**
 
@@ -23,6 +23,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.
 - 17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).
 - 17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).
 - 16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.
@@ -184,7 +185,8 @@ commits it produced.
 | [131](#p131) | 2026-12-17 13:45 | so this can detec all surah all dua anything in rabic and like if imam… | Does it detect every surah and dua in Arabic |  |
 | [132](#p132) | 2026-12-17 13:49 | no like if imam recites anything in arabic or i recite anything so its… | Will it work for anything recited in Arabic, by the imam or by us |  |
 | [133](#p133) | 2026-12-17 16:44 | push | push | 2 |
-| [134](#p134) | 2026-12-17 19:13 | check and test | Check and test |  |
+| [134](#p134) | 2026-12-17 19:13 | check and test | Check and test | 1 |
+| [135](#p135) | 2026-12-18 11:43 | is everything is ready give me link so i can open in phone and work ? … | Is everything ready, give me the link |  |
 
 ## Saturday, 28 November 2026
 
@@ -2095,4 +2097,24 @@ commits it produced.
 **Before:** The live test ran the console only as a desktop browser.
 
 **Now:** It can also run the console as an Android phone; both pass on the live site.
+
+**Commits:**
+
+- `37dc42c` 2026-12-17 19:19: script-check: CONSOLE_PHONE=1 runs the imam console as Android Chrome (3 files, +31 −6)
+  - `PROMPT_LOG.md` +18 −2
+  - `scripts/bench-asr/chrome/script-check.mjs` +5 −3
+  - `scripts/prompt-log/notes.json` +8 −1
+
+## Friday, 18 December 2026
+
+<a id="p135"></a>
+### 135. 2026-12-18 11:43 IST
+
+> is everything is ready give me link so i can open in phone and work ? check and test and thrn give eme the link
+
+**What it did:** Checked the live site on Friday morning: server and database up (it took 5 s to wake up), console and join pages up, live phone-console test 12/12. Gave the links: /console for the imam phone, /join for listeners.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
 
