@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text as Span, View } from 'react-nat
 
 import { Text } from '@/components/text';
 import { ArabicText, TranslationText } from '@/components/ui';
-import { pickTranslation } from '@/lib/languages';
+import { pickTranslation, useSettings } from '@/lib/languages';
 import { fonts, radius, useTheme } from '@/lib/theme';
 import type { Segment } from '@/lib/types';
 
@@ -113,12 +113,13 @@ export const translationPending = (s: Segment, lang: string) => !s.recited && !s
  */
 export function LiveTranslation({ finals, lang, size = 17, color, live, empty, palette }: { finals: Segment[]; lang: string; size?: number; color?: string; live?: boolean; empty?: string; palette?: Palette }) {
   const t = { ...useTheme(), ...palette };
+  const { scale } = useSettings();
   const seen = new Set<string>();
   const stop = STOP[lang] ?? '.';
   const nodes = finals.flatMap((s): ReactNode[] => {
     // (English stands in for a language the mosque doesn't offer.)
     const own = s.recited ? '' : pickTranslation(s.tr, lang).text.trim();
-    if (own) return [<Span key={s.id}>{(endsSentence(own) ? own : own + stop) + ' '}</Span>];
+    if (own) return [<Span key={s.id}>{salawat((endsSentence(own) ? own : own + stop) + ' ', size * scale)}</Span>];
     if (!s.recited && !s.done) return [];
     const verses = (s.verses ?? []).filter((v) => !seen.has(v.key));
     verses.forEach((v) => seen.add(v.key));
@@ -137,6 +138,16 @@ export function LiveTranslation({ finals, lang, size = 17, color, live, empty, p
       {pending ? <Span style={{ color: t.faint }}>…</Span> : null}
     </TranslationText>
   );
+}
+
+/**
+ * ﷺ inside a translation, in the Arabic font at a smaller size: iPhone Safari otherwise draws it in a
+ * fallback font about three lines tall, over the lines above and below (seen on 18 Dec 2026).
+ */
+function salawat(text: string, size: number): ReactNode {
+  const parts = text.split('ﷺ');
+  if (parts.length === 1) return text;
+  return parts.flatMap((p, i) => (i ? [<Span key={i} style={{ fontFamily: fonts.arabic, fontSize: Math.round(size * 0.85), lineHeight: Math.round(size * 1.6) }}>ﷺ</Span>, p] : [p]));
 }
 
 const styles = StyleSheet.create({
