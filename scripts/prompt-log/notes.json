@@ -1,6 +1,6 @@
 {
   "_status": {
-    "updated": "18 Dec 2026, 12:30 IST",
+    "updated": "18 Dec 2026, 17:00 IST",
     "live": [
       "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
       "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
@@ -9,6 +9,8 @@
       "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
     ],
     "last": [
+      "18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.",
+      "18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.",
       "18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.",
       "18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.",
       "17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).",
@@ -20,6 +22,7 @@
       "14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10."
     ],
     "waiting": [
+      "Free keys: sign up at speechmatics.com and deepgram.com, then add SPEECHMATICS_API_KEY=… and DEEPGRAM_API_KEY=… to C:/dev/khutbah-app/app/.env yourself (Notepad), never in chat.",
       "The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.",
       "Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).",
       "cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.",
@@ -695,5 +698,23 @@
     "did": "Tested Listen on the live site as a phone with the 6.5-minute Jumu‘ah recording. The first try failed only because the test could not feed its audio to an https site; fixed the test (e2e-listen.mjs serves the audio through the browser when APP_URL is the live site). Result: 50 sentences, 635 Arabic words, 2 Qur’an verses shown in the exact text, English translation of every sentence, stopped by itself at the end, 0 errors, no reconnects.",
     "before": "The Listen test only ran on this computer’s copy of the app.",
     "now": "It also runs against the live site."
+  },
+  "2026-12-18T11:38:49": {
+    "short": "Screenshot from the masjid test (iPhone, Listen)",
+    "did": "Checked the screenshot: Listen worked on an iPhone in Safari through the masjid loudspeaker, but it caught only parts of the closing duas, split one verse (2:201) so it was not shown as Qur’an, and the translation got some words wrong. Found a display bug: ﷺ in the translation drawn about three lines tall on iPhone. Started a fix (ﷺ in the Amiri font at 0.85 size; measured: as tall as a capital letter), not committed or pushed.",
+    "before": "No change.",
+    "now": "Fix only on this computer, not committed."
+  },
+  "2026-12-18T12:25:04": {
+    "short": "Make it work properly and accurately: rethink and find the best fit",
+    "did": "Rethought the design. The weak link is each phone’s own recogniser through a loudspeaker. Proposed: one phone near the imam’s mic or on a cable from the mixer sends the sound to the server; a recogniser made for Arabic writes it out (choose by testing Speechmatics: 8 free hours a month; Soniox: about $0.12 an hour; Deepgram Nova-3 Arabic: $200 free credit; Gemini 3.5 Transcribe; against Cohere, on the masjid and UAE recordings); then the Qur’an, phrase and khutbah-book corrections and translation go to every listener. Listen per phone stays only as a fallback. Waiting for the user’s yes and sign-ups.",
+    "before": "No change.",
+    "now": "No change."
+  },
+  "2026-12-18T12:30:39": {
+    "short": "Hear fast and accurately, translate every word, work on everything now",
+    "did": "Built live recognition on the server. When the server has a recogniser key (Soniox, Speechmatics or Deepgram), the imam console on any phone streams its microphone to the server (/asr/CODE), the cloud Arabic recogniser sends the words back as they are spoken, and every listener gets them with the verse, phrase, prepared-text and translation steps unchanged. Also fixed ﷺ drawn three lines tall on iPhone. Tests: server 34/34; new chrome/server-asr-check.mjs with a fake recogniser: the console on an Android phone streamed 15 s without stopping, the listener phone showed every word in order with translations, 0 errors. Not pushed; needs a recogniser key to measure real accuracy.",
+    "before": "The console used the phone’s own recogniser: pieces only through a loudspeaker, stops after pauses.",
+    "now": "With a key on the server the console streams to a real Arabic recogniser; without one it works as before."
   }
 }

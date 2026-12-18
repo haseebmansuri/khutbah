@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 18 Dec 2026, 12:30 IST)
+## Where we are now (updated 18 Dec 2026, 17:00 IST)
 
 **Live now**
 
@@ -23,6 +23,8 @@ commits it produced.
 
 **Last thing we did**
 
+- 18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.
+- 18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.
 - 18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.
 - 18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.
 - 17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).
@@ -35,6 +37,7 @@ commits it produced.
 
 **Waiting for you**
 
+- Free keys: sign up at speechmatics.com and deepgram.com, then add SPEECHMATICS_API_KEY=… and DEEPGRAM_API_KEY=… to C:/dev/khutbah-app/app/.env yourself (Notepad), never in chat.
 - The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
 - cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.
@@ -191,7 +194,10 @@ commits it produced.
 | [136](#p136) | 2026-12-18 11:51 | make it ready i want to do around 1 15 to 2 | Make it ready for 1:15 to 2 pm today |  |
 | [137](#p137) | 2026-12-18 12:04 | i can start like litsen khutbah and its working good ? and acucrate an… | Can I just start Listen, is it good and accurate |  |
 | [138](#p138) | 2026-12-18 12:06 | so friend phone dont listen ? only one phoine listen ? | So friends’ phones don’t listen, only one phone? |  |
-| [139](#p139) | 2026-12-18 12:07 | no everyphone litsen and work | Every phone listens and works (Listen mode) |  |
+| [139](#p139) | 2026-12-18 12:07 | no everyphone litsen and work | Every phone listens and works (Listen mode) | 1 |
+| [140](#p140) | 2026-12-18 17:08 | check this | Screenshot from the masjid test (iPhone, Listen) |  |
+| [141](#p141) | 2026-12-18 17:55 | but the thing its not working properly i want to make it work properly… | Make it work properly and accurately: rethink and find the best fit |  |
+| [142](#p142) | 2026-12-18 18:00 | hear and work fast and accurate and give and translation every word ev… | Hear fast and accurately, translate every word, work on everything now | 2 |
 
 ## Saturday, 28 November 2026
 
@@ -2172,4 +2178,61 @@ commits it produced.
 **Before:** The Listen test only ran on this computer’s copy of the app.
 
 **Now:** It also runs against the live site.
+
+**Commits:**
+
+- `926f553` 2026-12-18 12:26: e2e-listen: run against the live site (the browser serves the test audio) (3 files, +87 −4)
+  - `PROMPT_LOG.md` +57 −2
+  - `scripts/bench-asr/chrome/e2e-listen.mjs` +4 −1
+  - `scripts/prompt-log/notes.json` +26 −1
+
+<a id="p140"></a>
+### 140. 2026-12-18 17:08 IST
+
+> check this
+> [1 screenshot attached]
+
+**What it did:** Checked the screenshot: Listen worked on an iPhone in Safari through the masjid loudspeaker, but it caught only parts of the closing duas, split one verse (2:201) so it was not shown as Qur’an, and the translation got some words wrong. Found a display bug: ﷺ in the translation drawn about three lines tall on iPhone. Started a fix (ﷺ in the Amiri font at 0.85 size; measured: as tall as a capital letter), not committed or pushed.
+
+**Before:** No change.
+
+**Now:** Fix only on this computer, not committed.
+
+<a id="p141"></a>
+### 141. 2026-12-18 17:55 IST
+
+> but  the thing its not working properly i want to make it work properly and acuurate now rewire your thinking n dfind the best fit
+
+**What it did:** Rethought the design. The weak link is each phone’s own recogniser through a loudspeaker. Proposed: one phone near the imam’s mic or on a cable from the mixer sends the sound to the server; a recogniser made for Arabic writes it out (choose by testing Speechmatics: 8 free hours a month; Soniox: about $0.12 an hour; Deepgram Nova-3 Arabic: $200 free credit; Gemini 3.5 Transcribe; against Cohere, on the masjid and UAE recordings); then the Qur’an, phrase and khutbah-book corrections and translation go to every listener. Listen per phone stays only as a fallback. Waiting for the user’s yes and sign-ups.
+
+**Before:** No change.
+
+**Now:** No change.
+
+<a id="p142"></a>
+### 142. 2026-12-18 18:00 IST
+
+> hear and work fast and accurate and give and translation every word everything in arabic 
+> work on everything 
+> and fast now for this reserch and develop
+
+**What it did:** Built live recognition on the server. When the server has a recogniser key (Soniox, Speechmatics or Deepgram), the imam console on any phone streams its microphone to the server (/asr/CODE), the cloud Arabic recogniser sends the words back as they are spoken, and every listener gets them with the verse, phrase, prepared-text and translation steps unchanged. Also fixed ﷺ drawn three lines tall on iPhone. Tests: server 34/34; new chrome/server-asr-check.mjs with a fake recogniser: the console on an Android phone streamed 15 s without stopping, the listener phone showed every word in order with translations, 0 errors. Not pushed; needs a recogniser key to measure real accuracy.
+
+**Before:** The console used the phone’s own recogniser: pieces only through a loudspeaker, stops after pauses.
+
+**Now:** With a key on the server the console streams to a real Arabic recogniser; without one it works as before.
+
+**Commits:**
+
+- `8577edf` 2026-12-18 18:08: Translations: ﷺ in the Arabic font at a smaller size (1 file, +13 −2)
+  - `app/src/components/live-text.tsx` +13 −2
+- `b375dae` 2026-12-18 18:08: Live recognition on the server: the console streams its microphone, a cloud recogniser writes the Arabic (8 files, +678 −46)
+  - `app/server/asr-stream.mjs` +253 −0
+  - `app/server/index.mjs` +43 −1
+  - `app/server/test/api.test.mjs` +57 −0
+  - `app/src/app/console.tsx` +20 −6
+  - `app/src/lib/accurate.ts` +58 −38
+  - `app/src/lib/listener.ts` +19 −1
+  - `app/src/lib/server-recognition.ts` +112 −0
+  - `scripts/bench-asr/chrome/server-asr-check.mjs` +116 −0
 
