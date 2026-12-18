@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
 
+import { ServerRecognition } from '@/lib/server-recognition';
+
 // Speech sources for "Listen with my phone". The microphone source hears the
 // imam through the browser's speech recognition (or the phone's own recogniser
 // in the app) in ONE continuous session, and marks a sentence at each of the
@@ -61,7 +63,22 @@ type Recognition = {
 };
 type RecognitionCtor = new () => Recognition;
 
+/** Set while a console streams to the khutbah server's recogniser (lib/server-recognition) instead of the browser's. */
+let serverCtor: RecognitionCtor | null = null;
+
+/** Recognition on the khutbah server for this broadcast (code and console key), or null for the device's own. */
+export function useServerRecognition(session: { code: string; key: string } | null) {
+  serverCtor = session
+    ? (class extends ServerRecognition {
+        constructor() {
+          super(session!.code, session!.key);
+        }
+      } as unknown as RecognitionCtor)
+    : null;
+}
+
 function recognitionCtor(): RecognitionCtor | null {
+  if (serverCtor) return serverCtor;
   if (Platform.OS !== 'web') {
     try {
       // The phone's own speech recogniser, with the same shape as the browser's.
@@ -439,7 +456,8 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
         stalled = r;
         restart(r, 'stall');
       }
-    } else if (gotWords && quiet > PHONE_STALL_MS) {
+    } else if (gotWords && quiet > PHONE_STALL_MS && !serverCtor) {
+      // (The server's recogniser streams without stopping: a quiet minute between the khutbahs is not a stall.)
       stalled = r;
       restart(r, 'stall');
     }

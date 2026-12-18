@@ -17,7 +17,7 @@ import { connectConsole, sentencePreparer, type ConsoleConnection, type ConsoleS
 import { API_URL, HAS_SERVER } from '@/lib/config';
 import { LANGUAGES } from '@/lib/languages';
 import { accurateSupported, recordPieces, splitSentences, transcribePiece, type Piece } from '@/lib/accurate';
-import { listenWithMic, micSupported, type Stop } from '@/lib/listener';
+import { listenWithMic, micSupported, type Stop, useServerRecognition } from '@/lib/listener';
 import { appLink, joinLink } from '@/lib/links';
 import { activeSessions, createLiveSession, loadProfile } from '@/lib/mosque';
 import { formatClock } from '@/lib/sessions';
@@ -56,6 +56,8 @@ export default function Console() {
   const [canTranslate, setCanTranslate] = useState<boolean | null>(null);
   // The server's free accurate recogniser (app/asr): on when it runs, unless the imam turns it off.
   const [asrReady, setAsrReady] = useState(false);
+  // The khutbah server writes the words itself (a cloud recogniser made for Arabic): the console only streams its microphone.
+  const [serverAsr, setServerAsr] = useState(false);
   const [accurate, setAccurate] = useState(true);
   // While live: is it in use (it falls back to the browser's words if recording fails), and how far behind.
   const [accurateOn, setAccurateOn] = useState(false);
@@ -117,8 +119,9 @@ export default function Console() {
         fetch(`${API_URL}/api/capabilities`)
           .then((r) => r.json())
           .then(
-            (c: { translate?: boolean; asr?: boolean }) => {
+            (c: { translate?: boolean; asr?: boolean; asrStream?: boolean }) => {
               setCanTranslate(!!c.translate);
+              setServerAsr(!!c.asrStream && accurateSupported());
               setAsrReady(!!c.asr && accurateSupported());
             },
             () => setCanTranslate(false),
@@ -126,6 +129,7 @@ export default function Console() {
     })();
     return () => {
       stopMic.current?.();
+      useServerRecognition(null);
       connection.current?.close();
     };
   }, []);
@@ -224,7 +228,10 @@ export default function Console() {
     stopMic.current?.();
     setMicError('');
     setMic('listening');
-    const run: Run = { accurate: asrReady && accurate, draft: [], partial: '' };
+    // With the server's live recogniser its words are already the best: no half-minute pieces on top.
+    const run: Run = { accurate: asrReady && accurate && !serverAsr, draft: [], partial: '' };
+    const cur = sessionRef.current;
+    useServerRecognition(serverAsr && cur ? { code: cur.code, key: cur.key } : null);
     runRef.current = run;
     setAccurateOn(run.accurate);
     setBehind(0);
@@ -318,6 +325,7 @@ export default function Console() {
       ended: () => {
         stopMic.current?.();
         stopMic.current = null;
+        useServerRecognition(null);
         setPartial('');
         // This console's End confirmed, or ended by the server (a newer broadcast at this masjid, or the 3-hour timer).
         setEnding(endingRef.current ? 'done' : 'by-server');
@@ -333,7 +341,7 @@ export default function Console() {
     if (!masjidId && !isSuper) return setFormError('Choose your masjid.');
     if (!mosque.trim()) return setFormError('Write the masjid’s name.');
     if (!languages.length) return setFormError('Choose at least one language.');
-    if (!micSupported()) return setFormError('This browser can’t recognise speech. Use Chrome or Edge on a computer, with the microphone connected to the mosque’s sound system.');
+    if (!serverAsr && !micSupported()) return setFormError('This browser can’t recognise speech. Use Chrome or Edge on a computer, with the microphone connected to the mosque’s sound system.');
     setBusy(true);
     try {
       const r = await createLiveSession({ mosque: mosque.trim(), title: title.trim(), imam: imam.trim() || undefined, masjidId, languages });
@@ -618,7 +626,11 @@ export default function Console() {
             Clear the text
           </Text>
         ) : null}
-        {asrReady ? (
+        {serverAsr ? (
+          <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
+            Words: written live by the khutbah server’s Arabic recogniser, from this device’s microphone. Put it close to the imam’s microphone or the mixer.
+          </Text>
+        ) : asrReady ? (
           <>
             <Text style={{ color: t.text, fontWeight: '700', marginTop: 6 }}>Words</Text>
             <View style={styles.chips}>
@@ -636,7 +648,9 @@ export default function Console() {
           <Button label="Mosque dashboard" icon="mosque" kind="secondary" onPress={() => router.push('/mosque')} />
         </View>
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>
-          {asrReady && accurate
+          {serverAsr
+            ? 'The microphone’s sound streams to the khutbah server, which has it written out live by a speech recognition service. The khutbah server keeps no recording.'
+            : asrReady && accurate
             ? 'Speech is recognised by this browser (Chrome or Edge) and, for accurate words, by the khutbah server, which gets the audio half a minute at a time. No recording is kept.'
             : 'Speech is recognised by this browser (Chrome or Edge). The words, not the audio, go to the khutbah server; no recording is kept.'}
         </Text>

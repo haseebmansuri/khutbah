@@ -42,6 +42,10 @@ function start(env = {}) {
         ANTHROPIC_API_KEY: '',
         LOCAL_LLM_URL: '',
         LOCAL_ASR_URL: '',
+        ASR_PROVIDER: '',
+        SONIOX_API_KEY: '',
+        SPEECHMATICS_API_KEY: '',
+        DEEPGRAM_API_KEY: '',
         // Settings this computer's app/.env may hold (hosting, email) must not reach the tests.
         CORS_ORIGINS: '',
         DATABASE_URL: '',
@@ -859,6 +863,59 @@ describe('the accurate recogniser (console only)', () => {
       assert.equal((await c('GET', '/api/capabilities')).body.asr, false);
       const { code, key } = (await c('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
       assert.equal((await c('POST', `/api/asr?code=${code}&key=${encodeURIComponent(key)}`, { raw: new Uint8Array(64000) })).status, 503);
+    } finally {
+      await plain.stop();
+    }
+  });
+});
+
+describe('live recognition on the server (console only)', () => {
+  let srv, call;
+  before(async () => {
+    srv = await start({ ASR_PROVIDER: 'mock' });
+    call = api(srv.url);
+  });
+  after(() => srv?.stop());
+
+  test('the console streams audio and gets words back; nobody else can', async () => {
+    assert.equal((await call('GET', '/api/capabilities')).body.asrStream, true);
+    const { code, key } = (await call('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+    const bad = await socket(`${srv.ws}/asr/${code}?key=wrong`);
+    assert.equal((await bad.next((m) => m.type === '__closed')).code, 4403);
+    const mic = await socket(`${srv.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+    await mic.next((m) => m.type === 'ready');
+    // The mock hears one word per second of audio and ends a sentence every five words: 7 s of audio.
+    for (let i = 0; i < 70; i++) mic.ws.send(new Uint8Array(3200));
+    const first = await mic.next((m) => m.type === 'final');
+    assert.equal(first.text, 'كلمة1 كلمة2 كلمة3 كلمة4 كلمة5');
+    assert.ok(mic.messages.some((m) => m.type === 'partial' && m.text === 'كلمة1'), 'words arrive before the sentence ends');
+    mic.send({ type: 'end' });
+    assert.equal((await mic.next((m) => m.type === 'final' && m.text.startsWith('كلمة6'))).text, 'كلمة6 كلمة7', 'the last words come on end');
+    await mic.next((m) => m.type === '__closed');
+    // A second stream for the same broadcast replaces the first.
+    const a = await socket(`${srv.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+    await a.next((m) => m.type === 'ready');
+    const b = await socket(`${srv.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+    await b.next((m) => m.type === 'ready');
+    assert.equal((await a.next((m) => m.type === '__closed')).code, 4409);
+    b.close();
+    // After the broadcast ends the console can't stream any more.
+    const con = await socket(`${srv.ws}/broadcast/${code}?key=${encodeURIComponent(key)}`);
+    await con.next((m) => m.type === 'welcome');
+    con.send({ type: 'end' });
+    await con.next((m) => m.type === 'ended');
+    const late = await socket(`${srv.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+    assert.equal((await late.next((m) => m.type === '__closed')).code, 4403);
+  });
+
+  test('without a live recogniser the capability is off and the socket says so', async () => {
+    const plain = await start();
+    try {
+      const c = api(plain.url);
+      assert.equal((await c('GET', '/api/capabilities')).body.asrStream, false);
+      const { code, key } = (await c('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+      const s = await socket(`${plain.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+      assert.equal((await s.next((m) => m.type === '__closed')).code, 4503);
     } finally {
       await plain.stop();
     }

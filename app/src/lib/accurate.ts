@@ -72,12 +72,68 @@ function toPcm(chunks: Float32Array[]): Int16Array {
 }
 
 /**
+ * Opens the microphone and hands over 16 kHz audio in blocks of about 100 ms until stopped. `error` is
+ * called once if the microphone can't be opened or the browser can't record; nothing is recorded then.
+ */
+export function openMic16k(onBlock: (block: Float32Array) => void, error: (message: string) => void): Stop {
+  let stopped = false;
+  let teardown: (() => void) | null = null;
+  (async () => {
+    let stream: MediaStream;
+    try {
+      // Noise suppression is off: it usually removes parts of the words a recogniser needs.
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
+    } catch {
+      return error('The microphone could not be opened.');
+    }
+    if (stopped) return stream.getTracks().forEach((tr) => tr.stop());
+    let ctx: AudioContext;
+    try {
+      ctx = new AudioContext({ sampleRate: SR });
+    } catch {
+      ctx = new AudioContext();
+    }
+    try {
+      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
+      await ctx.audioWorklet.addModule(url);
+      URL.revokeObjectURL(url);
+      const node = new AudioWorkletNode(ctx, 'khutbah-tap');
+      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
+        if (!stopped) onBlock(to16k(e.data, ctx.sampleRate));
+      };
+      ctx.createMediaStreamSource(stream).connect(node);
+      await ctx.resume().catch(() => {});
+      teardown = () => {
+        node.port.onmessage = null;
+        stream.getTracks().forEach((tr) => tr.stop());
+        ctx.close().catch(() => {});
+      };
+      if (stopped) teardown();
+    } catch {
+      stream.getTracks().forEach((tr) => tr.stop());
+      ctx.close().catch(() => {});
+      error('This browser can’t record the microphone.');
+    }
+  })();
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    teardown?.();
+  };
+}
+
+/** 16 kHz float samples as 16-bit PCM. */
+export function pcm16(x: Float32Array): Int16Array {
+  return toPcm([x]);
+}
+
+/**
  * Records until stopped and hands over pieces cut at pauses. Stopping hands over what is left (if
  * long enough). `error` is called once if the microphone can't be opened; nothing is recorded then.
  */
 export function recordPieces(onPiece: (p: Piece) => void, error: (message: string) => void): Stop {
   let stopped = false;
-  let teardown: (() => void) | null = null;
+  let teardown: Stop | null = null;
   // 16 kHz blocks of about 100 ms, their loudness, and the loudness of the last 30 s (for the noise floor).
   let chunks: Float32Array[] = [];
   let levels: number[] = [];
@@ -125,43 +181,7 @@ export function recordPieces(onPiece: (p: Piece) => void, error: (message: strin
     }
   };
 
-  (async () => {
-    let stream: MediaStream;
-    try {
-      // Noise suppression is off: it usually removes parts of the words a recogniser needs.
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
-    } catch {
-      return error('The microphone could not be opened for accurate words, so the browser’s words are used.');
-    }
-    if (stopped) return stream.getTracks().forEach((tr) => tr.stop());
-    let ctx: AudioContext;
-    try {
-      ctx = new AudioContext({ sampleRate: SR });
-    } catch {
-      ctx = new AudioContext();
-    }
-    try {
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
-      await ctx.audioWorklet.addModule(url);
-      URL.revokeObjectURL(url);
-      const node = new AudioWorkletNode(ctx, 'khutbah-tap');
-      node.port.onmessage = (e: MessageEvent<Float32Array>) => {
-        if (!stopped) add(to16k(e.data, ctx.sampleRate));
-      };
-      ctx.createMediaStreamSource(stream).connect(node);
-      await ctx.resume().catch(() => {});
-      teardown = () => {
-        node.port.onmessage = null;
-        stream.getTracks().forEach((tr) => tr.stop());
-        ctx.close().catch(() => {});
-      };
-      if (stopped) teardown();
-    } catch {
-      stream.getTracks().forEach((tr) => tr.stop());
-      ctx.close().catch(() => {});
-      error('This browser can’t record for accurate words, so its own words are used.');
-    }
-  })();
+  teardown = openMic16k((block) => !stopped && add(block), (m) => error(`${m} Accurate words are off, so the browser’s words are used.`));
 
   return () => {
     if (stopped) return;

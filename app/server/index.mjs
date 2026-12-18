@@ -14,6 +14,7 @@ import { WebSocketServer } from 'ws';
 import { actor, cleanUp, me, requireActor, signInAvailable, signInWith, signOut, startSignIn, verifySignIn } from './auth.mjs';
 import { scheduleBackups } from './backup.mjs';
 import * as asr from './asr.mjs';
+import { openStream, provider as liveAsrProvider, streamAvailable } from './asr-stream.mjs';
 import { activeSessions, consoleAllowed, createSession, findSession, flushWrites, joinConsole, joinListener, restoreSessions, searchTranscripts, sessionHistory } from './broadcast.mjs';
 import * as claude from './claude.mjs';
 import { addMember, claimMasjid, decide, getMasjid, listMasjids, listMembers, listProfiles, listVerifications, putProfile, removeMember, seedDirectory, submitMasjid } from './directory.mjs';
@@ -146,7 +147,7 @@ const requireSuper = async (req) => {
  */
 const routes = [
   ['GET', /^\/healthz$/, (req, res) => health(res)],
-  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable(), signInWith: signInWith(), asr: asr.available() })],
+  ['GET', /^\/api\/capabilities$/, async () => ({ translate: canTranslate(), notes: claude.available(), model: translatorStatus(), memory: await stats(), signIn: signInAvailable(), signInWith: signInWith(), asr: asr.available(), asrStream: streamAvailable() })],
   ['POST', /^\/api\/asr$/, (req, res, m, url) => asrRoute(req, res, url)],
   ['POST', /^\/api\/translate$/, (req, res) => translateRoute(req, res)],
   ['POST', /^\/api\/notes$/, (req, res) => notesRoute(req, res)],
@@ -332,6 +333,44 @@ setInterval(() => {
   last = now;
 }, 300);
 
+/** One live recognition stream per broadcast: a console that reconnects replaces its old stream. */
+const asrStreams = new Map();
+const ASR_MAX_MS = 3 * 60 * 60_000;
+function liveAsr(ws, code, key) {
+  if (!consoleAllowed(code, key)) return ws.close(4403, 'wrong code or key');
+  if (!streamAvailable()) return ws.close(4503, 'no live recogniser');
+  asrStreams.get(code)?.close(4409, 'replaced');
+  asrStreams.set(code, ws);
+  const say = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
+  let stream;
+  try {
+    stream = openStream({
+      ready: () => say({ type: 'ready', provider: liveAsrProvider() }),
+      partial: (text) => say({ type: 'partial', text }),
+      final: (text) => say({ type: 'final', text }),
+      error: (message) => (logError('live asr', new Error(message)), say({ type: 'error', message: 'the recogniser had a problem' })),
+      closed: () => ws.readyState === 1 && ws.close(1000, 'done'),
+    }, 'ar');
+  } catch (e) {
+    logError('live asr', e);
+    return ws.close(1011, 'recogniser unavailable');
+  }
+  // The broadcast ended, or the stream ran for hours: stop paying for audio nobody follows.
+  const check = setInterval(() => {
+    if (!consoleAllowed(code, key) || Date.now() - opened > ASR_MAX_MS) ws.close(4410, 'broadcast over');
+  }, 30_000);
+  const opened = Date.now();
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) return stream.send(data);
+    if (String(data).includes('"end"')) stream.end();
+  });
+  ws.on('close', () => {
+    clearInterval(check);
+    if (asrStreams.get(code) === ws) asrStreams.delete(code);
+    stream.close();
+  });
+}
+
 const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 wss.on('connection', (ws, req) => {
   // Without an 'error' listener, a bad frame (too large, unmasked, invalid UTF-8) would crash the process.
@@ -342,6 +381,9 @@ wss.on('connection', (ws, req) => {
   } catch {
     return ws.close(4400, 'bad url');
   }
+  // The console's microphone for live recognition on the server: /asr/CODE?key=KEY
+  const asrCode = url.pathname.match(/^\/asr\/(\w+)$/)?.[1]?.toUpperCase();
+  if (asrCode) return liveAsr(ws, asrCode, url.searchParams.get('key'));
   // The imam's console: /broadcast/CODE?key=KEY
   const bc = url.pathname.match(/^\/broadcast\/(\w+)$/)?.[1]?.toUpperCase();
   if (bc) {
