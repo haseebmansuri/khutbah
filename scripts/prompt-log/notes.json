@@ -1,6 +1,6 @@
 {
   "_status": {
-    "updated": "18 Dec 2026, IST",
+    "updated": "18 Dec 2026, 12:30 IST",
     "live": [
       "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
       "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
@@ -9,6 +9,7 @@
       "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
     ],
     "last": [
+      "18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.",
       "18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.",
       "17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).",
       "17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).",
@@ -670,5 +671,29 @@
     "did": "Checked the live site on Friday morning: server and database up (it took 5 s to wake up), console and join pages up, live phone-console test 12/12. Gave the links: /console for the imam phone, /join for listeners.",
     "before": "No code changed.",
     "now": "No code changed."
+  },
+  "2026-12-18T06:21:43": {
+    "short": "Make it ready for 1:15 to 2 pm today",
+    "did": "Started a keep-awake job on this laptop (C:/dev/keep-awake.sh, log C:/dev/keep-awake.log): it checks the server and database every 3 minutes from 12:45 to 14:15 IST so they do not fall asleep during the khutbah. The live phone-console test had passed 12/12 that morning.",
+    "before": "The free database falls asleep when unused; the first phones waited about 5 s.",
+    "now": "Kept awake from 12:45 to 14:15 on 18 Dec, as long as this laptop stays on and online."
+  },
+  "2026-12-18T06:34:39": {
+    "short": "Can I just start Listen, is it good and accurate",
+    "did": "Explained Listen (only your own phone hears and shows the words) versus the console (one phone hears, every friend who joins with the code sees the same words). Honest accuracy: verses and fixed phrases exact, about 80% of other words on a clear voice, pieces through a loudspeaker unless the text is pasted in the console.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-18T06:36:25": {
+    "short": "So friends’ phones don’t listen, only one phone?",
+    "did": "Explained both ways: console = only your phone listens, friends read from anywhere; Listen = every phone listens on its own in the masjid.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-18T06:37:00": {
+    "short": "Every phone listens and works (Listen mode)",
+    "did": "Tested Listen on the live site as a phone with the 6.5-minute Jumu‘ah recording. The first try failed only because the test could not feed its audio to an https site; fixed the test (e2e-listen.mjs serves the audio through the browser when APP_URL is the live site). Result: 50 sentences, 635 Arabic words, 2 Qur’an verses shown in the exact text, English translation of every sentence, stopped by itself at the end, 0 errors, no reconnects.",
+    "before": "The Listen test only ran on this computer’s copy of the app.",
+    "now": "It also runs against the live site."
   }
 }

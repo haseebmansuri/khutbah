@@ -23,10 +23,13 @@ const server = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}`;
+// A live https site can't fetch from this computer, so there the browser itself serves the audio.
+const remote = !/localhost|127\.0\.0\.1/.test(APP);
+const base = remote ? `${APP}/__test-audio` : `http://127.0.0.1:${server.address().port}`;
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 const ctx = await browser.newContext({ viewport: VIEW, permissions: ['microphone'] });
+if (remote) await ctx.route(/\/__test-audio\//, (r) => r.fulfill({ path: join(AUDIO, decodeURIComponent(new URL(r.request().url()).pathname.replace(/^.*\/__test-audio\/audio\//, ''))), contentType: 'audio/wav' }));
 await ctx.addInitScript(
   ({ base, id }) => {
     let dest = null;

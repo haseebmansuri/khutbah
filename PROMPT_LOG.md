@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 18 Dec 2026, IST)
+## Where we are now (updated 18 Dec 2026, 12:30 IST)
 
 **Live now**
 
@@ -23,6 +23,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.
 - 18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.
 - 17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).
 - 17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).
@@ -186,7 +187,11 @@ commits it produced.
 | [132](#p132) | 2026-12-17 13:49 | no like if imam recites anything in arabic or i recite anything so its… | Will it work for anything recited in Arabic, by the imam or by us |  |
 | [133](#p133) | 2026-12-17 16:44 | push | push | 2 |
 | [134](#p134) | 2026-12-17 19:13 | check and test | Check and test | 1 |
-| [135](#p135) | 2026-12-18 11:43 | is everything is ready give me link so i can open in phone and work ? … | Is everything ready, give me the link |  |
+| [135](#p135) | 2026-12-18 11:43 | is everything is ready give me link so i can open in phone and work ? … | Is everything ready, give me the link | 1 |
+| [136](#p136) | 2026-12-18 11:51 | make it ready i want to do around 1 15 to 2 | Make it ready for 1:15 to 2 pm today |  |
+| [137](#p137) | 2026-12-18 12:04 | i can start like litsen khutbah and its working good ? and acucrate an… | Can I just start Listen, is it good and accurate |  |
+| [138](#p138) | 2026-12-18 12:06 | so friend phone dont listen ? only one phoine listen ? | So friends’ phones don’t listen, only one phone? |  |
+| [139](#p139) | 2026-12-18 12:07 | no everyphone litsen and work | Every phone listens and works (Listen mode) |  |
 
 ## Saturday, 28 November 2026
 
@@ -2117,4 +2122,54 @@ commits it produced.
 **Before:** No code changed.
 
 **Now:** No code changed.
+
+**Commits:**
+
+- `4e08d4d` 2026-12-18 11:45: Prompt log: Friday morning check (2 files, +32 −3)
+  - `PROMPT_LOG.md` +24 −2
+  - `scripts/prompt-log/notes.json` +8 −1
+
+<a id="p136"></a>
+### 136. 2026-12-18 11:51 IST
+
+> make it ready i want to do around 1 15 to 2
+
+**What it did:** Started a keep-awake job on this laptop (C:/dev/keep-awake.sh, log C:/dev/keep-awake.log): it checks the server and database every 3 minutes from 12:45 to 14:15 IST so they do not fall asleep during the khutbah. The live phone-console test had passed 12/12 that morning.
+
+**Before:** The free database falls asleep when unused; the first phones waited about 5 s.
+
+**Now:** Kept awake from 12:45 to 14:15 on 18 Dec, as long as this laptop stays on and online.
+
+<a id="p137"></a>
+### 137. 2026-12-18 12:04 IST
+
+> i can start like litsen khutbah and its working good ? and acucrate and eveything is good right ready to test live ?
+
+**What it did:** Explained Listen (only your own phone hears and shows the words) versus the console (one phone hears, every friend who joins with the code sees the same words). Honest accuracy: verses and fixed phrases exact, about 80% of other words on a clear voice, pieces through a loudspeaker unless the text is pasted in the console.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p138"></a>
+### 138. 2026-12-18 12:06 IST
+
+> so friend phone dont listen ? only one phoine listen ?
+
+**What it did:** Explained both ways: console = only your phone listens, friends read from anywhere; Listen = every phone listens on its own in the masjid.
+
+**Before:** No code changed.
+
+**Now:** No code changed.
+
+<a id="p139"></a>
+### 139. 2026-12-18 12:07 IST
+
+> no everyphone litsen and work
+
+**What it did:** Tested Listen on the live site as a phone with the 6.5-minute Jumu‘ah recording. The first try failed only because the test could not feed its audio to an https site; fixed the test (e2e-listen.mjs serves the audio through the browser when APP_URL is the live site). Result: 50 sentences, 635 Arabic words, 2 Qur’an verses shown in the exact text, English translation of every sentence, stopped by itself at the end, 0 errors, no reconnects.
+
+**Before:** The Listen test only ran on this computer’s copy of the app.
+
+**Now:** It also runs against the live site.
 
