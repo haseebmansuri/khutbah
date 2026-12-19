@@ -1,6 +1,6 @@
 {
  "_status": {
-  "updated": "19 Dec 2026, 18:45 IST",
+  "updated": "19 Dec 2026, 19:30 IST",
   "live": [
    "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
    "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
@@ -9,6 +9,7 @@
    "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
   ],
   "last": [
+   "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
    "19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.",
    "18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.",
    "18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.",
@@ -730,5 +731,11 @@
   "did": "Checked the key against Speechmatics (works) and saved it in app/.env on this computer only (git-ignored). Fixed the prompt log so 20+ character keys are hidden. Built noise-bench.mjs: 3 Friday khutbah clips with hall noise (fans, AC, murmur) or people talking, at 3 distances, against the phone recogniser and Speechmatics. Found Speechmatics writes quiet background speech in the imam's pauses; its volume filter (3.4) fixes that: words right 84->92% next to the loudspeaker, 80->96% mid-hall, 73->92% with people talking, 97% clean unchanged; the phone recogniser got 60%, 53%, 42%. On the real masjid recordings Speechmatics caught 323 and 131 words where the phone caught 156 and 18. Then, asked to work in a loop until production ready: added an automatic fallback (if the server recogniser fails the console switches to the device's own, says so, retries every minute), a hang watchdog, a clear \"broadcast over\" message, server closes failed streams and logs minutes used, a Speechmatics test against a stand-in server. End to end through the app: masjid2 341 words with Al-Baqarah 2:2-5 exact; people talking near the phone 94% words right; fallback test passed. Server tests 35/35, tsc clean, prepared-text checks 12/12. A forced stop damaged the local test database (laptop only); tests used an in-memory one.",
   "before": "Server recognition tested only with a fake recogniser; no fallback if it failed; background speech written as words.",
   "now": "Speechmatics measured and tuned; fallback built and tested. Committed a1c737b on this computer, not pushed: needs \"push\" and the key in Railway Variables."
+ },
+ "2026-12-19T13:49:14": {
+  "short": "push",
+  "did": "Pushed a1c737b and 971932c to GitHub. Railway rebuilt the server by itself (about 1 minute) and Vercel the web app (about 2 minutes); the live app contains the fallback code and the live server answers /healthz on Postgres. Live recognition stays off until SPEECHMATICS_API_KEY is added in Railway Variables. The live console test could not sign in: the admin token on this computer no longer matches Railway.",
+  "before": "Crowd-tested server recognition and fallback only on this computer.",
+  "now": "Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables."
  }
 }

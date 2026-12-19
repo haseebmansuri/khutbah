@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 19 Dec 2026, 18:45 IST)
+## Where we are now (updated 19 Dec 2026, 19:30 IST)
 
 **Live now**
 
@@ -23,6 +23,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.
 - 19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.
 - 18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.
 - 18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.
@@ -201,7 +202,8 @@ commits it produced.
 | [141](#p141) | 2026-12-18 17:55 | but the thing its not working properly i want to make it work properly… | Make it work properly and accurately: rethink and find the best fit |  |
 | [142](#p142) | 2026-12-18 18:00 | hear and work fast and accurate and give and translation every word ev… | Hear fast and accurately, translate every word, work on everything now | 3 |
 | [143](#p143) | 2026-12-18 19:16 | do you testing on like mike in crowd | Did you test with a microphone in a crowd? |  |
-| [144](#p144) | 2026-12-19 17:33 | [secret removed] | Gave a Speechmatics key (hidden here) | 1 |
+| [144](#p144) | 2026-12-19 17:33 | [secret removed] | Gave a Speechmatics key (hidden here) | 2 |
+| [145](#p145) | 2026-12-19 19:19 | push | push |  |
 
 ## Saturday, 28 November 2026
 
@@ -2283,4 +2285,18 @@ commits it produced.
   - `scripts/bench-asr/noise-bench.mjs` +140 −0
   - `scripts/bench-asr/providers/speechmatics.mjs` +4 −2
   - … and 1 more files
+- `971932c` 2026-12-19 18:37: Prompt log: crowd test, Speechmatics tuned, fallback (2 files, +783 −721)
+  - `PROMPT_LOG.md` +51 −3
+  - `scripts/prompt-log/notes.json` +732 −718
+
+<a id="p145"></a>
+### 145. 2026-12-19 19:19 IST
+
+> push
+
+**What it did:** Pushed a1c737b and 971932c to GitHub. Railway rebuilt the server by itself (about 1 minute) and Vercel the web app (about 2 minutes); the live app contains the fallback code and the live server answers /healthz on Postgres. Live recognition stays off until SPEECHMATICS_API_KEY is added in Railway Variables. The live console test could not sign in: the admin token on this computer no longer matches Railway.
+
+**Before:** Crowd-tested server recognition and fallback only on this computer.
+
+**Now:** Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables.
 
