@@ -348,7 +348,12 @@ function liveAsr(ws, code, key) {
       ready: () => say({ type: 'ready', provider: liveAsrProvider() }),
       partial: (text) => say({ type: 'partial', text }),
       final: (text) => say({ type: 'final', text }),
-      error: (message) => (logError('live asr', new Error(message)), say({ type: 'error', message: 'the recogniser had a problem' })),
+      // A failed recogniser is dropped at once (not left to the provider), so the console can switch to its own.
+      error: (message) => {
+        logError('live asr', new Error(message));
+        say({ type: 'error', message: 'the recogniser had a problem' });
+        if (ws.readyState === 1) ws.close(1011, 'recogniser failed');
+      },
       closed: () => ws.readyState === 1 && ws.close(1000, 'done'),
     }, 'ar');
   } catch (e) {
@@ -360,14 +365,17 @@ function liveAsr(ws, code, key) {
     if (!consoleAllowed(code, key) || Date.now() - opened > ASR_MAX_MS) ws.close(4410, 'broadcast over');
   }, 30_000);
   const opened = Date.now();
+  // Audio seconds streamed, for the log: the free tier is counted in hours a month.
+  let bytes = 0;
   ws.on('message', (data, isBinary) => {
-    if (isBinary) return stream.send(data);
+    if (isBinary) return (bytes += data.length), stream.send(data);
     if (String(data).includes('"end"')) stream.end();
   });
   ws.on('close', () => {
     clearInterval(check);
     if (asrStreams.get(code) === ws) asrStreams.delete(code);
     stream.close();
+    console.log(JSON.stringify({ t: new Date().toISOString(), level: 'info', msg: 'live asr', provider: liveAsrProvider(), code, audioSeconds: Math.round(bytes / 32000) }));
   });
 }
 

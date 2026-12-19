@@ -908,6 +908,50 @@ describe('live recognition on the server (console only)', () => {
     assert.equal((await late.next((m) => m.type === '__closed')).code, 4403);
   });
 
+  test('Speechmatics: the start settings, words back, and a provider failure reaches the console', async () => {
+    // A stand-in Speechmatics: checks the key and the start message, then answers like the real one.
+    const { WebSocketServer } = await import('ws');
+    const fake = new WebSocketServer({ port: 0 });
+    const seen = [];
+    let failNext = false;
+    fake.on('connection', (ws, req) => {
+      seen.push({ auth: req.headers.authorization });
+      ws.on('message', (raw, isBinary) => {
+        if (isBinary) return;
+        const m = JSON.parse(String(raw));
+        seen.at(-1).start = m.message === 'StartRecognition' ? m : seen.at(-1).start;
+        if (m.message !== 'StartRecognition') return;
+        if (failNext) return ws.send(JSON.stringify({ message: 'Error', type: 'quota_exceeded', reason: 'Free hours used up' }));
+        ws.send(JSON.stringify({ message: 'RecognitionStarted' }));
+        ws.send(JSON.stringify({ message: 'AddPartialTranscript', metadata: { transcript: 'الحمد' } }));
+        ws.send(JSON.stringify({ message: 'AddTranscript', metadata: { transcript: 'الحمد لله' } }));
+        ws.send(JSON.stringify({ message: 'EndOfUtterance' }));
+      });
+    });
+    const sm = await start({ SPEECHMATICS_API_KEY: 'test-key', SPEECHMATICS_URL: `ws://127.0.0.1:${fake.address().port}`, SPEECHMATICS_VOLUME: '3.4' });
+    try {
+      const c = api(sm.url);
+      const { code, key } = (await c('POST', '/api/live-sessions', { admin: true, body: { mosque: 'Test Masjid', languages: ['en'] } })).body;
+      const mic = await socket(`${sm.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+      assert.equal((await mic.next((m) => m.type === 'ready')).provider, 'speechmatics');
+      assert.equal((await mic.next((m) => m.type === 'final')).text, 'الحمد لله');
+      assert.equal(seen[0].auth, 'Bearer test-key', 'the key goes to Speechmatics only, as a header');
+      const cfg = seen[0].start.transcription_config;
+      assert.equal(cfg.language, 'ar');
+      assert.equal(cfg.audio_filtering_config.volume_threshold, 3.4);
+      mic.close();
+      // Speechmatics refuses (free hours used up): the console hears about it, so it can switch recognisers.
+      failNext = true;
+      const again = await socket(`${sm.ws}/asr/${code}?key=${encodeURIComponent(key)}`);
+      assert.equal((await again.next((m) => m.type === 'error')).type, 'error');
+      await again.next((m) => m.type === '__closed');
+      assert.ok(!again.messages.some((m) => m.type === 'ready'), 'never ready, so the console falls back');
+    } finally {
+      await sm.stop();
+      fake.close();
+    }
+  });
+
   test('without a live recogniser the capability is off and the socket says so', async () => {
     const plain = await start();
     try {

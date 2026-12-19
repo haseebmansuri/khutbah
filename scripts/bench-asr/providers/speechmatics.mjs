@@ -7,6 +7,8 @@ import { key, paceAudio, pcm16, recorder, redact, timed } from './common.mjs';
 const URL_RT = process.env.SPEECHMATICS_URL ?? 'wss://eu.rt.speechmatics.com/v2';
 const MODEL = process.env.SPEECHMATICS_MODEL ?? 'enhanced';
 const EOU = Number(process.env.SPEECHMATICS_EOU ?? 0.8);
+// SPEECHMATICS_VOLUME=3.4 drops quiet audio (people talking further away than the loudspeaker); the run is saved as speechmatics-filter.
+const VOLUME = process.env.SPEECHMATICS_VOLUME ? Number(process.env.SPEECHMATICS_VOLUME) : null;
 
 export async function speechmatics(file, lang) {
   const apiKey = key('SPEECHMATICS_API_KEY');
@@ -23,9 +25,9 @@ export async function speechmatics(file, lang) {
   const start = {
     message: 'StartRecognition',
     audio_format: { type: 'raw', encoding: 'pcm_s16le', sample_rate: 16000 },
-    transcription_config: { language: lang, model: MODEL, enable_partials: true, max_delay: 2, conversation_config: { end_of_utterance_silence_trigger: EOU } },
+    transcription_config: { language: lang, model: MODEL, enable_partials: true, max_delay: 2, conversation_config: { end_of_utterance_silence_trigger: EOU }, ...(VOLUME !== null ? { audio_filtering_config: { volume_threshold: VOLUME } } : {}) },
   };
-  const rec = recorder('speechmatics', file, { model: MODEL, url: URL_RT, config: start, tokenFetchMs: tok.ms });
+  const rec = recorder(VOLUME !== null ? 'speechmatics-filter' : 'speechmatics', file, { model: MODEL, url: URL_RT, config: start, tokenFetchMs: tok.ms });
   const opened = await timed(
     () =>
       new Promise((res, rej) => {

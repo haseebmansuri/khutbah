@@ -73,6 +73,7 @@ export default function Console() {
   const [viewers, setViewers] = useState(0);
   const [mic, setMic] = useState<Mic>('off');
   const [micError, setMicError] = useState('');
+  const [micNote, setMicNote] = useState('');
   const [onHold, setOnHold] = useState(false);
   // How it ended: this console's End (waiting for the server to confirm, then confirmed), or the server.
   const [ending, setEnding] = useState<'sending' | 'done' | 'by-server' | null>(null);
@@ -227,6 +228,7 @@ export default function Console() {
   const startMic = () => {
     stopMic.current?.();
     setMicError('');
+    setMicNote('');
     setMic('listening');
     // With the server's live recogniser its words are already the best: no half-minute pieces on top.
     const run: Run = { accurate: asrReady && accurate && !serverAsr, draft: [], partial: '' };
@@ -278,6 +280,10 @@ export default function Console() {
         },
         ended: () => setMic((m) => (m === 'error' ? m : 'off')),
         status: (s) => setMic(s === 'reconnecting' ? 'reconnecting' : 'listening'),
+        issue: (why) => {
+          if (why === 'using-device') setMicNote('The khutbah server’s recogniser isn’t answering, so this device’s own recogniser is writing the words. The server is tried again every minute.');
+          else if (why === 'using-server') setMicNote('');
+        },
       },
       'ar',
     );
@@ -494,6 +500,7 @@ export default function Console() {
           </Text>
         ) : null}
         {micError ? <Text style={{ color: t.live, lineHeight: 20 }}>{micError}</Text> : null}
+        {micNote && !micError ? <Text style={{ color: t.faint, fontSize: 13, lineHeight: 19 }}>{micNote}</Text> : null}
         {mic === 'error' && !onHold && <Button label="Restart microphone" icon="repeat" kind="secondary" onPress={startMic} />}
         <Text style={{ color: t.faint, fontSize: 12, lineHeight: 18 }}>Uses this computer’s default microphone; choose it in the computer’s sound settings. Best: a cable from the mosque’s sound mixer.</Text>
         <View style={styles.row}>

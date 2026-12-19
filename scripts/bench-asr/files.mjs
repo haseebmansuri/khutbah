@@ -22,4 +22,5 @@ export const HERE = new URL('.', import.meta.url).pathname.replace(/^\/([A-Za-z]
 export const AUDIO = join(HERE, 'audio');
 export const OUT = join(HERE, 'out');
 
-export const pick = (args) => (args.length ? [...FILES, ...MASJID_FILES].filter((f) => args.includes(f.id)) : FILES);
+// Known ids, plus any made recording (noise-bench's n-* files) named on the command line.
+export const pick = (args) => (args.length ? args.map((id) => [...FILES, ...MASJID_FILES].find((f) => f.id === id) ?? { id, note: 'made recording' }) : FILES);

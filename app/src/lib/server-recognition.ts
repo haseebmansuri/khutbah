@@ -23,6 +23,8 @@ export class ServerRecognition {
   private finals: string[] = [];
   private partial = '';
   private ended = false;
+  private ready = false;
+  private failed = false;
   private endTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -42,18 +44,26 @@ export class ServerRecognition {
       } catch {
         return;
       }
-      if (m.type === 'partial') this.partial = String(m.text ?? '');
+      if (m.type === 'ready') this.ready = true;
+      else if (m.type === 'partial') this.partial = String(m.text ?? '');
       else if (m.type === 'final' && m.text) {
         this.finals.push(String(m.text));
         this.partial = '';
-      } else if (m.type === 'error') return this.onerror?.({ error: 'network', message: m.message });
-      else return;
+      } else if (m.type === 'error') {
+        // The recognition service failed (its free hours used up, an outage): the device's own takes over.
+        this.failed = true;
+        return this.onerror?.({ error: 'server-unavailable', message: m.message });
+      }
+      if (m.type === 'ready') return;
       this.emit();
     };
     ws.onerror = () => this.onerror?.({ error: 'network' });
     ws.onclose = (e) => {
-      // Wrong code or key, or no recogniser on the server: the listener must not retry forever.
-      if (e.code === 4403 || e.code === 4503 || e.code === 4410) this.onerror?.({ error: 'service-not-allowed', message: e.reason });
+      // The broadcast is over (or ran for hours) or the key is wrong: listening stops, with a message.
+      if (e.code === 4403 || e.code === 4410) this.onerror?.({ error: 'server-ended', message: e.reason });
+      // No recogniser on the server, or it never got going: the device's own recogniser takes over.
+      // (A drop after it was running is a network blip: the listener starts a new stream at once.)
+      else if (!this.failed && !this.ready && e.code !== 4409) this.onerror?.({ error: 'server-unavailable', message: e.reason });
       this.finish();
     };
     this.stopMic = openMic16k(

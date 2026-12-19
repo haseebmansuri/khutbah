@@ -127,6 +127,13 @@ function soniox(h, lang) {
 }
 
 // ---- Speechmatics: AddTranscript pieces until EndOfUtterance ------------------------------------
+/**
+ * Speechmatics volume filter (0–100) unless SPEECHMATICS_VOLUME says otherwise. Crowd test, 19 Dec 2026
+ * (scripts/bench-asr/noise-bench.mjs, 3 Friday khutbah clips): words right 84→92% next to the loudspeaker
+ * with hall noise, 80→96% mid-hall, 73→92% with people talking near the phone, 97→97% clean; on both
+ * real masjid recordings it kept every word (323 and 134).
+ */
+const SPEECHMATICS_VOLUME = 3.4;
 function speechmatics(h, lang) {
   let finals = '';
   let seq = 0;
@@ -134,6 +141,7 @@ function speechmatics(h, lang) {
     if (finals.trim()) h.final(finals.trim());
     finals = '';
   };
+  const volume = Number(env('SPEECHMATICS_VOLUME') || SPEECHMATICS_VOLUME);
   const start = {
     message: 'StartRecognition',
     audio_format: { type: 'raw', encoding: 'pcm_s16le', sample_rate: 16000 },
@@ -143,6 +151,9 @@ function speechmatics(h, lang) {
       enable_partials: true,
       max_delay: 2,
       conversation_config: { end_of_utterance_silence_trigger: Number(env('SPEECHMATICS_EOU') || 0.8) },
+      // Quiet audio (people murmuring further away than the loudspeaker, between the two khutbahs) is
+      // dropped rather than written down. 0 turns it off. See scripts/bench-asr/noise-bench.mjs.
+      ...(volume > 0 ? { audio_filtering_config: { volume_threshold: volume } } : {}),
     },
   };
   const s = socket(env('SPEECHMATICS_URL') || 'wss://eu2.rt.speechmatics.com/v2', { headers: { authorization: `Bearer ${env('SPEECHMATICS_API_KEY')}` } }, h, {

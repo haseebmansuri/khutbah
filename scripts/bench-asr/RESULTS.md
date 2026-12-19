@@ -1,5 +1,25 @@
 # Results
 
+## Live words on the server in a crowd (19 Dec 2026)
+
+`noise-bench.mjs`: the three Friday khutbah reference clips (juma start, middle and end, about 100 s each) with noise mixed in, streamed in real time. The score is the share of reference words right (draft references; hamza, ta marbuta and alif maqsura spellings count as the same word). "Hall" noise is fans, air conditioning and a far, muffled murmur. "Talking" is 7 people speaking out loud near the phone. Phone = Chrome's recogniser, as on a phone.
+
+| Where the phone is | Phone | Speechmatics | **Speechmatics + volume filter 3.4 (shipped)** |
+|---|---|---|---|
+| Clean recording | 88% | 97% | **97%** |
+| Next to the loudspeaker, hall noise 15 dB below | 60% | 84% | **92%** |
+| Middle of the hall, noise 5 dB below | 53% | 80% | **96%** |
+| Back of the hall, noise as loud as the imam, strong echo | 7% | 68% | 69% |
+| People talking near the phone, 15 dB below | 59% | 77% | **91%** |
+| People talking near the phone, 5 dB below | 42% | 73% | **92%** |
+| People talking as loud as the imam | 3% | 52% | 50% |
+
+- Without the filter, Speechmatics writes down quiet background speech, mostly in the imam's pauses (the sitting between the two khutbahs: 52 extra words of faint takbir). The filter (`audio_filtering_config.volume_threshold`) drops it.
+- On the real masjid loudspeaker recordings the filter kept every word: masjid2 323 words with and without it, masjid1 134 and 131. The phone recogniser caught 156 and 18.
+- Through the app end to end (`chrome/server-asr-check.mjs`, console on an Android phone, listener phone): masjid2 gave 341 words in 252 s with Al-Baqarah 2:2–5 shown in the exact text; the "people talking, 5 dB" clip gave 94% of words right.
+- If the server's recogniser fails (wrong key, free hours used up), the console switches to the device's own recogniser by itself, says so, and tries the server again every minute (`EXPECT=fallback`).
+- Free tier: 8 hours a month, 2 streams at once. This whole test used about 75 minutes.
+
 ## Accurate words on the imam's console (6 Dec 2026)
 
 Cohere Transcribe Arabic, official weights made int8 with PyTorch (`app/asr/cohere_server.py`), fed the way the console feeds it: pieces cut at the imam's pauses (`console_pieces.py`, same rule as `app/src/lib/accurate.ts`). The score is the word difference from the full model (bf16, whole file on Kaggle), not a true error rate.

@@ -28,6 +28,8 @@ const SECRET = [
   /eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g,
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
   /\b[A-Za-z0-9+/_-]{40,}={0,2}/g, /([?&](?:sk|token|key)=)[^\s&]+/g,
+  // Shorter API keys (Speechmatics: 32 letters and digits): 20+ characters mixing capitals, small letters and digits.
+  /\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[A-Z])(?=[A-Za-z0-9]*[a-z])[A-Za-z0-9]{20,}\b/g,
 ];
 const redact = (s) => {
   for (const re of SECRET) s = s.replace(re, (m, keep) => (typeof keep === 'string' ? keep : '') + '[secret removed]');

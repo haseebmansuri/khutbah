@@ -12,6 +12,9 @@ import { HERE, OUT } from '../files.mjs';
 const BASE = (process.argv[2] ?? 'http://localhost:8081').replace(/\/$/, '');
 const TOKEN = process.env.ADMIN_TOKEN || (readFileSync(new URL('../../../app/.env', import.meta.url), 'utf8').match(/^ADMIN_TOKEN=(.*)$/m)?.[1] ?? '').trim();
 const AUDIO = process.env.AUDIO ?? '';
+// EXPECT=fallback: the server's recogniser is broken on purpose (a wrong key), so the console must switch
+// to the device's own recogniser by itself, say so, and listeners must still get the words (needs AUDIO).
+const FALLBACK = process.env.EXPECT === 'fallback';
 const SECONDS = Number(process.env.SECONDS ?? (AUDIO ? 0 : 14));
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A156E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
@@ -38,8 +41,8 @@ async function open({ userAgent, token = false, audio = '' } = {}) {
     await ctx.addInitScript((src) => {
       // The microphone is the recording, played once in real time from the first getUserMedia call.
       let stream = null;
-      navigator.mediaDevices.getUserMedia = async () => {
-        if (stream) return stream.clone();
+      const recording = async () => {
+        if (stream) return stream;
         const ac = new AudioContext();
         const buf = await ac.decodeAudioData(await (await fetch(src)).arrayBuffer());
         const node = ac.createBufferSource();
@@ -52,6 +55,15 @@ async function open({ userAgent, token = false, audio = '' } = {}) {
         stream = dest.stream;
         return stream;
       };
+      // Every user gets its own copy, so one stopping its microphone doesn't silence the next.
+      navigator.mediaDevices.getUserMedia = async () => (await recording()).clone();
+      // The browser's own recogniser (after a fallback to it) hears the recording too, as in e2e-listen.
+      for (const R of [window.SpeechRecognition, window.webkitSpeechRecognition].filter(Boolean)) {
+        const orig = R.prototype.start;
+        R.prototype.start = function () {
+          return orig.call(this, stream ? stream.clone().getAudioTracks()[0] : undefined);
+        };
+      }
     }, `${new URL(BASE).origin}/__test-audio/${audio}.wav`);
   }
   const page = await ctx.newPage();
@@ -93,6 +105,7 @@ while (Date.now() < until) {
   console.log(`  ${s}s: listener phone shows ${words} Arabic words`);
 }
 const consoleText = await text(imam.page);
+if (FALLBACK) ok(/device’s own recogniser is writing the words/.test(consoleText), 'console: says the device’s recogniser took over');
 ok(!/Restart microphone|couldn’t|could not/i.test(consoleText), 'console: microphone kept running', consoleText.match(/.*(Restart microphone|could(n’t| not)).*/i)?.[0] ?? '');
 await imam.page.getByRole('button', { name: 'End khutbah' }).click();
 await imam.page.getByText(/sentences arrived|Sending the last sentences/).waitFor({ timeout: 60_000 }).catch(() => {});
@@ -103,7 +116,8 @@ if (AUDIO) {
   const file = join(OUT, `server-asr.${AUDIO}.json`);
   writeFileSync(file, JSON.stringify({ base: BASE, audio: AUDIO, seconds: duration, at: new Date().toISOString(), arabic }, null, 1));
   console.log(`saved what the phone showed: ${file}`);
-  ok(arabic.split(' ').length > duration * 0.5, 'listener phone: words for the whole recording', `${arabic.split(' ').length} words in ${Math.round(duration)} s`);
+  const played = Math.min(duration, SECONDS || duration);
+  ok(arabic.split(' ').length > played * 0.5, 'listener phone: words all the way through', `${arabic.split(' ').length} words in ${Math.round(played)} s`);
 } else {
   ok(/كلمة1\b[\s\S]*كلمة5\b/.test(shown), 'listener phone: the server’s words arrive, in order', arabic.slice(0, 80));
   ok(/كلمة1[0-9]/.test(shown), 'listener phone: words keep coming without stopping', arabic.slice(-40));

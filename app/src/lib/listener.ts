@@ -48,6 +48,10 @@ const MAX_SENTENCE_WORDS = 45;
 const QUICK_FAIL_MS = 2000;
 /** Starts that throw this many times in a row (about a minute of retries) end listening with a message. */
 const MAX_START_FAILS = 25;
+/** After the server's recogniser failed, the device's own writes the words; the server is tried again after this long, at a pause. */
+const SERVER_RETRY_MS = 60_000;
+/** The server's stream sent words, then nothing for this long: it hung, so a new one is opened (a quiet sitting between the khutbahs costs one reconnect). */
+const SERVER_STALL_MS = 45_000;
 
 type Alt = { transcript: string };
 type Recognition = {
@@ -78,7 +82,11 @@ export function useServerRecognition(session: { code: string; key: string } | nu
 }
 
 function recognitionCtor(): RecognitionCtor | null {
-  if (serverCtor) return serverCtor;
+  return serverCtor ?? deviceRecognitionCtor();
+}
+
+/** The device's own recogniser (the browser's, or the phone app's), or null when it has none. */
+function deviceRecognitionCtor(): RecognitionCtor | null {
   if (Platform.OS !== 'web') {
     try {
       // The phone's own speech recogniser, with the same shape as the browser's.
@@ -124,6 +132,7 @@ export const FRAME_BLOCKED =
 const MIC_ERRORS: Record<string, string> = {
   'not-allowed': 'Microphone access was blocked. Tap the lock or settings icon next to the address, allow the microphone, and start again.',
   'service-not-allowed': 'This browser can’t run speech recognition here. Open the app in Chrome or Edge.',
+  'server-ended': 'The khutbah server stopped listening: this broadcast has ended, or it ran for three hours. Start again to carry on.',
   'audio-capture': 'No microphone was found, or another app is using it.',
   network: 'Speech recognition needs an internet connection.',
   'language-not-supported': 'This browser can’t recognise the language you picked. Try Chrome, or another language for the imam.',
@@ -206,7 +215,7 @@ function audioContext(): AudioContext | null {
 }
 
 /** Errors that no retry can fix: the listener has to act (permission, no microphone, unsupported language). */
-const FATAL_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported', 'bad-grammar']);
+const FATAL_ERRORS = new Set(['not-allowed', 'service-not-allowed', 'server-ended', 'audio-capture', 'language-not-supported', 'bad-grammar']);
 
 /**
  * Listens through the microphone until stopped, in one continuous recogniser
@@ -241,6 +250,9 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
   let lastResultAt = 0;
   let gotWords = false;
   let quickFails = 0;
+  // The server's recogniser failed: until this time the device's own is used (see SERVER_RETRY_MS).
+  let deviceUntil = 0;
+  let onServer = false;
   // Loudness over the last 6 seconds (desktop only), to tell a stalled recogniser from a quiet hall.
   const loud: boolean[] = [];
   const level = h.level
@@ -360,7 +372,12 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
         /* already ended */
       }
     }
-    const r = new Ctor();
+    // The server's recogniser when there is one and it hasn't just failed; otherwise the device's own.
+    const device = deviceRecognitionCtor();
+    const useServer = !!serverCtor && (Date.now() >= deviceUntil || !device);
+    if (serverCtor && useServer !== onServer) h.issue?.(useServer ? 'using-server' : 'using-device');
+    onServer = useServer;
+    const r = new (useServer ? serverCtor! : (device ?? Ctor))();
     rec = r;
     finals = [];
     raw = [];
@@ -415,6 +432,11 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
       h.issue?.(e.error);
       // Silence is normal during a khutbah; a dropped connection is retried in onend.
       if (e.error === 'no-speech' || e.error === 'aborted') return;
+      // The server's recogniser is unavailable: the device's own takes over when this one ends (onend).
+      if (e.error === 'server-unavailable') {
+        if (deviceRecognitionCtor()) deviceUntil = Date.now() + SERVER_RETRY_MS;
+        return h.status?.('reconnecting');
+      }
       // In the background the browser may refuse the microphone: that is not the listener's doing.
       if (pageHidden()) {
         hiddenStop = true;
@@ -449,15 +471,25 @@ export function listenWithMic(h: ListenHandlers, speaker: SpeakerLanguage = 'ar'
     // A recogniser already being restarted is left to end (abort can take a moment).
     if (!wanted || !r || r === stalled || retryTimer || offVisible || pageHidden()) return;
     const quiet = Date.now() - lastResultAt;
-    // Desktop: the meter hears speech (at least 2.5 s of the last 6 s), yet no words for STALL_MS.
-    // Without a working meter (it failed to start), the phone rule below applies.
-    if (meter?.measuring && level) {
+    if (serverCtor && !onServer && deviceUntil && Date.now() >= deviceUntil && quiet > 1500) {
+      // On the device's recogniser after a server failure: try the server again, at a pause.
+      deviceUntil = 0;
+      stalled = r;
+      restart(r, 'server-retry');
+    } else if (onServer) {
+      // The server's stream doesn't stop at pauses; only a long silence after words means it hung.
+      if (gotWords && quiet > SERVER_STALL_MS) {
+        stalled = r;
+        restart(r, 'stall');
+      }
+    } else if (meter?.measuring && level) {
+      // Desktop: the meter hears speech (at least 2.5 s of the last 6 s), yet no words for STALL_MS.
+      // Without a working meter (it failed to start), the phone rule below applies.
       if (quiet > STALL_MS && loud.filter(Boolean).length >= 25) {
         stalled = r;
         restart(r, 'stall');
       }
-    } else if (gotWords && quiet > PHONE_STALL_MS && !serverCtor) {
-      // (The server's recogniser streams without stopping: a quiet minute between the khutbahs is not a stall.)
+    } else if (gotWords && quiet > PHONE_STALL_MS) {
       stalled = r;
       restart(r, 'stall');
     }
