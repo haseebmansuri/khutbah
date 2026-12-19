@@ -15,6 +15,20 @@ const AUDIO = process.env.AUDIO ?? '';
 // EXPECT=fallback: the server's recogniser is broken on purpose (a wrong key), so the console must switch
 // to the device's own recogniser by itself, say so, and listeners must still get the words (needs AUDIO).
 const FALLBACK = process.env.EXPECT === 'fallback';
+// SCRIPT=juma: paste the prepared text (Whisper's transcript of that recording, as in script-check) so the
+// console follows it with the server's recogniser; listeners must get the prepared sentences word for word.
+const SCRIPT_ID = process.env.SCRIPT ?? '';
+function sentencesOf(file) {
+  const out = [];
+  let cur = [];
+  for (const s of JSON.parse(readFileSync(join(OUT, `whisper.${file}.json`), 'utf8')).segments) {
+    cur.push(s.text.trim());
+    if (cur.join(' ').split(/\s+/).length >= 13) (out.push(cur.join(' ') + '.'), (cur = []));
+  }
+  if (cur.length) out.push(cur.join(' ') + '.');
+  return out;
+}
+const PREPARED = SCRIPT_ID ? sentencesOf(SCRIPT_ID) : [];
 const SECONDS = Number(process.env.SECONDS ?? (AUDIO ? 0 : 14));
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A156E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
@@ -85,6 +99,7 @@ const nameField = imam.page.getByLabel('Masjid name');
 if (await nameField.count()) await nameField.fill('Server Recogniser Test Masjid');
 const clear = imam.page.getByText('Clear the text');
 if (await clear.count()) await clear.click();
+if (PREPARED.length) await imam.page.getByLabel(/Prepared khutbah text/).fill(PREPARED.join('\n\n'));
 
 // The listener joins first, so nothing is missed.
 const phone = await open();
@@ -112,6 +127,16 @@ await imam.page.getByText(/sentences arrived|Sending the last sentences/).waitFo
 await phone.page.waitForTimeout(4000);
 const shown = await text(phone.page);
 const arabic = (shown.match(/[؀-ۿ][؀-ۿ\s،.؟]*/g) ?? []).join(' ').replace(/\s+/g, ' ').trim();
+// Every sentence is translated for listeners (English is the listener's language here).
+const english = (shown.match(/\b[A-Za-z]{3,}\b/g) ?? []).length;
+ok(english > 20, 'listener phone: translations arrive', `${english} English words`);
+if (PREPARED.length) {
+  const strip = (t) => t.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED.،؟!]/g, '').replace(/\s+/g, ' ').trim();
+  const page = strip(shown);
+  const reached = PREPARED.filter((p) => page.includes(strip(p)));
+  const upTo = Math.round(PREPARED.length * Math.min(1, (SECONDS || duration) / duration));
+  ok(reached.length >= upTo * 0.6, 'listener phone: prepared sentences word for word', `${reached.length} of the ${upTo} reached`);
+}
 if (AUDIO) {
   const file = join(OUT, `server-asr.${AUDIO}.json`);
   writeFileSync(file, JSON.stringify({ base: BASE, audio: AUDIO, seconds: duration, at: new Date().toISOString(), arabic }, null, 1));

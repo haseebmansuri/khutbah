@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 19 Dec 2026, 20:05 IST)
+## Where we are now (updated 19 Dec 2026, 20:45 IST)
 
 **Live now**
 
@@ -24,6 +24,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.
 - 19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.
 - 19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.
 - 19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.
@@ -41,6 +42,7 @@ commits it produced.
 
 **Waiting for you**
 
+- Before Friday: a 2-minute rehearsal on your own phone as the console (open /console, Start, play a khutbah video near it; a second phone joins at /join), because a real iPhone microphone can't be tested from this computer.
 - Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.
 - The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
@@ -207,7 +209,9 @@ commits it produced.
 | [145](#p145) | 2026-12-19 19:19 | push | push | 1 |
 | [146](#p146) | 2026-12-19 19:29 | why this ? | Why is this needed? |  |
 | [147](#p147) | 2026-12-19 19:30 | give me link and steps | Give me the link and steps |  |
-| [148](#p148) | 2026-12-19 19:32 | do it by yourself | Do it yourself |  |
+| [148](#p148) | 2026-12-19 19:32 | do it by yourself | Do it yourself | 1 |
+| [149](#p149) | 2026-12-19 20:05 | push | push |  |
+| [150](#p150) | 2026-12-19 20:09 | test everything so i jsut need to start in a phone and everything work… | Test everything: is starting on one phone enough? |  |
 
 ## Saturday, 28 November 2026
 
@@ -2342,4 +2346,32 @@ commits it produced.
 **Before:** Live server without a recogniser key; the console used the phone's own recogniser.
 
 **Now:** Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails.
+
+**Commits:**
+
+- `cd6464f` 2026-12-19 20:02: Prompt log: Speechmatics live on Railway (2 files, +67 −5)
+  - `PROMPT_LOG.md` +46 −3
+  - `scripts/prompt-log/notes.json` +21 −2
+
+<a id="p149"></a>
+### 149. 2026-12-19 20:05 IST
+
+> push
+
+**What it did:** Pushed the prompt log commit cd6464f (no app change).
+
+**Before:** -
+
+**Now:** -
+
+<a id="p150"></a>
+### 150. 2026-12-19 20:09 IST
+
+> test everything  so i jsut need to start in a phone and everything works fine ?
+
+**What it did:** Full live test on khutbah-green.vercel.app with the real Speechmatics recogniser. (1) Whole Friday khutbah (6.5 min) from a phone console with the prepared text pasted: 594 words, 36 of 39 prepared sentences shown word for word, 869 English words of translation, clean end, 0 errors. (2) Crowd clip (people talking near the phone): 81 words where the imam said 86, background talk filtered out, verse 68:4 exact, translations, notes saved at the end. (3) 50 phones at once on the live server during a live stream: Arabic 1000/1000 in 0.3 s, translations in 4 languages 1000/1000 within 2.2 s, 0 dropped. (4) A friend joining by code at /join on an iPhone-sized screen mid-khutbah: live Arabic plus English, 0 errors. server-asr-check gained SCRIPT= (prepared text) and a translation check. Not testable here: a real iPhone Safari microphone as the console.
+
+**Before:** Live recognition tested once (masjid recording).
+
+**Now:** Everything passes live; one real-phone rehearsal at home recommended before Friday.
 

@@ -1,6 +1,6 @@
 {
  "_status": {
-  "updated": "19 Dec 2026, 20:05 IST",
+  "updated": "19 Dec 2026, 20:45 IST",
   "live": [
    "Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.",
    "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
@@ -10,6 +10,7 @@
    "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
   ],
   "last": [
+   "19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.",
    "19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.",
    "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
    "19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.",
@@ -26,6 +27,7 @@
    "14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10."
   ],
   "waiting": [
+   "Before Friday: a 2-minute rehearsal on your own phone as the console (open /console, Start, play a khutbah video near it; a second phone joins at /join), because a real iPhone microphone can't be tested from this computer.",
    "Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.",
    "The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.",
    "Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).",
@@ -756,5 +758,17 @@
   "did": "Installed the Railway command-line tool; the user approved its sign-in once in the browser. Linked project spectacular-insight / khutbah-server and set SPEECHMATICS_API_KEY from app/.env (never printed); Railway redeployed by itself in under a minute and /api/capabilities shows asrStream true. Copied the current ADMIN_TOKEN from Railway into app/.env (not printed). Live end-to-end test on khutbah-green.vercel.app: console on an Android phone streamed the masjid2 loudspeaker recording, listener phone got 343 words in 252 s with Al-Baqarah 2:2-5 in the exact text; all checks passed.",
   "before": "Live server without a recogniser key; the console used the phone's own recogniser.",
   "now": "Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails."
+ },
+ "2026-12-19T14:35:21": {
+  "short": "push",
+  "did": "Pushed the prompt log commit cd6464f (no app change).",
+  "before": "-",
+  "now": "-"
+ },
+ "2026-12-19T14:39:38": {
+  "short": "Test everything: is starting on one phone enough?",
+  "did": "Full live test on khutbah-green.vercel.app with the real Speechmatics recogniser. (1) Whole Friday khutbah (6.5 min) from a phone console with the prepared text pasted: 594 words, 36 of 39 prepared sentences shown word for word, 869 English words of translation, clean end, 0 errors. (2) Crowd clip (people talking near the phone): 81 words where the imam said 86, background talk filtered out, verse 68:4 exact, translations, notes saved at the end. (3) 50 phones at once on the live server during a live stream: Arabic 1000/1000 in 0.3 s, translations in 4 languages 1000/1000 within 2.2 s, 0 dropped. (4) A friend joining by code at /join on an iPhone-sized screen mid-khutbah: live Arabic plus English, 0 errors. server-asr-check gained SCRIPT= (prepared text) and a translation check. Not testable here: a real iPhone Safari microphone as the console.",
+  "before": "Live recognition tested once (masjid recording).",
+  "now": "Everything passes live; one real-phone rehearsal at home recommended before Friday."
  }
 }
