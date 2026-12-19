@@ -11,10 +11,11 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 19 Dec 2026, 19:30 IST)
+## Where we are now (updated 19 Dec 2026, 20:05 IST)
 
 **Live now**
 
+- Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.
 - Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.
 - Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.
 - Prepared-text mode: paste the khutbah in the console and listeners get its exact sentences as the imam reaches them.
@@ -23,6 +24,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.
 - 19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.
 - 19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.
 - 18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.
@@ -39,7 +41,6 @@ commits it produced.
 
 **Waiting for you**
 
-- Go live with Speechmatics: say "push", then in Railway → khutbah-server → Variables add SPEECHMATICS_API_KEY (the same key, typed there yourself) and let it redeploy. Free tier: 8 hours a month.
 - Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.
 - The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
@@ -203,7 +204,10 @@ commits it produced.
 | [142](#p142) | 2026-12-18 18:00 | hear and work fast and accurate and give and translation every word ev… | Hear fast and accurately, translate every word, work on everything now | 3 |
 | [143](#p143) | 2026-12-18 19:16 | do you testing on like mike in crowd | Did you test with a microphone in a crowd? |  |
 | [144](#p144) | 2026-12-19 17:33 | [secret removed] | Gave a Speechmatics key (hidden here) | 2 |
-| [145](#p145) | 2026-12-19 19:19 | push | push |  |
+| [145](#p145) | 2026-12-19 19:19 | push | push | 1 |
+| [146](#p146) | 2026-12-19 19:29 | why this ? | Why is this needed? |  |
+| [147](#p147) | 2026-12-19 19:30 | give me link and steps | Give me the link and steps |  |
+| [148](#p148) | 2026-12-19 19:32 | do it by yourself | Do it yourself |  |
 
 ## Saturday, 28 November 2026
 
@@ -2299,4 +2303,43 @@ commits it produced.
 **Before:** Crowd-tested server recognition and fallback only on this computer.
 
 **Now:** Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables.
+
+**Commits:**
+
+- `727632c` 2026-12-19 19:23: Prompt log: pushed server recognition (2 files, +26 −3)
+  - `PROMPT_LOG.md` +18 −2
+  - `scripts/prompt-log/notes.json` +8 −1
+
+<a id="p146"></a>
+### 146. 2026-12-19 19:29 IST
+
+> why this ?
+
+**What it did:** Explained: the listening runs on the Railway server, which needs the Speechmatics key; the key on this computer is only for tests; the admin token was only for live console tests.
+
+**Before:** -
+
+**Now:** -
+
+<a id="p147"></a>
+### 147. 2026-12-19 19:30 IST
+
+> give me link and steps
+
+**What it did:** Gave the Railway dashboard link and step-by-step instructions for adding SPEECHMATICS_API_KEY in Variables.
+
+**Before:** -
+
+**Now:** -
+
+<a id="p148"></a>
+### 148. 2026-12-19 19:32 IST
+
+> do it by yourself
+
+**What it did:** Installed the Railway command-line tool; the user approved its sign-in once in the browser. Linked project spectacular-insight / khutbah-server and set SPEECHMATICS_API_KEY from app/.env (never printed); Railway redeployed by itself in under a minute and /api/capabilities shows asrStream true. Copied the current ADMIN_TOKEN from Railway into app/.env (not printed). Live end-to-end test on khutbah-green.vercel.app: console on an Android phone streamed the masjid2 loudspeaker recording, listener phone got 343 words in 252 s with Al-Baqarah 2:2-5 in the exact text; all checks passed.
+
+**Before:** Live server without a recogniser key; the console used the phone's own recogniser.
+
+**Now:** Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails.
 

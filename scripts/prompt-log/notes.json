@@ -1,7 +1,8 @@
 {
  "_status": {
-  "updated": "19 Dec 2026, 19:30 IST",
+  "updated": "19 Dec 2026, 20:05 IST",
   "live": [
+   "Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.",
    "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
    "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
    "Prepared-text mode: paste the khutbah in the console and listeners get its exact sentences as the imam reaches them.",
@@ -9,6 +10,7 @@
    "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
   ],
   "last": [
+   "19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.",
    "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
    "19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.",
    "18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.",
@@ -24,7 +26,6 @@
    "14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10."
   ],
   "waiting": [
-   "Go live with Speechmatics: say \"push\", then in Railway → khutbah-server → Variables add SPEECHMATICS_API_KEY (the same key, typed there yourself) and let it redeploy. Free tier: 8 hours a month.",
    "Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.",
    "The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.",
    "Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).",
@@ -737,5 +738,23 @@
   "did": "Pushed a1c737b and 971932c to GitHub. Railway rebuilt the server by itself (about 1 minute) and Vercel the web app (about 2 minutes); the live app contains the fallback code and the live server answers /healthz on Postgres. Live recognition stays off until SPEECHMATICS_API_KEY is added in Railway Variables. The live console test could not sign in: the admin token on this computer no longer matches Railway.",
   "before": "Crowd-tested server recognition and fallback only on this computer.",
   "now": "Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables."
+ },
+ "2026-12-19T13:59:52": {
+  "short": "Why is this needed?",
+  "did": "Explained: the listening runs on the Railway server, which needs the Speechmatics key; the key on this computer is only for tests; the admin token was only for live console tests.",
+  "before": "-",
+  "now": "-"
+ },
+ "2026-12-19T14:00:43": {
+  "short": "Give me the link and steps",
+  "did": "Gave the Railway dashboard link and step-by-step instructions for adding SPEECHMATICS_API_KEY in Variables.",
+  "before": "-",
+  "now": "-"
+ },
+ "2026-12-19T14:02:21": {
+  "short": "Do it yourself",
+  "did": "Installed the Railway command-line tool; the user approved its sign-in once in the browser. Linked project spectacular-insight / khutbah-server and set SPEECHMATICS_API_KEY from app/.env (never printed); Railway redeployed by itself in under a minute and /api/capabilities shows asrStream true. Copied the current ADMIN_TOKEN from Railway into app/.env (not printed). Live end-to-end test on khutbah-green.vercel.app: console on an Android phone streamed the masjid2 loudspeaker recording, listener phone got 343 words in 252 s with Al-Baqarah 2:2-5 in the exact text; all checks passed.",
+  "before": "Live server without a recogniser key; the console used the phone's own recogniser.",
+  "now": "Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails."
  }
 }
