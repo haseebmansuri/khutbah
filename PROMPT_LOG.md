@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 18 Dec 2026, 17:00 IST)
+## Where we are now (updated 19 Dec 2026, 18:45 IST)
 
 **Live now**
 
@@ -23,6 +23,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.
 - 18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.
 - 18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.
 - 18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.
@@ -37,7 +38,8 @@ commits it produced.
 
 **Waiting for you**
 
-- Free keys: sign up at speechmatics.com and deepgram.com, then add SPEECHMATICS_API_KEY=… and DEEPGRAM_API_KEY=… to C:/dev/khutbah-app/app/.env yourself (Notepad), never in chat.
+- Go live with Speechmatics: say "push", then in Railway → khutbah-server → Variables add SPEECHMATICS_API_KEY (the same key, typed there yourself) and let it redeploy. Free tier: 8 hours a month.
+- Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.
 - The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.
 - Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).
 - cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.
@@ -197,7 +199,9 @@ commits it produced.
 | [139](#p139) | 2026-12-18 12:07 | no everyphone litsen and work | Every phone listens and works (Listen mode) | 1 |
 | [140](#p140) | 2026-12-18 17:08 | check this | Screenshot from the masjid test (iPhone, Listen) |  |
 | [141](#p141) | 2026-12-18 17:55 | but the thing its not working properly i want to make it work properly… | Make it work properly and accurately: rethink and find the best fit |  |
-| [142](#p142) | 2026-12-18 18:00 | hear and work fast and accurate and give and translation every word ev… | Hear fast and accurately, translate every word, work on everything now | 2 |
+| [142](#p142) | 2026-12-18 18:00 | hear and work fast and accurate and give and translation every word ev… | Hear fast and accurately, translate every word, work on everything now | 3 |
+| [143](#p143) | 2026-12-18 19:16 | do you testing on like mike in crowd | Did you test with a microphone in a crowd? |  |
+| [144](#p144) | 2026-12-19 17:33 | [secret removed] | Gave a Speechmatics key (hidden here) | 1 |
 
 ## Saturday, 28 November 2026
 
@@ -2235,4 +2239,48 @@ commits it produced.
   - `app/src/lib/listener.ts` +19 −1
   - `app/src/lib/server-recognition.ts` +112 −0
   - `scripts/bench-asr/chrome/server-asr-check.mjs` +116 −0
+- `d566fd6` 2026-12-18 18:08: Prompt log: server recognition built (2 files, +87 −3)
+  - `PROMPT_LOG.md` +65 −2
+  - `scripts/prompt-log/notes.json` +22 −1
+
+<a id="p143"></a>
+### 143. 2026-12-18 19:16 IST
+
+> do you testing on like mike in crowd
+
+**What it did:** Answered honestly: the server recogniser had only been tested with a fake recogniser; the real masjid recordings had been tested with Cohere, and the Friday iPhone test was the only real crowd test. Planned a crowd test (masjid recordings plus crowd sounds at three distances) once a recogniser key was added.
+
+**Before:** No crowd test of the new server recognition.
+
+**Now:** Plan agreed; waiting for a key.
+
+## Saturday, 19 December 2026
+
+<a id="p144"></a>
+### 144. 2026-12-19 17:33 IST
+
+> [secret removed]
+
+**What it did:** Checked the key against Speechmatics (works) and saved it in app/.env on this computer only (git-ignored). Fixed the prompt log so 20+ character keys are hidden. Built noise-bench.mjs: 3 Friday khutbah clips with hall noise (fans, AC, murmur) or people talking, at 3 distances, against the phone recogniser and Speechmatics. Found Speechmatics writes quiet background speech in the imam's pauses; its volume filter (3.4) fixes that: words right 84->92% next to the loudspeaker, 80->96% mid-hall, 73->92% with people talking, 97% clean unchanged; the phone recogniser got 60%, 53%, 42%. On the real masjid recordings Speechmatics caught 323 and 131 words where the phone caught 156 and 18. Then, asked to work in a loop until production ready: added an automatic fallback (if the server recogniser fails the console switches to the device's own, says so, retries every minute), a hang watchdog, a clear "broadcast over" message, server closes failed streams and logs minutes used, a Speechmatics test against a stand-in server. End to end through the app: masjid2 341 words with Al-Baqarah 2:2-5 exact; people talking near the phone 94% words right; fallback test passed. Server tests 35/35, tsc clean, prepared-text checks 12/12. A forced stop damaged the local test database (laptop only); tests used an in-memory one.
+
+**Before:** Server recognition tested only with a fake recogniser; no fallback if it failed; background speech written as words.
+
+**Now:** Speechmatics measured and tuned; fallback built and tested. Committed a1c737b on this computer, not pushed: needs "push" and the key in Railway Variables.
+
+**Commits:**
+
+- `a1c737b` 2026-12-19 18:37: Server recognition: crowd-tested, volume filter, fallback to the device (13 files, +322 −21)
+  - `app/.env.example` +10 −0
+  - `app/server/asr-stream.mjs` +11 −0
+  - `app/server/index.mjs` +10 −2
+  - `app/server/test/api.test.mjs` +44 −0
+  - `app/src/app/console.tsx` +7 −0
+  - `app/src/lib/listener.ts` +40 −8
+  - `app/src/lib/server-recognition.ts` +15 −5
+  - `scripts/bench-asr/RESULTS.md` +20 −0
+  - `scripts/bench-asr/chrome/server-asr-check.mjs` +17 −3
+  - `scripts/bench-asr/files.mjs` +2 −1
+  - `scripts/bench-asr/noise-bench.mjs` +140 −0
+  - `scripts/bench-asr/providers/speechmatics.mjs` +4 −2
+  - … and 1 more files
 
