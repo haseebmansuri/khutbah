@@ -4,6 +4,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 // Span: plain text inside a paragraph, inheriting its font (the app's Text would reset it to the body font).
 import { Platform, Pressable, ScrollView, Share, StyleSheet, Text as Span, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HAS_SERVER } from '@/lib/config';
 
 import { Icon } from '@/components/icon';
 import { Panel } from '@/components/live-text';
@@ -829,6 +830,15 @@ export default function Listen() {
         <View style={[styles.hero, { backgroundColor: t.hero }]}>
           <Pattern color={t.gold} opacity={0.2} />
           <View style={[column, { alignItems: 'center', gap: 14, paddingHorizontal: 20 }]}>
+            {source === 'mic' && HAS_SERVER && (
+              <Pressable accessibilityRole="link" onPress={() => router.push('/console')} style={[styles.note, { backgroundColor: t.goldSoft, alignSelf: 'stretch', maxWidth: 460 }]}>
+                <Icon name="alert" size={18} color={t.gold} />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ color: t.text, lineHeight: 20 }}>This screen uses the phone’s own recogniser, which misses many words in a masjid. For the khutbah, start it on the console: the server hears it far more accurately, and friends join with its code.</Text>
+                  <Text style={{ color: t.accent, fontWeight: '700' }}>Start the khutbah on the console →</Text>
+                </View>
+              </Pressable>
+            )}
             <Pressable accessibilityRole="button" accessibilityLabel="Start listening" onPress={start} style={({ pressed }) => [styles.bigBtn, shadow, { backgroundColor: t.gold, transform: [{ scale: pressed ? 0.96 : 1 }] }]}>
               <Icon name={source === 'mic' ? 'mic' : 'play'} size={44} color="#1C1608" />
             </Pressable>

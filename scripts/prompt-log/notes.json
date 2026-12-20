@@ -781,5 +781,9 @@
   "2026-12-20T13:00:15": {
     "short": "Push the iPhone fix",
     "did": "Pushed the iPhone console fix (keeps listening after a call, Siri or a screen lock) and the prompt log to GitHub; Vercel and Railway rebuild the live site from it."
+  },
+  "2026-12-20T13:48:31": {
+    "short": "It is not working (and: find the best way, we will do everything)",
+    "did": "Read the live server logs and the app diagnostics: the phone had opened the home page and tapped the gold \"Listen with my phone\" button, which uses the phone's own recogniser (engine web-speech), the one that misses most words in a masjid. The accurate server recogniser only runs from the console. Made the right path the obvious one: the home page now has \"Join my mosque\" as the main button, \"Start the khutbah\" (opens the console) beside it, a line saying one phone near the loudspeaker starts and everyone else joins with its code, and \"Listen with my phone · less accurate\" as a small link. /listen now shows a notice at the top with a link to start the khutbah on the console. Checked the live database: the owner account exists with full admin rights, so it can start a khutbah from the console. Type check passes; checked both screens at iPhone size."
   }
 }

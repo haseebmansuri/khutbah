@@ -313,15 +313,21 @@ function LiveCard() {
         </Text>
       </Pressable>
       <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
-        <Pressable onPress={() => router.push('/listen')} accessibilityRole="button" style={({ pressed }) => [styles.liveBtn, { backgroundColor: GOLD, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-          <Icon name="mic" size={16} color="#17130A" />
-          <Text style={{ color: '#17130A', fontWeight: '700' }}>{T('Listen with my phone')}</Text>
+        <Pressable onPress={() => router.push('/join')} accessibilityRole="button" style={({ pressed }) => [styles.liveBtn, { backgroundColor: GOLD, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+          <Icon name="scan" size={16} color="#17130A" />
+          <Text style={{ color: '#17130A', fontWeight: '700' }}>{T('Join my mosque')}</Text>
         </Pressable>
-        <Pressable onPress={() => router.push('/join')} accessibilityRole="button" style={({ pressed }) => [styles.liveBtn, { borderWidth: 1, borderColor: 'rgba(245,241,230,0.35)', transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-          <Icon name="scan" size={16} color="#F5F1E6" />
-          <Text style={{ color: '#F5F1E6', fontWeight: '700' }}>{T('Join my mosque')}</Text>
+        <Pressable onPress={() => router.push('/console')} accessibilityRole="button" style={({ pressed }) => [styles.liveBtn, { borderWidth: 1, borderColor: 'rgba(245,241,230,0.35)', transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
+          <Icon name="mic" size={16} color="#F5F1E6" />
+          <Text style={{ color: '#F5F1E6', fontWeight: '700' }}>{T('Start the khutbah')}</Text>
         </Pressable>
       </View>
+      <Text style={{ color: 'rgba(245,241,230,0.72)', fontSize: 12, lineHeight: 18 }}>{T('One phone near the loudspeaker starts the khutbah; everyone else joins with its code.')}</Text>
+      <Pressable onPress={() => router.push('/listen')} accessibilityRole="link" style={{ alignSelf: 'flex-start', paddingVertical: 2 }}>
+        <Text style={{ color: 'rgba(245,241,230,0.72)', fontSize: 13 }}>
+          {T('Listen with my phone')} <Text style={{ color: 'rgba(245,241,230,0.5)' }}>· {T('less accurate')}</Text>
+        </Text>
+      </Pressable>
       <Pressable onPress={() => router.push({ pathname: '/live/[code]', params: { code: 'DEMO01' } })} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
         <Text style={{ color: GOLD, fontWeight: '700' }}>{T('See a sample khutbah →')}</Text>
       </Pressable>
