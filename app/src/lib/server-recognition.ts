@@ -74,6 +74,12 @@ export class ServerRecognition {
         this.onerror?.({ error: 'audio-capture' });
         this.abort();
       },
+      // The phone ended the microphone (screen locked, app switched, a call): not the listener's fault.
+      // Reported like a dropped connection, so listening starts again at once, or when the page is back.
+      () => {
+        this.onerror?.({ error: 'network', message: 'the microphone stopped' });
+        this.abort();
+      },
     );
   }
 

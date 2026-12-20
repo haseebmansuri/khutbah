@@ -6,7 +6,7 @@
 // that recording in real time and the script saves what the listener's phone showed, for scoring.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
+import { chromium, webkit } from 'playwright-core';
 import { HERE, OUT } from '../files.mjs';
 
 const BASE = (process.argv[2] ?? 'http://localhost:8081').replace(/\/$/, '');
@@ -30,6 +30,13 @@ function sentencesOf(file) {
 }
 const PREPARED = SCRIPT_ID ? sentencesOf(SCRIPT_ID) : [];
 const SECONDS = Number(process.env.SECONDS ?? (AUDIO ? 0 : 14));
+// IPHONE=1: the console runs in WebKit (Safari's engine) as an iPhone, the closest to an iPhone console
+// this computer can run; the listener stays in Chrome.
+const IPHONE = !!process.env.IPHONE;
+// INTERRUPT=1: what an iPhone does mid-khutbah. At 20 s the audio is paused (a call, Siri: the AudioContext is
+// suspended); at 45 s the microphone is cut (screen locked: the track ends). Words must keep coming after both.
+const INTERRUPT = !!process.env.INTERRUPT;
+const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; SM-A156E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
 let failed = 0;
@@ -40,8 +47,10 @@ const ok = (cond, name, detail = '') => {
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
 
-async function open({ userAgent, token = false, audio = '' } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, permissions: ['microphone'], ...(userAgent ? { userAgent } : {}) });
+const safari = IPHONE ? await webkit.launch({ headless: true }) : null;
+
+async function open({ userAgent, token = false, audio = '', engine = browser } = {}) {
+  const ctx = await engine.newContext({ viewport: { width: 390, height: 844 }, isMobile: engine === browser, hasTouch: true, ...(engine === browser ? { permissions: ['microphone'] } : {}), ...(userAgent ? { userAgent } : {}) });
   await ctx.addInitScript(
     ([tok]) => {
       if (!localStorage.getItem('khutbah.settings.v1')) localStorage.setItem('khutbah.settings.v1', JSON.stringify({ onboarded: true, language: 'en', place: { name: 'Ahmedabad', lat: 23.0225, lng: 72.5714, tz: 'Asia/Kolkata' } }));
@@ -70,7 +79,12 @@ async function open({ userAgent, token = false, audio = '' } = {}) {
         return stream;
       };
       // Every user gets its own copy, so one stopping its microphone doesn't silence the next.
-      navigator.mediaDevices.getUserMedia = async () => (await recording()).clone();
+      window.__given = [];
+      navigator.mediaDevices.getUserMedia = async () => {
+        const copy = (await recording()).clone();
+        window.__given.push(...copy.getAudioTracks());
+        return copy;
+      };
       // The browser's own recogniser (after a fallback to it) hears the recording too, as in e2e-listen.
       for (const R of [window.SpeechRecognition, window.webkitSpeechRecognition].filter(Boolean)) {
         const orig = R.prototype.start;
@@ -80,6 +94,17 @@ async function open({ userAgent, token = false, audio = '' } = {}) {
       }
     }, `${new URL(BASE).origin}/__test-audio/${audio}.wav`);
   }
+  if (INTERRUPT) await ctx.addInitScript(() => {
+    // Keep every AudioContext, so the test can pause them the way iOS does.
+    const Orig = window.AudioContext;
+    window.__ctxs = [];
+    window.AudioContext = class extends Orig {
+      constructor(...a) {
+        super(...a);
+        window.__ctxs.push(this);
+      }
+    };
+  });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -88,7 +113,8 @@ async function open({ userAgent, token = false, audio = '' } = {}) {
 }
 const text = (page) => page.evaluate(() => document.body.innerText.replace(/[⁦-⁩]/g, ''));
 
-const imam = await open({ userAgent: ANDROID, token: true, audio: AUDIO });
+const imam = await open({ userAgent: IPHONE ? IPHONE_UA : ANDROID, token: true, audio: AUDIO, engine: safari ?? browser });
+if (IPHONE) console.log('console: WebKit (Safari engine) as an iPhone');
 await imam.page.goto(`${BASE}/console`, { timeout: 300_000 });
 await imam.page.getByRole('button', { name: /Start live khutbah/ }).waitFor({ timeout: 60_000 });
 await imam.page.getByText(/written live by the khutbah server/).waitFor({ timeout: 15_000 }).catch(() => {});
@@ -113,11 +139,32 @@ await phone.page.getByRole('tablist', { name: 'Translation language' }).waitFor(
 const t0 = Date.now();
 const duration = AUDIO ? await imam.page.waitForFunction(() => window.__audio?.duration, null, { timeout: 60_000 }).then((h) => h.jsonValue()) : SECONDS;
 const until = t0 + (SECONDS || duration + 8) * 1000;
+const counts = {};
+let paused = false, cut = false;
 while (Date.now() < until) {
   await imam.page.waitForTimeout(5000);
   const s = Math.round((Date.now() - t0) / 1000);
   const words = (await phone.page.evaluate(() => document.body.innerText.match(/[؀-ۿ]+/g)?.length ?? 0));
+  counts[s] = words;
   console.log(`  ${s}s: listener phone shows ${words} Arabic words`);
+  if (INTERRUPT && !paused && s >= 20) {
+    paused = true;
+    // Only the microphone's 16 kHz context: the test's own player keeps playing, as the imam keeps talking.
+    const n = await imam.page.evaluate(() => window.__ctxs.filter((c) => c.audioWorklet && c.sampleRate === 16000).map((c) => c.suspend()).length);
+    console.log(`  -> paused ${n} microphone audio context(s), as iOS does for a call`);
+  }
+  if (INTERRUPT && !cut && s >= 45) {
+    cut = true;
+    // End the microphone tracks the app holds (the copies it was given), as iOS does on lock.
+    const n = await imam.page.evaluate(() => (window.__given ?? []).filter((t) => t.readyState === 'live').map((t) => (t.stop(), t.dispatchEvent(new Event('ended')))).length);
+    console.log(`  -> cut ${n} microphone track(s), as iOS does when the screen locks`);
+  }
+}
+if (INTERRUPT) {
+  const at = (t) => counts[Object.keys(counts).map(Number).filter((k) => k <= t).at(-1)] ?? 0;
+  const end = at(1e9);
+  ok(at(40) > at(25) + 5, 'after the pause (call): words still come', `${at(25)} → ${at(40)}`);
+  ok(end > at(50) + 5, 'after the microphone was cut (lock): words come again', `${at(50)} → ${end}`);
 }
 const consoleText = await text(imam.page);
 if (FALLBACK) ok(/device’s own recogniser is writing the words/.test(consoleText), 'console: says the device’s recogniser took over');
@@ -151,5 +198,6 @@ ok(/sentences arrived|Sending the last/.test(await text(imam.page)), 'console: e
 ok(!imam.errors.length && !phone.errors.length, 'no page errors', [...imam.errors, ...phone.errors].join(' | '));
 await phone.page.screenshot({ path: join(OUT, 'server-asr-phone.png') });
 await browser.close();
+await safari?.close();
 console.log(failed ? `${failed} FAILED` : 'all passed');
 process.exit(failed ? 1 : 0);

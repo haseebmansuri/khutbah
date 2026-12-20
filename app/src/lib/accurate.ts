@@ -74,8 +74,9 @@ function toPcm(chunks: Float32Array[]): Int16Array {
 /**
  * Opens the microphone and hands over 16 kHz audio in blocks of about 100 ms until stopped. `error` is
  * called once if the microphone can't be opened or the browser can't record; nothing is recorded then.
+ * `ended` is called if the microphone stops by itself later (iPhone: screen locked, app switched, a call).
  */
-export function openMic16k(onBlock: (block: Float32Array) => void, error: (message: string) => void): Stop {
+export function openMic16k(onBlock: (block: Float32Array) => void, error: (message: string) => void, ended?: () => void): Stop {
   let stopped = false;
   let teardown: (() => void) | null = null;
   (async () => {
@@ -103,8 +104,21 @@ export function openMic16k(onBlock: (block: Float32Array) => void, error: (messa
       };
       ctx.createMediaStreamSource(stream).connect(node);
       await ctx.resume().catch(() => {});
+      // iPhone pauses the audio for a call, Siri or another app's sound ("interrupted"): carry on after it.
+      const wake = () => {
+        if (!stopped && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+      };
+      ctx.onstatechange = () => setTimeout(wake, 300);
+      const onVisible = () => document.visibilityState === 'visible' && wake();
+      document.addEventListener('visibilitychange', onVisible);
+      // The microphone itself ended (screen locked, app switched): the caller opens a new one.
+      const track = stream.getAudioTracks()[0];
+      if (track) track.onended = () => !stopped && ended?.();
       teardown = () => {
         node.port.onmessage = null;
+        ctx.onstatechange = null;
+        if (track) track.onended = null;
+        document.removeEventListener('visibilitychange', onVisible);
         stream.getTracks().forEach((tr) => tr.stop());
         ctx.close().catch(() => {});
       };

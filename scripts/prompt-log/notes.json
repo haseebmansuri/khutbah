@@ -1,6 +1,6 @@
 {
  "_status": {
-  "updated": "19 Dec 2026, 20:45 IST",
+  "updated": "20 Dec 2026, IST",
   "live": [
    "Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.",
    "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
@@ -10,6 +10,7 @@
    "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
   ],
   "last": [
+   "20 Dec: iPhone console fixes: words continue after a call/Siri interruption and after the screen locks (simulated test passes; old live code went silent ~50 s). Not pushed yet.",
    "19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.",
    "19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.",
    "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
@@ -770,5 +771,11 @@
   "did": "Full live test on khutbah-green.vercel.app with the real Speechmatics recogniser. (1) Whole Friday khutbah (6.5 min) from a phone console with the prepared text pasted: 594 words, 36 of 39 prepared sentences shown word for word, 869 English words of translation, clean end, 0 errors. (2) Crowd clip (people talking near the phone): 81 words where the imam said 86, background talk filtered out, verse 68:4 exact, translations, notes saved at the end. (3) 50 phones at once on the live server during a live stream: Arabic 1000/1000 in 0.3 s, translations in 4 languages 1000/1000 within 2.2 s, 0 dropped. (4) A friend joining by code at /join on an iPhone-sized screen mid-khutbah: live Arabic plus English, 0 errors. server-asr-check gained SCRIPT= (prepared text) and a translation check. Not testable here: a real iPhone Safari microphone as the console.",
   "before": "Live recognition tested once (masjid recording).",
   "now": "Everything passes live; one real-phone rehearsal at home recommended before Friday."
+ },
+ "2026-12-20T05:48:12": {
+  "short": "Try to make it (the real-phone test)",
+  "did": "Tried to run the console as an iPhone: installed WebKit (Safari's engine) for the test browser, but its Windows build has no microphone or audio at all, so an iPhone microphone cannot be emulated here. Reviewed the microphone code for iPhone Safari behaviour instead and found two real gaps: iOS pauses the audio for a call, Siri or another app's sound and the app never resumed it, and when the screen locks iOS ends the microphone and the stream kept sending silence. Fixed both (resume after an interruption or when the page is back; a microphone that ends reconnects at once, or when the page is visible again). New test INTERRUPT=1 in server-asr-check simulates both mid-khutbah: with the fix words keep coming (127→142 after the call, 151→181 after the lock); on the live site's old code the words stopped for about 50 s after the call. Server tests 35/35, tsc clean, regular end-to-end check passes (one run crashed the test browser when the laptop had under 1 GB free memory; the rerun passed).",
+  "before": "On an iPhone console a phone call or locking the screen could stop the words for up to a minute.",
+  "now": "Fixed and tested on this computer; not pushed."
  }
 }

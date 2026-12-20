@@ -11,7 +11,7 @@ commits it produced.
 - A commit belongs to the prompt it was made after (and before the next prompt).
 - "Session" is one Claude Code conversation.
 
-## Where we are now (updated 19 Dec 2026, 20:45 IST)
+## Where we are now (updated 20 Dec 2026, IST)
 
 **Live now**
 
@@ -24,6 +24,7 @@ commits it produced.
 
 **Last thing we did**
 
+- 20 Dec: iPhone console fixes: words continue after a call/Siri interruption and after the screen locks (simulated test passes; old live code went silent ~50 s). Not pushed yet.
 - 19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.
 - 19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.
 - 19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.
@@ -211,7 +212,8 @@ commits it produced.
 | [147](#p147) | 2026-12-19 19:30 | give me link and steps | Give me the link and steps |  |
 | [148](#p148) | 2026-12-19 19:32 | do it by yourself | Do it yourself | 1 |
 | [149](#p149) | 2026-12-19 20:05 | push | push |  |
-| [150](#p150) | 2026-12-19 20:09 | test everything so i jsut need to start in a phone and everything work… | Test everything: is starting on one phone enough? |  |
+| [150](#p150) | 2026-12-19 20:09 | test everything so i jsut need to start in a phone and everything work… | Test everything: is starting on one phone enough? | 1 |
+| [151](#p151) | 2026-12-20 11:18 | try to make it | Try to make it (the real-phone test) |  |
 
 ## Saturday, 28 November 2026
 
@@ -2374,4 +2376,24 @@ commits it produced.
 **Before:** Live recognition tested once (masjid recording).
 
 **Now:** Everything passes live; one real-phone rehearsal at home recommended before Friday.
+
+**Commits:**
+
+- `4fd5b49` 2026-12-19 20:19: Live test: prepared text and translations with the server recogniser; prompt log (3 files, +74 −3)
+  - `PROMPT_LOG.md` +34 −2
+  - `scripts/bench-asr/chrome/server-asr-check.mjs` +25 −0
+  - `scripts/prompt-log/notes.json` +15 −1
+
+## Sunday, 20 December 2026
+
+<a id="p151"></a>
+### 151. 2026-12-20 11:18 IST
+
+> try to make it
+
+**What it did:** Tried to run the console as an iPhone: installed WebKit (Safari's engine) for the test browser, but its Windows build has no microphone or audio at all, so an iPhone microphone cannot be emulated here. Reviewed the microphone code for iPhone Safari behaviour instead and found two real gaps: iOS pauses the audio for a call, Siri or another app's sound and the app never resumed it, and when the screen locks iOS ends the microphone and the stream kept sending silence. Fixed both (resume after an interruption or when the page is back; a microphone that ends reconnects at once, or when the page is visible again). New test INTERRUPT=1 in server-asr-check simulates both mid-khutbah: with the fix words keep coming (127→142 after the call, 151→181 after the lock); on the live site's old code the words stopped for about 50 s after the call. Server tests 35/35, tsc clean, regular end-to-end check passes (one run crashed the test browser when the laptop had under 1 GB free memory; the rerun passed).
+
+**Before:** On an iPhone console a phone call or locking the screen could stop the words for up to a minute.
+
+**Now:** Fixed and tested on this computer; not pushed.
 
