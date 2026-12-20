@@ -213,7 +213,8 @@ commits it produced.
 | [148](#p148) | 2026-12-19 19:32 | do it by yourself | Do it yourself | 1 |
 | [149](#p149) | 2026-12-19 20:05 | push | push |  |
 | [150](#p150) | 2026-12-19 20:09 | test everything so i jsut need to start in a phone and everything work… | Test everything: is starting on one phone enough? | 1 |
-| [151](#p151) | 2026-12-20 11:18 | try to make it | Try to make it (the real-phone test) |  |
+| [151](#p151) | 2026-12-20 11:18 | try to make it | Try to make it (the real-phone test) | 1 |
+| [152](#p152) | 2026-12-20 18:30 | push | Push the iPhone fix |  |
 
 ## Saturday, 28 November 2026
 
@@ -2396,4 +2397,20 @@ commits it produced.
 **Before:** On an iPhone console a phone call or locking the screen could stop the words for up to a minute.
 
 **Now:** Fixed and tested on this computer; not pushed.
+
+**Commits:**
+
+- `0342356` 2026-12-20 13:30: iPhone console: keep listening through calls and screen lock (5 files, +106 −9)
+  - `PROMPT_LOG.md` +24 −2
+  - `app/src/lib/accurate.ts` +15 −1
+  - `app/src/lib/server-recognition.ts` +6 −0
+  - `scripts/bench-asr/chrome/server-asr-check.mjs` +53 −5
+  - `scripts/prompt-log/notes.json` +8 −1
+
+<a id="p152"></a>
+### 152. 2026-12-20 18:30 IST
+
+> push
+
+**What it did:** Pushed the iPhone console fix (keeps listening after a call, Siri or a screen lock) and the prompt log to GitHub; Vercel and Railway rebuild the live site from it.
 

@@ -1,781 +1,785 @@
 {
- "_status": {
-  "updated": "20 Dec 2026, IST",
-  "live": [
-   "Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.",
-   "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
-   "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
-   "Prepared-text mode: paste the khutbah in the console and listeners get its exact sentences as the imam reaches them.",
-   "Tested 17 Dec: live phone test 12/12 even with a server slowed by 4 s; load test 500 phones, nothing lost (Arabic p95 0.3 s).",
-   "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
-  ],
-  "last": [
-   "20 Dec: iPhone console fixes: words continue after a call/Siri interruption and after the screen locks (simulated test passes; old live code went silent ~50 s). Not pushed yet.",
-   "19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.",
-   "19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.",
-   "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
-   "19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.",
-   "18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.",
-   "18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.",
-   "18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.",
-   "18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.",
-   "17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).",
-   "17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).",
-   "16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.",
-   "16 Dec: asked what is left for 50 people at once. Capacity is already fine (500-phone load test). Left: push the fix, keep-awake job, rotate keys, Railway trial ending, masjid test, rehearsal with real phones.",
-   "16 Dec: full accuracy and test run. Prepared text 16/16 (97–100% of the khutbah word for word), server tests 32/32, typecheck clean, live website check 12/12 (4 of 5 runs; see the bug below), 200-phone load test 2000/2000 Arabic (0.3 s) and 2000/2000 translations (p95 2.6 s), free translator chrF++ en 50.5 / ur 41.3 / hi 28.4 / Roman Urdu 33.2. Found and fixed a phone bug: a server answer slower than 2.5 s made the phone show \"No live khutbah with that code\" for good. Fixed on this computer, NOT yet on the live site.",
-   "15 Dec: made this prompt log (PROMPT_LOG.md, built by scripts/prompt-log/build.mjs) and a Desktop shortcut \"Khutbah app (Claude)\" that opens VS Code on the folder whose Claude chats hold this project.",
-   "14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10."
-  ],
-  "waiting": [
-   "Before Friday: a 2-minute rehearsal on your own phone as the console (open /console, Start, play a khutbah video near it; a second phone joins at /join), because a real iPhone microphone can't be tested from this computer.",
-   "Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.",
-   "The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.",
-   "Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).",
-   "cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.",
-   "A real masjid test with a cable from the mixer.",
-   "Rotate the keys pasted in chat on 12 Dec (Neon password, Brevo key and MCP key, Railway token), then put the new ones in Railway Variables yourself (not in chat)."
-  ],
-  "next": [
-   "After Friday: recognition on the server (the phone only sends sound) so anything recited in Arabic comes out right. Test Deepgram and Speechmatics free credits on the masjid recordings first.",
-   "If the plan is approved: benchmark Cohere Transcribe 2, Soniox and Chrome on the masjid recordings, and Haiku vs Gemini on the translation test.",
-   "Server-side speech recognition through the API, so the console works from any phone.",
-   "Translate the prepared text before Friday.",
-   "Move the web app to Cloudflare Pages on your own domain."
-  ]
- },
- "2026-12-15T10:16:43": {
-  "short": "Why this chat disappears in VS Code",
-  "did": "Explained that VS Code lists only the chats of the folder that is open; all khutbah chats belong to OneDrive\\Documents\\Khutbah app. Made a Desktop shortcut \"Khutbah app (Claude)\" that opens that folder.",
-  "before": "Opening another folder in VS Code hid this chat and the project's memory.",
-  "now": "One click on the shortcut, then the clock (past conversations) button, brings this chat back."
- },
- "2026-12-15T10:17:44": {
-  "short": "Log shows where we are now",
-  "did": "Added a \"Where we are now\" section at the top of PROMPT_LOG.md (what is live, the last thing we did, what is waiting for you, next steps), and told AGENTS.md that every new chat reads it first.",
-  "before": "The log listed prompts but had no summary of the current state; a new chat had to dig through it.",
-  "now": "The top of PROMPT_LOG.md says where things stand; any new chat, in any folder, starts from it."
- },
- "2026-12-16T10:21:27": {
-  "short": "Accuracy + tests; fixed a phone bug",
-  "did": "Ran every accuracy test and the live checks. Prepared text 16/16; server tests 32/32; typecheck clean; 200-phone load test on the live server 2000/2000 Arabic (0.3 s) and translations (p95 2.6 s); free translator chrF++ en 50.5, ur 41.3, hi 28.4, Roman Urdu 33.2 (same as 4 Dec). The live website check failed once in 5 runs (phone showed nothing). Traced it: the phone's first server check gave up after 2.5 s and then treated the server as missing for good. Fixed: with a server the phone always connects and retries every 2 s; the join page asks the server directly; a failed check is forgotten after 15 s. Added SLOW_API to the end-to-end check to test it.",
-  "before": "If the server or the phone's data was slow for 2.5 s when the page opened, the phone showed \"No live khutbah with that code\" and never recovered (reproduced on the live site with SLOW_API=4000: 0 of 39 sentences).",
-  "now": "With a 4 s slow server the phone still gets 36 of 39 prepared sentences word for word (12/12 checks); broadcast check all passed. Live site gets the fix after \"push\"."
- },
- "2026-11-28T07:47:50": {
-  "short": "Read the project; nothing changed",
-  "did": "Read AGENTS.md, LOCAL-SETUP.md, the plans and the code, and reported where everything is. No CLAUDE.md existed, so app/AGENTS.md was used.",
-  "before": "A copy of the app in OneDrive with no git history and no map of the project.",
-  "now": "A written map of the project (screens, server, data, scripts). No files changed."
- },
- "2026-11-28T07:51:19": {
-  "short": "Gave local links",
-  "did": "Gave the local links: the app on localhost:8081, the TV page and the demo server on localhost:4000."
- },
- "2026-11-28T08:01:16": {
-  "short": "Moved project out of OneDrive",
-  "did": "Found the blank page was Metro taking 3.5 minutes to compile inside OneDrive. Copied the project to C:\\dev\\khutbah-app and ran it from there.",
-  "before": "The app ran from the OneDrive folder; the first page took minutes and looked broken.",
-  "now": "The working copy is C:\\dev\\khutbah-app (a plain local folder). /listen renders with no errors."
- },
- "2026-11-28T09:38:01": {
-  "short": "Phase 0: speech benchmark started",
-  "did": "Started Phase 0: measured the slow start and set up a speech benchmark on the khutbah recordings. Found two of the three recordings were the same file."
- },
- "2026-11-28T10:34:22": {
-  "short": "Git baseline; benchmark running",
-  "did": "Made the first git commit (the app as copied from OneDrive) and ran the benchmark: Chrome speech and local Whisper on the recordings, mic start-up timing, reference segments, scorer. Paid providers skipped (no keys).",
-  "before": "No version control; no way to measure accuracy.",
-  "now": "Git baseline 946772c; scripts/bench-asr measuring Chrome and Whisper on real khutbahs."
- },
- "2026-11-28T11:01:20": {
-  "short": "Listen: one paragraph, no new lines",
-  "did": "Asked for the Listen screen to keep the khutbah in one growing paragraph instead of a new line per sentence. Work continued in the next prompt (this one hit a usage limit)."
- },
- "2026-11-28T12:19:55": {
-  "short": "Listen rebuilt: two paragraphs",
-  "did": "Rebuilt Listen with my phone: two growing paragraphs (Arabic, then translation), one continuous recogniser session, verified Qur'an text, end-of-khutbah detection. Tested with the real recordings.",
-  "before": "Listen showed a new card or line for each sentence and the recogniser restarted between sentences.",
-  "now": "Two paragraphs that grow while the imam speaks; verses snap to the Tanzil Uthmani text; listening stops by itself after the khutbah."
- },
- "2026-11-29T09:41:20": {
-  "short": "Status report and ideas",
-  "did": "Reported what the app has, what changed in the session and how to improve it next."
- },
- "2026-11-29T09:47:32": {
-  "short": "First push to GitHub",
-  "did": "Committed the Listen rebuild, the benchmark and the docs, merged GitHub's initial commit and pushed to github.com/haseebmansuri/khutbah.",
-  "before": "The work existed only on this computer.",
-  "now": "The project is on GitHub (main). Keys, .env, audio and node_modules are left out."
- },
- "2026-11-29T09:53:28": {
-  "short": "Checked the screenshot (GitHub)",
-  "did": "Confirmed the push: GitHub shows the project and its history; nothing was force-pushed."
- },
- "2026-11-29T10:34:07": {
-  "short": "Published on GitHub Pages",
-  "did": "Added a GitHub Pages build (scripts/deploy-pages.mjs, base URL /khutbah/) and published the web app, so it can be opened on a phone.",
-  "before": "The app only ran on localhost.",
-  "now": "A public link: haseebmansuri.github.io/khutbah/ (after one Pages setting in GitHub)."
- },
- "2026-11-29T10:51:26": {
-  "short": "\"push\" rule; accuracy request",
-  "did": "Set the rule that \"push\" means commit and push at once, and asked for better accuracy (this run hit a usage limit)."
- },
- "2026-11-29T10:58:22": {
-  "short": "Usage tracking + admin dashboard",
-  "did": "Built private usage tracking: errors, crashes, screens, listening-session quality, and an admin dashboard on the server. 17/17 checks.",
-  "before": "No way to see errors or how listening went on people's phones.",
-  "now": "The server records errors and session quality (no audio, no names) and shows them at /admin."
- },
- "2026-11-29T11:16:25": {
-  "short": "Calendar and compass bugs reported",
-  "did": "Reported the calendar not clickable and the compass not live. Hit the 5-hour limit; fixed in the next prompts."
- },
- "2026-11-30T07:13:28": {
-  "short": "On-device Arabic harakat",
-  "did": "Added an on-device Arabic diacritizer (CATT-EO, ONNX in a web worker) for the imam's words, with its model and spelling lexicon.",
-  "before": "The imam's recognised words had no harakat.",
-  "now": "Opt-in full harakat on the imam's words, run in the browser, no server needed."
- },
- "2026-11-30T13:02:22": {
-  "short": "Calendar, live compass, QA fixes",
-  "did": "Fixed the calendar (route clash with /khutbah on GitHub Pages) and made the Qibla compass live and smoothed; fewer missed words; QA fixes across screens; new tests.",
-  "before": "Calendar taps did nothing on the live site; the compass did not turn with the phone.",
-  "now": "Calendar works with a Hijri month grid; compass follows the phone (Android and iPhone); nav, listen and vowel checks added."
- },
- "2026-11-30T13:12:42": {
-  "short": "Live-site test in 3 languages",
-  "did": "Tested the live site in English, Hindi and Urdu on every screen; fixed the reminder prompt and the deploy script.",
-  "before": "Hindi and Urdu screens were reported as partly translated.",
-  "now": "0 errors on all 81 screen checks (27 screens × 3 languages); reminders ask again when the prompt was closed."
- },
- "2026-12-01T04:17:31": {
-  "short": "Checked last update; found 4 bugs",
-  "did": "Ran every test and a code review on the 30 Nov update; found one clear bug and three likely ones. Nothing changed."
- },
- "2026-12-01T04:59:11": {
-  "short": "Fixed the 4 bugs",
-  "did": "Fixed the four bugs: double save on Pause then Stop, listening stopping after another app, two recognisers holding the mic, calendar \"In 1 days\"."
- },
- "2026-12-01T06:34:42": {
-  "short": "Showed all changes",
-  "did": "Showed every change file by file (6 files, +134 −29)."
- },
- "2026-12-01T06:38:14": {
-  "short": "Pushed the bug fixes",
-  "did": "Committed and pushed the four fixes.",
-  "before": "A paused-then-stopped khutbah was saved twice; listening could stop silently after switching apps.",
-  "now": "One save; restarts go through one guarded schedule with back-off; \"Tomorrow\" / \"Today\" in the calendar."
- },
- "2026-12-01T06:54:04": {
-  "short": "Master plan; Phase 0 research",
-  "did": "Received the master project instructions (phases 0–7). Did Phase 0: app audit, competitor study (Tarjam and others), personas, technology comparison."
- },
- "2026-12-01T07:21:01": {
-  "short": "Phase 1: mosque broadcast",
-  "did": "Built Phase 1: imam console, live broadcast to listeners, TV page, poster, masjid directory, dashboard, library, credits."
- },
- "2026-12-01T10:53:13": {
-  "short": "Phase 1 + Phase 2 committed",
-  "did": "Committed Phase 1 and built Phase 2: Postgres backend, masjid accounts and roles, sign-in by code, review queue, transcript search, backups, CI.",
-  "before": "Each phone listened on its own; the demo server kept data in SQLite with no accounts.",
-  "now": "A masjid broadcasts from one console to every phone; Postgres (or PGlite) with accounts, roles, audit log, search and GitHub Actions CI."
- },
- "2026-12-02T07:08:27": {
-  "short": "Checked and validated everything",
-  "did": "Re-ran the checks; nothing had changed since the last report."
- },
- "2026-12-02T08:46:32": {
-  "short": "Free translation model",
-  "did": "Measured translation and added a free open model (Gemma-4-E4B via llama.cpp) on this computer for the imam's own sentences, plus a translation benchmark.",
-  "before": "Without a paid key, the imam's own sentences were not translated (score 0).",
-  "now": "Free translation: chrF++ English 56, Urdu 48, Hindi 41, Roman Urdu 44 on 40 real khutbah sentences."
- },
- "2026-12-02T16:19:24": {
-  "short": "(\"live\")",
-  "did": "Asked for the app to be live; continued in the next prompt."
- },
- "2026-12-02T16:20:04": {
-  "short": "Gave local test links",
-  "did": "Started the app and server on this PC with free translation on, and gave Wi-Fi-only links to test the console and a phone."
- },
- "2026-12-02T16:33:29": {
-  "short": "Pushed translation + CI fixes",
-  "did": "Committed and pushed the free translation, the benchmark and server crash fixes; then fixed CI (annotations, waits) and read aloud in browsers with no voices.",
-  "before": "Three inputs could crash the server; CI failed with no readable reason; read aloud waited forever with no voices.",
-  "now": "Server survives bad WebSocket input; CI shows each failure; read aloud falls back to the default voice after 3 s."
- },
- "2026-12-02T18:16:16": {
-  "short": "Confirmed it is on GitHub",
-  "did": "Confirmed everything is on GitHub main; listed the last six commits."
- },
- "2026-12-02T18:19:43": {
-  "short": "Fixed 12 review findings",
-  "did": "Fixed all 12 open code-review findings (security, broadcasts, restore). 25/25 server tests."
- },
- "2026-12-02T19:22:51": {
-  "short": "Pushed the 12 fixes",
-  "did": "Committed and pushed the 12 fixes.",
-  "before": "Rate limits could be bypassed with a fake address header; a stranger could lock an imam out of sign-in; broadcasts could lose a sentence on a failed write.",
-  "now": "Proxy address trusted correctly, per-network code caps, codes used once, sentences acknowledged only after they are stored, safe restore."
- },
- "2026-12-03T07:49:57": {
-  "short": "3 design directions to compare",
-  "did": "Studied Tarjam and other premium apps and built a page comparing three design directions on real khutbah content (artifact)."
- },
- "2026-12-03T12:54:44": {
-  "short": "Clickable prototype of the app",
-  "did": "Built a working prototype of the whole app (living sky, prayer countdown, live khutbah motion, Qur'an reader) as an artifact."
- },
- "2026-12-03T13:41:58": {
-  "short": "Prototype: richer animation",
-  "did": "Added richer animation and sound to the prototype (Maghrib arriving, call to prayer moment)."
- },
- "2026-12-03T14:06:34": {
-  "short": "Prototype v3: logo, moments",
-  "did": "Prototype version 3: five emotional moments and a placeholder logo mark (the app had only Expo's default icon)."
- },
- "2026-12-03T15:24:40": {
-  "short": "Prototype published at /demo/",
-  "did": "Published the prototype as a static page in the GitHub Pages build.",
-  "before": "The prototype existed only as a private artifact.",
-  "now": "haseebmansuri.github.io/khutbah/demo/ shows the clickable prototype."
- },
- "2026-12-03T15:26:42": {
-  "short": "Gave the demo link",
-  "did": "Gave the demo link."
- },
- "2026-12-03T16:17:13": {
-  "short": "Prototype corrections (heart, Qur'an)",
-  "did": "Updated the prototype: \"How is your heart today?\" with 14 feelings, Qur'an and tasbih corrections. Not pushed (no \"push\")."
- },
- "2026-12-03T18:01:15": {
-  "short": "Said the real app wasn't updated yet",
-  "did": "Explained the new design was only in the demo page, not yet in the real app."
- },
- "2026-12-03T18:42:05": {
-  "short": "Demo features into the real app",
-  "did": "Brought the prototype's features into the real app: heart check-in, dhikr library with any count, Qur'an reading options.",
-  "before": "The real app had none of the demo's heart, dhikr or Qur'an features.",
-  "now": "Home has the heart check-in and Friday checklist; Tasbih has 17 dhikr with any count; Qur'an has Juz, Saved and an Aa panel."
- },
- "2026-12-03T19:39:18": {
-  "short": "The demo's look everywhere",
-  "did": "Gave the whole app the demo's look: floating tab bar, time-of-day sky, night palette, Today, Dhikr and You screens.",
-  "before": "The old app layout with Duas and Learn as tabs.",
-  "now": "Tabs Today, Live, Qur'an, Dhikr, You; colours follow the real sky; You screen with khutbahs heard and notes."
- },
- "2026-12-04T03:23:26": {
-  "short": "Validated all app data",
-  "did": "Checked all app data and fixed what the check found (Qur'an search text, Uthmani alignment, Muslim hadith sections)."
- },
- "2026-12-04T03:38:03": {
-  "short": "Jumu'ah: Listen in the demo design",
-  "did": "For Jumu'ah, put the demo's Live design on the Listen screens. Found the local database folder damaged and tested on a fresh one."
- },
- "2026-12-04T04:15:42": {
-  "short": "Gave the phone link (laptop IP)",
-  "did": "Gave the laptop's network link for phones on the same Wi-Fi."
- },
- "2026-12-04T04:23:14": {
-  "short": "Real-recording test with translation",
-  "did": "Re-ran the real-recording test with translation."
- },
- "2026-12-04T04:46:17": {
-  "short": "Tested Listen in a loop",
-  "did": "Tested and validated Listen in a loop: demo design, light/dark button, faster loading, live translation. Warned about the Windows firewall."
- },
- "2026-12-04T05:24:01": {
-  "short": "Explained Vercel limits",
-  "did": "Explained that Vercel can host the pages but not the live server."
- },
- "2026-12-04T05:25:26": {
-  "short": "Phones in the masjid: http blocks mic",
-  "did": "Explained phones work, but the laptop's http link blocks the phone microphone; https is needed."
- },
- "2026-12-04T05:30:40": {
-  "short": "Compared GitHub with today's work",
-  "did": "Compared GitHub with the local work; nothing pushed yet."
- },
- "2026-12-04T05:33:14": {
-  "short": "(lost to a network error)",
-  "did": "Asked whether it was exactly like the demo; the reply failed with a network error."
- },
- "2026-12-04T06:19:53": {
-  "short": "Data fixes + demo Live screen pushed",
-  "did": "Committed the data validation fixes and the demo's Live screen for Jumu'ah, with the theme button and a translation fix.",
-  "before": "Listen used the old layout; a slow translation reply switched translation off for 15 s.",
-  "now": "Listen uses the prototype's Live screen (language tabs, verified-verse card); translation keeps working when the imam speaks fast."
- },
- "2026-12-04T06:23:44": {
-  "short": "Re-ran real recording: clean",
-  "did": "Re-ran on the new build: 635 words, 4 verses, auto-stop, translation to the end."
- },
- "2026-12-04T06:38:46": {
-  "short": "Checked full app against the design",
-  "did": "Ran the full checks and took screenshots against the new design."
- },
- "2026-12-04T06:43:53": {
-  "short": "Compared with the demo page",
-  "did": "Read the demo page and listed the differences to fix."
- },
- "2026-12-04T06:58:24": {
-  "short": "Closer to the demo; pushed",
-  "did": "Made Today, Qur'an, Dhikr and You closer to the prototype and pushed.",
-  "before": "Gold tab highlight, intro paragraph on Qur'an, different gold shades.",
-  "now": "Green pill tab highlight, plain surah rows, the prototype's exact colours."
- },
- "2026-12-04T07:03:34": {
-  "short": "Published build passed tests",
-  "did": "Focused on the khutbah page; the published build passed Listen 36/36, navigation 36/36, well-being 54/54."
- },
- "2026-12-04T07:16:49": {
-  "short": "Checked accuracy vs the first model",
-  "did": "Checked accuracy against the first version; fixed the end-to-end test to read the translation after the khutbah."
- },
- "2026-12-04T09:54:35": {
-  "short": "Paragraphs again; free translator",
-  "did": "Brought back the two paragraphs inside the new design and added a free public translator so translation works on the published app without the laptop.",
-  "before": "The new design showed a new line per sentence, and the published app had no translation without the laptop.",
-  "now": "Two paragraphs while the khutbah runs; free translator answers in under a second in English, Urdu, Hindi and Roman Urdu."
- },
- "2026-12-04T10:48:02": {
-  "short": "Confirmed design + accuracy back",
-  "did": "Confirmed the design is updated and the old accuracy is back on this computer; not yet on the phone link until \"push\"."
- },
- "2026-12-04T10:48:42": {
-  "short": "Pushed; GitHub Pages rebuilt",
-  "did": "Pushed and rebuilt the GitHub Pages site."
- },
- "2026-12-04T11:25:53": {
-  "short": "Production layouts; fast-then-best",
-  "did": "Made phone, laptop and TV layouts production-ready; translated the imam's words around verses; TV page shows only the khutbah; \"fast, then best\" translation.",
-  "before": "Laptop layout misaligned, TV page had panels and QR, sentences mostly verse showed only the verse translation.",
-  "now": "TV page is only the khutbah; full-screen mode; the free translator's line shows at once and the model's better line replaces it."
- },
- "2026-12-04T14:42:17": {
-  "short": "Fixed 8 review bugs",
-  "did": "Ran a review and fixed 8 bugs plus Hindi and salutation wording.",
-  "before": "Saved khutbahs lost the verse translation; Roman Urdu read by the wrong voice; ﷺ after every prophet.",
-  "now": "Saved copy keeps verified translations and gets later better lines; Urdu voice for Roman Urdu; ﷺ only for the Prophet Muhammad."
- },
- "2026-12-05T05:31:11": {
-  "short": "Public data decision; collector",
-  "did": "Recorded decision D-1 (any public data, no YouTube); found Chrome gives only one Arabic guess; built a khutbah collector."
- },
- "2026-12-05T05:39:11": {
-  "short": "Which accounts would help",
-  "did": "Recommended two free accounts: Hugging Face and Kaggle."
- },
- "2026-12-05T05:39:55": {
-  "short": "Data research committed",
-  "did": "Committed the data research: 7,590 public khutbahs collected (not in git), word correction model, UAE pairs (not used).",
-  "before": "No khutbah text corpus.",
-  "now": "Collectors and a corpus on this computer; small word-correction gain; UAE examples tested and rejected."
- },
- "2026-12-05T10:55:27": {
-  "short": "Steps for a Kaggle key",
-  "did": "Gave the steps to get a Kaggle key."
- },
- "2026-12-05T11:00:58": {
-  "short": "Kaggle connected",
-  "did": "Saved the Kaggle token outside the project and checked it works."
- },
- "2026-12-05T11:34:41": {
-  "short": "Hugging Face token saved",
-  "did": "Saved the Hugging Face token in app/.env (git-ignored); the model still needed its terms accepted."
- },
- "2026-12-05T11:37:21": {
-  "short": "Kaggle notebook uploaded",
-  "did": "Uploaded the audio clips and a private test notebook to Kaggle; explained attaching the token as a Kaggle secret."
- },
- "2026-12-05T11:46:38": {
-  "short": "Scoring script ready",
-  "did": "Wrote the scoring script; waited for Kaggle."
- },
- "2026-12-05T13:37:22": {
-  "short": "Update: Kaggle queued",
-  "did": "Reported Kaggle still waiting for a free GPU."
- },
- "2026-12-05T13:43:16": {
-  "short": "Accuracy now; no model trained",
-  "did": "Explained no model was trained yet; Chrome about 80–84% of words right, Whisper 89–95%."
- },
- "2026-12-05T13:45:39": {
-  "short": "Explained what is captured",
-  "did": "Explained the app captures everything, with verses most reliable."
- },
- "2026-12-05T13:48:30": {
-  "short": "Explained language support",
-  "did": "Explained one spoken language at a time: Arabic, Urdu, Hindi, English; no automatic detection."
- },
- "2026-12-05T13:51:03": {
-  "short": "Kaggle failed; how to fix",
-  "did": "Kaggle could not read the token from a pushed run; explained starting it from Kaggle's site."
- },
- "2026-12-05T14:01:29": {
-  "short": "Explained the Kaggle error",
-  "did": "Explained the error in the screenshot (old code open in the editor)."
- },
- "2026-12-05T14:04:33": {
-  "short": "One-word dtype fix",
-  "did": "Gave a one-word fix for the dtype line."
- },
- "2026-12-05T14:06:35": {
-  "short": "Fixed pasted line",
-  "did": "Gave a simpler line to replace the broken one."
- },
- "2026-12-05T14:07:43": {
-  "short": "Gave full code to paste",
-  "did": "Gave the whole notebook code to paste."
- },
- "2026-12-05T14:11:32": {
-  "short": "Kaggle test running",
-  "did": "Confirmed the Cohere test was running on Kaggle."
- },
- "2026-12-05T14:26:10": {
-  "short": "Collecting UAE audio+text",
-  "did": "Started downloading audio for 129 UAE khutbahs that have their Arabic text, for testing and training."
- },
- "2026-12-05T14:33:21": {
-  "short": "Cohere benchmark committed",
-  "did": "Committed the Cohere Transcribe Arabic results and the UAE audio collector.",
-  "before": "Chrome was the only live option, about 16–20% of words wrong.",
-  "now": "Measured: Cohere 5–11% wrong vs Whisper 5–11% and Chrome 16–20%; too slow for live on CPU."
- },
- "2026-12-05T14:55:11": {
-  "short": "Two masjid recordings uploaded",
-  "did": "The reply failed with a network error; the recordings were used in the next prompt."
- },
- "2026-12-05T17:20:13": {
-  "short": "Ran Cohere on masjid audio",
-  "did": "Ran Cohere locally on the two masjid loudspeaker recordings."
- },
- "2026-12-06T06:54:20": {
-  "short": "Masjid loudspeaker benchmark",
-  "did": "Committed the masjid loudspeaker results: Cohere heard far more words than Whisper or Chrome, but ran 13× slower than real time on this CPU.",
-  "before": "No measurements on real masjid loudspeaker audio.",
-  "now": "Cohere 134/322 words heard, Whisper 8/321, Chrome 18/156."
- },
- "2026-12-06T07:52:17": {
-  "short": "Free or cheap: Cohere on Modal",
-  "did": "Recommended Cohere on a GPU switched on only during the khutbah (Modal free credit)."
- },
- "2026-12-06T07:57:55": {
-  "short": "Free CPU options tested",
-  "did": "Researched and tested free CPU options: Cohere int8 runs 2× faster than real time; Nemotron and community exports unusable.",
-  "before": "Cohere was too slow on this CPU.",
-  "now": "Cohere int8 (official weights) is usable on CPU with 25 s pieces."
- },
- "2026-12-06T10:57:11": {
-  "short": "Reported the last commit",
-  "did": "Reported the last commit (fb32a23, free CPU candidates)."
- },
- "2026-12-06T10:58:23": {
-  "short": "Explained the last step",
-  "did": "Explained the last work: Cohere on the laptop CPU."
- },
- "2026-12-06T11:01:01": {
-  "short": "Accurate words on the console",
-  "did": "Built accurate words: the console sends 22–30 s pieces to a free Cohere int8 recogniser on the server; listeners see the draft at once and the accurate words about half a minute later.",
-  "before": "Listeners got only Chrome's words.",
-  "now": "Chrome's draft first, replaced by Cohere's accurate words; masjid2 errors 0.22 → 0.115."
- },
- "2026-12-06T13:05:09": {
-  "short": "Nothing to push",
-  "did": "Nothing to push; GitHub already had everything."
- },
- "2026-12-07T06:46:47": {
-  "short": "On GitHub, not on Vercel",
-  "did": "Confirmed GitHub is up to date; Vercel had no khutbah project yet."
- },
- "2026-12-07T06:50:35": {
-  "short": "Vercel 404: wrong folder",
-  "did": "Found the Vercel deploy returned 404 because it built from the top folder."
- },
- "2026-12-07T06:53:23": {
-  "short": "Steps to fix Vercel",
-  "did": "Gave the steps to fix Vercel."
- },
- "2026-12-07T06:54:30": {
-  "short": "Fixed Vercel; site live",
-  "did": "Added vercel.json to build from app/ and send every link to the app; pushed.",
-  "before": "khutbah-green.vercel.app returned 404.",
-  "now": "khutbah-green.vercel.app loads; /console and /live/CODE open the app."
- },
- "2026-12-07T07:05:53": {
-  "short": "All tests pass; not masjid-tested",
-  "did": "Re-ran the tests (27/27 server, 8/8 live run); said it was not yet tried in a real masjid and live did not work on Vercel."
- },
- "2026-12-07T07:16:02": {
-  "short": "Why live fails on Vercel",
-  "did": "Explained the live server and recogniser ran only on the laptop."
- },
- "2026-12-07T07:18:53": {
-  "short": "Free live: laptop + tunnel",
-  "did": "Proposed running live from the laptop with a free public tunnel."
- },
- "2026-12-07T07:22:21": {
-  "short": "One-click live start",
-  "did": "Researched the best free option and added a one-click start script (recogniser, server, public tunnel).",
-  "before": "Starting live needed several commands.",
-  "now": "start-live.ps1 starts the recogniser, the server and a tunnel together."
- },
- "2026-12-07T07:33:35": {
-  "short": "Plan without the laptop",
-  "did": "Laid out a no-laptop plan: Render, Neon, Vercel, accurate words on a GPU service."
- },
- "2026-12-07T07:37:27": {
-  "short": "Plan: accurate + live + free",
-  "did": "Planned all four (accurate, no laptop, live, free) with free services."
- },
- "2026-12-07T14:13:54": {
-  "short": "Detailed setup steps",
-  "did": "Gave detailed steps for Neon, Render and Hugging Face."
- },
- "2026-12-09T07:16:24": {
-  "short": "Greyed-out Authorize button",
-  "did": "Explained why GitHub's Authorize button was greyed out on all four sites and what to try."
- },
- "2026-12-09T08:32:16": {
-  "short": "Latest updates; CI failing",
-  "did": "Reported the last updates: CI failing since 4 Dec and the newest commit not pushed."
- },
- "2026-12-09T08:39:18": {
-  "short": "Approaches to run live",
-  "did": "Compared the ways to run a live khutbah (laptop + tunnel, free cloud, paid)."
- },
- "2026-12-09T08:58:36": {
-  "short": "Plan: online, free, no laptop",
-  "did": "Explained running online with a phone as the console, and that no recogniser is 100% accurate; proposed the prepared-text approach."
- },
- "2026-12-12T19:28:47": {
-  "short": "Backup; prepared text; deploy prep",
-  "did": "Made the backup tag backup-2026-12-13-before-live-online, then built: the prepared-text follower (exact words of a pasted khutbah), sign-in codes by email (Brevo API and SMTP), Docker and Railway/Render config, Neon-safe database pool, keep-awake workflow, DEPLOY.md, a CI fix, and an end-to-end check.",
-  "before": "Live needed the laptop; listeners got recogniser words with 16–20% wrong; sign-in codes could not be emailed; CI failed since 4 Dec.",
-  "now": "Paste the khutbah and listeners get its exact sentences as the imam reaches them (16/16 eval, 12/12 browser check); the server runs on any free Docker host; codes go by email; CI green."
- },
- "2026-12-12T20:25:17": {
-  "short": "Gave every setup step",
-  "did": "Listed every step needed from the user: passwords, Neon, Brevo, Railway, Vercel variable."
- },
- "2026-12-12T20:27:54": {
-  "short": "Pushed; CI green; Vercel updated",
-  "did": "Pushed the 11 commits. CI passed for the first time since 4 Dec; Vercel published the new web app."
- },
- "2026-12-12T21:06:52": {
-  "short": "Neon + Railway + Brevo configured",
-  "did": "With the keys provided, set up the Neon database (pgvector), the Railway server and its variables, and Brevo email; pointed Vercel at the server; made the end-to-end check take its token from the environment and ran it on the live site (12/12).",
-  "before": "The website had no server; live khutbahs did not work online.",
-  "now": "khutbah-server-production.up.railway.app is live with Neon and Brevo; the Vercel site broadcasts without the laptop."
- },
- "2026-12-12T21:22:35": {
-  "short": "Brevo IP fix; email works",
-  "did": "After Authorized IPs were turned off in Brevo, the live server emailed a sign-in code."
- },
- "2026-12-12T21:25:34": {
-  "short": "Who can use it",
-  "did": "Explained anyone on any device can follow and pick a translation; only masjid admins can broadcast."
- },
- "2026-12-12T21:34:47": {
-  "short": "Accuracy, speed and noise",
-  "did": "Gave measured accuracy (prepared text 97–100% on clean audio), speed, and that hall noise is the weak point; a mixer cable is best."
- },
- "2026-12-12T21:35:48": {
-  "short": "Load test: 500 phones",
-  "did": "Wrote a load test and ran it on the live server.",
-  "before": "No idea how many phones the free server could take.",
-  "now": "200 phones: 4000/4000 Arabic and translations delivered; 500 phones: 5000/5000, Arabic p95 0.3 s, 0 dropped."
- },
- "2026-12-13T10:29:03": {
-  "short": "Links to share",
-  "did": "Gave the links: khutbah-green.vercel.app and /join."
- },
- "2026-12-13T10:31:33": {
-  "short": "Limits and how it works",
-  "did": "Explained how it works end to end and the free plans' limits."
- },
- "2026-12-14T06:20:31": {
-  "short": "Research: free + production-ready",
-  "did": "Researched free, accurate, fast and unlimited options; explained no free option is unlimited and guaranteed."
- },
- "2026-12-14T06:32:32": {
-  "short": "Low-budget plan (~₹560/month)",
-  "did": "Researched a small-budget plan: Railway Hobby, Neon free, Cloudflare Pages, Cohere Transcribe 2, Soniox backup, Claude Haiku or Gemini translation; about ₹560/month for one masjid. Waiting for approval."
- },
- "2026-12-15T06:30:50": {
-  "short": "This prompt log",
-  "did": "Made this file and the script that builds it from the conversations and git.",
-  "before": "No record of the prompts and what each changed.",
-  "now": "PROMPT_LOG.md lists every prompt with time, result, before/now and commits; rebuilt with node scripts/prompt-log/build.mjs."
- },
- "2026-12-16T12:30:35": {
-  "short": "What is left to run it for 50 people at once",
-  "did": "Answered with a checklist. No code changed. 50 phones at once is already covered: the live server took 200 and 500 phones in load tests with nothing lost. What is left is reliability on Friday: push the slow-server fix, keep the server and database awake, rotate the leaked keys, a real masjid test with the mixer cable, and a rehearsal with real phones.",
-  "before": "Load-tested to 500 phones; slow-server fix only on this computer.",
-  "now": "Same; checklist given, waiting for the user."
- },
- "2026-12-16T14:12:09": {
-  "short": "Can I share it with friends and use it on Friday",
-  "did": "Yes, after three things: push the slow-server fix (the live server took 7 s to wake up when checked), change the leaked keys, and set up the keep-awake job. Listeners only need the /join link and the 6-letter code.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-16T17:37:23": {
-  "short": "How to run it",
-  "did": "Step-by-step guide: the imam console at /console (sign in, choose the masjid, title and languages, paste the khutbah text, Start live khutbah, the code and QR appear, End khutbah). Listeners scan the QR or type the code at /join.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-16T17:38:50": {
-  "short": "The console will run on a phone in the masjid, not a laptop",
-  "did": "It works from a phone, but no real phone has been tested yet. Advice: Android with Chrome, keep the console screen open, Do Not Disturb on, the phone on a stand 1-2 m from a loudspeaker, a power bank, always paste the prepared text. The Accurate words option is not on the live server yet. Practise with friends first.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-16T17:42:11": {
-  "short": "The imam reads from a khutbah book that repeats every year",
-  "did": "No book was found on this computer. Asked the user for the name of the book and photos or a PDF of it. Plan: put the whole book in the app so the console picks this Friday’s khutbah by itself (by the Hijri date, then by matching the first sentences), with translations prepared in advance and checked once, then used every year.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-17T07:20:08": {
-  "short": "Which khutbah book Indian imams use",
-  "did": "Looked it up. The most common one in Deobandi masjids (most of Gujarat) is Maulana Ashraf Ali Thanwi’s Khutbat al-Ahkam li Jumu‘at al-‘Am: 50 Arabic Friday khutbahs plus Eid, istisqa and nikah, read again every year. Barelvi masjids use other books. The Arabic text is free to use (Thanwi died in 1943); edited versions with footnotes or translations are not. No free PDF found online yet. No code changed.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-17T08:15:26": {
-  "short": "Does it detect every surah and dua in Arabic",
-  "did": "Answered: all 6,236 Qur’an verses (exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Other duas and the imam’s own words come out as heard: about 80% right on a clear voice, only pieces through a loudspeaker. Urdu and Gujarati are not recognised.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-17T08:19:40": {
-  "short": "Will it work for anything recited in Arabic, by the imam or by us",
-  "did": "Answered: it covers the Qur’an (all 6,236 verses, shown in the exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Anything else comes out as the phone hears it: about 80% of words right on a clear close voice, only pieces through a loudspeaker. Getting anything recited right needs a better recogniser on the server, with the phone only sending sound. Plan after Friday: test Deepgram ($200 free credit) and Speechmatics ($100 free credit) on the masjid recordings, then build it.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-17T08:13:28": {
-  "short": "Is everything ready to use from a phone tomorrow",
-  "did": "Not yet. Three things today: the text of tomorrow’s khutbah (photos of the book pages; through a loudspeaker the phone alone only catches pieces), push the slow-server fix, and one practice run on a real phone.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-17T11:14:17": {
-  "short": "push",
-  "did": "Pushed the slow-server phone fix and the prompt log to GitHub. Vercel built it in about 2 minutes. The live phone test with a server slowed by 4 s passed 12/12 (36 of 39 sentences word for word); before the fix the same test got 0 of 39.",
-  "before": "The fix was only on this computer; live phones could get stuck on “No live khutbah” when the server was slow.",
-  "now": "Live at https://khutbah-green.vercel.app: phones keep retrying every 2 s until the khutbah is reached."
- },
- "2026-12-17T13:43:39": {
-  "short": "Check and test",
-  "did": "Tested the live site again, now with the imam console running as an Android phone in Chrome (new CONSOLE_PHONE=1 option in chrome/script-check.mjs). Live phone console: 12/12, 36 of 39 sentences word for word. Live with a 4 s slow server: 12/12. Live load test with 60 phones: Arabic 1200/1200 (p95 0.3 s), translations in 4 languages 1200/1200 (p95 4.8 s, slower than on 16 Dec), 0 dropped. Server tests 32/32, typecheck clean, prepared-text check 16/16 (masjid recording 22 of 22 sentences).",
-  "before": "The live test ran the console only as a desktop browser.",
-  "now": "It can also run the console as an Android phone; both pass on the live site."
- },
- "2026-12-18T06:13:47": {
-  "short": "Is everything ready, give me the link",
-  "did": "Checked the live site on Friday morning: server and database up (it took 5 s to wake up), console and join pages up, live phone-console test 12/12. Gave the links: /console for the imam phone, /join for listeners.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-18T06:21:43": {
-  "short": "Make it ready for 1:15 to 2 pm today",
-  "did": "Started a keep-awake job on this laptop (C:/dev/keep-awake.sh, log C:/dev/keep-awake.log): it checks the server and database every 3 minutes from 12:45 to 14:15 IST so they do not fall asleep during the khutbah. The live phone-console test had passed 12/12 that morning.",
-  "before": "The free database falls asleep when unused; the first phones waited about 5 s.",
-  "now": "Kept awake from 12:45 to 14:15 on 18 Dec, as long as this laptop stays on and online."
- },
- "2026-12-18T06:34:39": {
-  "short": "Can I just start Listen, is it good and accurate",
-  "did": "Explained Listen (only your own phone hears and shows the words) versus the console (one phone hears, every friend who joins with the code sees the same words). Honest accuracy: verses and fixed phrases exact, about 80% of other words on a clear voice, pieces through a loudspeaker unless the text is pasted in the console.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-18T06:36:25": {
-  "short": "So friends’ phones don’t listen, only one phone?",
-  "did": "Explained both ways: console = only your phone listens, friends read from anywhere; Listen = every phone listens on its own in the masjid.",
-  "before": "No code changed.",
-  "now": "No code changed."
- },
- "2026-12-18T06:37:00": {
-  "short": "Every phone listens and works (Listen mode)",
-  "did": "Tested Listen on the live site as a phone with the 6.5-minute Jumu‘ah recording. The first try failed only because the test could not feed its audio to an https site; fixed the test (e2e-listen.mjs serves the audio through the browser when APP_URL is the live site). Result: 50 sentences, 635 Arabic words, 2 Qur’an verses shown in the exact text, English translation of every sentence, stopped by itself at the end, 0 errors, no reconnects.",
-  "before": "The Listen test only ran on this computer’s copy of the app.",
-  "now": "It also runs against the live site."
- },
- "2026-12-18T11:38:49": {
-  "short": "Screenshot from the masjid test (iPhone, Listen)",
-  "did": "Checked the screenshot: Listen worked on an iPhone in Safari through the masjid loudspeaker, but it caught only parts of the closing duas, split one verse (2:201) so it was not shown as Qur’an, and the translation got some words wrong. Found a display bug: ﷺ in the translation drawn about three lines tall on iPhone. Started a fix (ﷺ in the Amiri font at 0.85 size; measured: as tall as a capital letter), not committed or pushed.",
-  "before": "No change.",
-  "now": "Fix only on this computer, not committed."
- },
- "2026-12-18T12:25:04": {
-  "short": "Make it work properly and accurately: rethink and find the best fit",
-  "did": "Rethought the design. The weak link is each phone’s own recogniser through a loudspeaker. Proposed: one phone near the imam’s mic or on a cable from the mixer sends the sound to the server; a recogniser made for Arabic writes it out (choose by testing Speechmatics: 8 free hours a month; Soniox: about $0.12 an hour; Deepgram Nova-3 Arabic: $200 free credit; Gemini 3.5 Transcribe; against Cohere, on the masjid and UAE recordings); then the Qur’an, phrase and khutbah-book corrections and translation go to every listener. Listen per phone stays only as a fallback. Waiting for the user’s yes and sign-ups.",
-  "before": "No change.",
-  "now": "No change."
- },
- "2026-12-18T12:30:39": {
-  "short": "Hear fast and accurately, translate every word, work on everything now",
-  "did": "Built live recognition on the server. When the server has a recogniser key (Soniox, Speechmatics or Deepgram), the imam console on any phone streams its microphone to the server (/asr/CODE), the cloud Arabic recogniser sends the words back as they are spoken, and every listener gets them with the verse, phrase, prepared-text and translation steps unchanged. Also fixed ﷺ drawn three lines tall on iPhone. Tests: server 34/34; new chrome/server-asr-check.mjs with a fake recogniser: the console on an Android phone streamed 15 s without stopping, the listener phone showed every word in order with translations, 0 errors. Not pushed; needs a recogniser key to measure real accuracy.",
-  "before": "The console used the phone’s own recogniser: pieces only through a loudspeaker, stops after pauses.",
-  "now": "With a key on the server the console streams to a real Arabic recogniser; without one it works as before."
- },
- "2026-12-18T13:46:16": {
-  "short": "Did you test with a microphone in a crowd?",
-  "did": "Answered honestly: the server recogniser had only been tested with a fake recogniser; the real masjid recordings had been tested with Cohere, and the Friday iPhone test was the only real crowd test. Planned a crowd test (masjid recordings plus crowd sounds at three distances) once a recogniser key was added.",
-  "before": "No crowd test of the new server recognition.",
-  "now": "Plan agreed; waiting for a key."
- },
- "2026-12-19T12:03:56": {
-  "short": "Gave a Speechmatics key (hidden here)",
-  "did": "Checked the key against Speechmatics (works) and saved it in app/.env on this computer only (git-ignored). Fixed the prompt log so 20+ character keys are hidden. Built noise-bench.mjs: 3 Friday khutbah clips with hall noise (fans, AC, murmur) or people talking, at 3 distances, against the phone recogniser and Speechmatics. Found Speechmatics writes quiet background speech in the imam's pauses; its volume filter (3.4) fixes that: words right 84->92% next to the loudspeaker, 80->96% mid-hall, 73->92% with people talking, 97% clean unchanged; the phone recogniser got 60%, 53%, 42%. On the real masjid recordings Speechmatics caught 323 and 131 words where the phone caught 156 and 18. Then, asked to work in a loop until production ready: added an automatic fallback (if the server recogniser fails the console switches to the device's own, says so, retries every minute), a hang watchdog, a clear \"broadcast over\" message, server closes failed streams and logs minutes used, a Speechmatics test against a stand-in server. End to end through the app: masjid2 341 words with Al-Baqarah 2:2-5 exact; people talking near the phone 94% words right; fallback test passed. Server tests 35/35, tsc clean, prepared-text checks 12/12. A forced stop damaged the local test database (laptop only); tests used an in-memory one.",
-  "before": "Server recognition tested only with a fake recogniser; no fallback if it failed; background speech written as words.",
-  "now": "Speechmatics measured and tuned; fallback built and tested. Committed a1c737b on this computer, not pushed: needs \"push\" and the key in Railway Variables."
- },
- "2026-12-19T13:49:14": {
-  "short": "push",
-  "did": "Pushed a1c737b and 971932c to GitHub. Railway rebuilt the server by itself (about 1 minute) and Vercel the web app (about 2 minutes); the live app contains the fallback code and the live server answers /healthz on Postgres. Live recognition stays off until SPEECHMATICS_API_KEY is added in Railway Variables. The live console test could not sign in: the admin token on this computer no longer matches Railway.",
-  "before": "Crowd-tested server recognition and fallback only on this computer.",
-  "now": "Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables."
- },
- "2026-12-19T13:59:52": {
-  "short": "Why is this needed?",
-  "did": "Explained: the listening runs on the Railway server, which needs the Speechmatics key; the key on this computer is only for tests; the admin token was only for live console tests.",
-  "before": "-",
-  "now": "-"
- },
- "2026-12-19T14:00:43": {
-  "short": "Give me the link and steps",
-  "did": "Gave the Railway dashboard link and step-by-step instructions for adding SPEECHMATICS_API_KEY in Variables.",
-  "before": "-",
-  "now": "-"
- },
- "2026-12-19T14:02:21": {
-  "short": "Do it yourself",
-  "did": "Installed the Railway command-line tool; the user approved its sign-in once in the browser. Linked project spectacular-insight / khutbah-server and set SPEECHMATICS_API_KEY from app/.env (never printed); Railway redeployed by itself in under a minute and /api/capabilities shows asrStream true. Copied the current ADMIN_TOKEN from Railway into app/.env (not printed). Live end-to-end test on khutbah-green.vercel.app: console on an Android phone streamed the masjid2 loudspeaker recording, listener phone got 343 words in 252 s with Al-Baqarah 2:2-5 in the exact text; all checks passed.",
-  "before": "Live server without a recogniser key; the console used the phone's own recogniser.",
-  "now": "Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails."
- },
- "2026-12-19T14:35:21": {
-  "short": "push",
-  "did": "Pushed the prompt log commit cd6464f (no app change).",
-  "before": "-",
-  "now": "-"
- },
- "2026-12-19T14:39:38": {
-  "short": "Test everything: is starting on one phone enough?",
-  "did": "Full live test on khutbah-green.vercel.app with the real Speechmatics recogniser. (1) Whole Friday khutbah (6.5 min) from a phone console with the prepared text pasted: 594 words, 36 of 39 prepared sentences shown word for word, 869 English words of translation, clean end, 0 errors. (2) Crowd clip (people talking near the phone): 81 words where the imam said 86, background talk filtered out, verse 68:4 exact, translations, notes saved at the end. (3) 50 phones at once on the live server during a live stream: Arabic 1000/1000 in 0.3 s, translations in 4 languages 1000/1000 within 2.2 s, 0 dropped. (4) A friend joining by code at /join on an iPhone-sized screen mid-khutbah: live Arabic plus English, 0 errors. server-asr-check gained SCRIPT= (prepared text) and a translation check. Not testable here: a real iPhone Safari microphone as the console.",
-  "before": "Live recognition tested once (masjid recording).",
-  "now": "Everything passes live; one real-phone rehearsal at home recommended before Friday."
- },
- "2026-12-20T05:48:12": {
-  "short": "Try to make it (the real-phone test)",
-  "did": "Tried to run the console as an iPhone: installed WebKit (Safari's engine) for the test browser, but its Windows build has no microphone or audio at all, so an iPhone microphone cannot be emulated here. Reviewed the microphone code for iPhone Safari behaviour instead and found two real gaps: iOS pauses the audio for a call, Siri or another app's sound and the app never resumed it, and when the screen locks iOS ends the microphone and the stream kept sending silence. Fixed both (resume after an interruption or when the page is back; a microphone that ends reconnects at once, or when the page is visible again). New test INTERRUPT=1 in server-asr-check simulates both mid-khutbah: with the fix words keep coming (127→142 after the call, 151→181 after the lock); on the live site's old code the words stopped for about 50 s after the call. Server tests 35/35, tsc clean, regular end-to-end check passes (one run crashed the test browser when the laptop had under 1 GB free memory; the rerun passed).",
-  "before": "On an iPhone console a phone call or locking the screen could stop the words for up to a minute.",
-  "now": "Fixed and tested on this computer; not pushed."
- }
+  "_status": {
+    "updated": "20 Dec 2026, IST",
+    "live": [
+      "Live words: the console streams its microphone to the server; Speechmatics (free 8 h a month, 2 masjids at once) writes the Arabic; volume filter 3.4; falls back to the phone's recogniser if it fails.",
+      "Web app: https://khutbah-green.vercel.app (Vercel, free). Listeners join at /join with the 6-letter code.",
+      "Server: https://khutbah-server-production.up.railway.app (Railway trial/free), database Neon free (pgvector), sign-in codes by Brevo email.",
+      "Prepared-text mode: paste the khutbah in the console and listeners get its exact sentences as the imam reaches them.",
+      "Tested 17 Dec: live phone test 12/12 even with a server slowed by 4 s; load test 500 phones, nothing lost (Arabic p95 0.3 s).",
+      "Backup tag before the launch changes: backup-2026-12-13-before-live-online."
+    ],
+    "last": [
+      "20 Dec: iPhone console fixes: words continue after a call/Siri interruption and after the screen locks (simulated test passes; old live code went silent ~50 s). Not pushed yet.",
+      "19 Dec, 20:40: full live test passed: whole khutbah with prepared text (36/39 sentences exact), crowd clip, 50 phones (0 lost, translations 2.2 s), joining by code on iPhone size.",
+      "19 Dec, 20:00: Speechmatics key set on Railway (via the Railway CLI the user approved). Live test passed: 343 words from the masjid recording, verses exact. Server recognition is LIVE.",
+      "19 Dec: pushed (971932c). Railway (auto-deploys from GitHub) and Vercel run the new code; Railway shows asrStream false until SPEECHMATICS_API_KEY is added in its Variables. The admin token on this computer no longer matches Railway (401), so live console tests need the new one in app/.env.",
+      "19 Dec: crowd test. Speechmatics with its volume filter: 92-96% of words right with hall noise or people talking near the phone (phone recogniser 42-60%). Automatic fallback to the phone's recogniser if the server one fails. Committed a1c737b, not pushed.",
+      "18 Dec: built live recognition on the server (console streams its microphone; Soniox / Speechmatics / Deepgram write the Arabic). Works end to end with a fake recogniser; waiting for a real key to measure accuracy. Committed, not pushed.",
+      "18 Dec, first real masjid test (Listen on iPhone Safari): only some words caught, it stopped at times, translations slow. ﷺ drawn too big on iPhone (fix on this computer, not pushed). Next: recognition on the server.",
+      "18 Dec: Listen mode (every phone hears on its own) tested on the live site: 50 sentences, 2 verses exact, every sentence translated, 0 errors.",
+      "18 Dec (Friday): live re-check passed 12/12 with the console on an Android phone; links given to the user.",
+      "17 Dec: full live test. The console running as an Android phone passed 12/12; 60 phones at once got every Arabic sentence (0.3 s) and every translation (under 5 s).",
+      "17 Dec: pushed. The slow-server phone fix is live and passed the live phone test with a slow server (12/12; 0 of 39 before the fix).",
+      "16 Dec: the console will run on a phone in the masjid (never tested on a real phone yet). The imam reads from a khutbah book that repeats every year: waiting for its name and photos or a PDF so it can go into the app.",
+      "16 Dec: asked what is left for 50 people at once. Capacity is already fine (500-phone load test). Left: push the fix, keep-awake job, rotate keys, Railway trial ending, masjid test, rehearsal with real phones.",
+      "16 Dec: full accuracy and test run. Prepared text 16/16 (97–100% of the khutbah word for word), server tests 32/32, typecheck clean, live website check 12/12 (4 of 5 runs; see the bug below), 200-phone load test 2000/2000 Arabic (0.3 s) and 2000/2000 translations (p95 2.6 s), free translator chrF++ en 50.5 / ur 41.3 / hi 28.4 / Roman Urdu 33.2. Found and fixed a phone bug: a server answer slower than 2.5 s made the phone show \"No live khutbah with that code\" for good. Fixed on this computer, NOT yet on the live site.",
+      "15 Dec: made this prompt log (PROMPT_LOG.md, built by scripts/prompt-log/build.mjs) and a Desktop shortcut \"Khutbah app (Claude)\" that opens VS Code on the folder whose Claude chats hold this project.",
+      "14 Dec: researched a low-budget production plan: Railway Hobby (~₹465), Neon free, Cloudflare Pages, Cohere Transcribe 2 via OpenRouter, Soniox backup, Claude Haiku or Gemini Flash-Lite translation. About ₹560/month for 1 masjid, ₹900 for 10."
+    ],
+    "waiting": [
+      "Before Friday: a 2-minute rehearsal on your own phone as the console (open /console, Start, play a khutbah video near it; a second phone joins at /join), because a real iPhone microphone can't be tested from this computer.",
+      "Rotate the Speechmatics key some time (it was pasted in chat on 19 Dec): new key in Speechmatics, then in Railway Variables and app/.env.",
+      "The khutbah book: confirm with the imam that it is Thanwi’s Khutbat al-Ahkam (or which book it is), then a copy or photos of its pages.",
+      "Yes or no on the low-budget plan (Railway Hobby, OpenRouter with $5, an Anthropic or Gemini key, Cloudflare account; keys go into Railway Variables, never in chat).",
+      "cron-job.org keep-awake: every 5 min, Fridays 11:30–14:30 IST, URL …/healthz.",
+      "A real masjid test with a cable from the mixer.",
+      "Rotate the keys pasted in chat on 12 Dec (Neon password, Brevo key and MCP key, Railway token), then put the new ones in Railway Variables yourself (not in chat)."
+    ],
+    "next": [
+      "After Friday: recognition on the server (the phone only sends sound) so anything recited in Arabic comes out right. Test Deepgram and Speechmatics free credits on the masjid recordings first.",
+      "If the plan is approved: benchmark Cohere Transcribe 2, Soniox and Chrome on the masjid recordings, and Haiku vs Gemini on the translation test.",
+      "Server-side speech recognition through the API, so the console works from any phone.",
+      "Translate the prepared text before Friday.",
+      "Move the web app to Cloudflare Pages on your own domain."
+    ]
+  },
+  "2026-12-15T10:16:43": {
+    "short": "Why this chat disappears in VS Code",
+    "did": "Explained that VS Code lists only the chats of the folder that is open; all khutbah chats belong to OneDrive\\Documents\\Khutbah app. Made a Desktop shortcut \"Khutbah app (Claude)\" that opens that folder.",
+    "before": "Opening another folder in VS Code hid this chat and the project's memory.",
+    "now": "One click on the shortcut, then the clock (past conversations) button, brings this chat back."
+  },
+  "2026-12-15T10:17:44": {
+    "short": "Log shows where we are now",
+    "did": "Added a \"Where we are now\" section at the top of PROMPT_LOG.md (what is live, the last thing we did, what is waiting for you, next steps), and told AGENTS.md that every new chat reads it first.",
+    "before": "The log listed prompts but had no summary of the current state; a new chat had to dig through it.",
+    "now": "The top of PROMPT_LOG.md says where things stand; any new chat, in any folder, starts from it."
+  },
+  "2026-12-16T10:21:27": {
+    "short": "Accuracy + tests; fixed a phone bug",
+    "did": "Ran every accuracy test and the live checks. Prepared text 16/16; server tests 32/32; typecheck clean; 200-phone load test on the live server 2000/2000 Arabic (0.3 s) and translations (p95 2.6 s); free translator chrF++ en 50.5, ur 41.3, hi 28.4, Roman Urdu 33.2 (same as 4 Dec). The live website check failed once in 5 runs (phone showed nothing). Traced it: the phone's first server check gave up after 2.5 s and then treated the server as missing for good. Fixed: with a server the phone always connects and retries every 2 s; the join page asks the server directly; a failed check is forgotten after 15 s. Added SLOW_API to the end-to-end check to test it.",
+    "before": "If the server or the phone's data was slow for 2.5 s when the page opened, the phone showed \"No live khutbah with that code\" and never recovered (reproduced on the live site with SLOW_API=4000: 0 of 39 sentences).",
+    "now": "With a 4 s slow server the phone still gets 36 of 39 prepared sentences word for word (12/12 checks); broadcast check all passed. Live site gets the fix after \"push\"."
+  },
+  "2026-11-28T07:47:50": {
+    "short": "Read the project; nothing changed",
+    "did": "Read AGENTS.md, LOCAL-SETUP.md, the plans and the code, and reported where everything is. No CLAUDE.md existed, so app/AGENTS.md was used.",
+    "before": "A copy of the app in OneDrive with no git history and no map of the project.",
+    "now": "A written map of the project (screens, server, data, scripts). No files changed."
+  },
+  "2026-11-28T07:51:19": {
+    "short": "Gave local links",
+    "did": "Gave the local links: the app on localhost:8081, the TV page and the demo server on localhost:4000."
+  },
+  "2026-11-28T08:01:16": {
+    "short": "Moved project out of OneDrive",
+    "did": "Found the blank page was Metro taking 3.5 minutes to compile inside OneDrive. Copied the project to C:\\dev\\khutbah-app and ran it from there.",
+    "before": "The app ran from the OneDrive folder; the first page took minutes and looked broken.",
+    "now": "The working copy is C:\\dev\\khutbah-app (a plain local folder). /listen renders with no errors."
+  },
+  "2026-11-28T09:38:01": {
+    "short": "Phase 0: speech benchmark started",
+    "did": "Started Phase 0: measured the slow start and set up a speech benchmark on the khutbah recordings. Found two of the three recordings were the same file."
+  },
+  "2026-11-28T10:34:22": {
+    "short": "Git baseline; benchmark running",
+    "did": "Made the first git commit (the app as copied from OneDrive) and ran the benchmark: Chrome speech and local Whisper on the recordings, mic start-up timing, reference segments, scorer. Paid providers skipped (no keys).",
+    "before": "No version control; no way to measure accuracy.",
+    "now": "Git baseline 946772c; scripts/bench-asr measuring Chrome and Whisper on real khutbahs."
+  },
+  "2026-11-28T11:01:20": {
+    "short": "Listen: one paragraph, no new lines",
+    "did": "Asked for the Listen screen to keep the khutbah in one growing paragraph instead of a new line per sentence. Work continued in the next prompt (this one hit a usage limit)."
+  },
+  "2026-11-28T12:19:55": {
+    "short": "Listen rebuilt: two paragraphs",
+    "did": "Rebuilt Listen with my phone: two growing paragraphs (Arabic, then translation), one continuous recogniser session, verified Qur'an text, end-of-khutbah detection. Tested with the real recordings.",
+    "before": "Listen showed a new card or line for each sentence and the recogniser restarted between sentences.",
+    "now": "Two paragraphs that grow while the imam speaks; verses snap to the Tanzil Uthmani text; listening stops by itself after the khutbah."
+  },
+  "2026-11-29T09:41:20": {
+    "short": "Status report and ideas",
+    "did": "Reported what the app has, what changed in the session and how to improve it next."
+  },
+  "2026-11-29T09:47:32": {
+    "short": "First push to GitHub",
+    "did": "Committed the Listen rebuild, the benchmark and the docs, merged GitHub's initial commit and pushed to github.com/haseebmansuri/khutbah.",
+    "before": "The work existed only on this computer.",
+    "now": "The project is on GitHub (main). Keys, .env, audio and node_modules are left out."
+  },
+  "2026-11-29T09:53:28": {
+    "short": "Checked the screenshot (GitHub)",
+    "did": "Confirmed the push: GitHub shows the project and its history; nothing was force-pushed."
+  },
+  "2026-11-29T10:34:07": {
+    "short": "Published on GitHub Pages",
+    "did": "Added a GitHub Pages build (scripts/deploy-pages.mjs, base URL /khutbah/) and published the web app, so it can be opened on a phone.",
+    "before": "The app only ran on localhost.",
+    "now": "A public link: haseebmansuri.github.io/khutbah/ (after one Pages setting in GitHub)."
+  },
+  "2026-11-29T10:51:26": {
+    "short": "\"push\" rule; accuracy request",
+    "did": "Set the rule that \"push\" means commit and push at once, and asked for better accuracy (this run hit a usage limit)."
+  },
+  "2026-11-29T10:58:22": {
+    "short": "Usage tracking + admin dashboard",
+    "did": "Built private usage tracking: errors, crashes, screens, listening-session quality, and an admin dashboard on the server. 17/17 checks.",
+    "before": "No way to see errors or how listening went on people's phones.",
+    "now": "The server records errors and session quality (no audio, no names) and shows them at /admin."
+  },
+  "2026-11-29T11:16:25": {
+    "short": "Calendar and compass bugs reported",
+    "did": "Reported the calendar not clickable and the compass not live. Hit the 5-hour limit; fixed in the next prompts."
+  },
+  "2026-11-30T07:13:28": {
+    "short": "On-device Arabic harakat",
+    "did": "Added an on-device Arabic diacritizer (CATT-EO, ONNX in a web worker) for the imam's words, with its model and spelling lexicon.",
+    "before": "The imam's recognised words had no harakat.",
+    "now": "Opt-in full harakat on the imam's words, run in the browser, no server needed."
+  },
+  "2026-11-30T13:02:22": {
+    "short": "Calendar, live compass, QA fixes",
+    "did": "Fixed the calendar (route clash with /khutbah on GitHub Pages) and made the Qibla compass live and smoothed; fewer missed words; QA fixes across screens; new tests.",
+    "before": "Calendar taps did nothing on the live site; the compass did not turn with the phone.",
+    "now": "Calendar works with a Hijri month grid; compass follows the phone (Android and iPhone); nav, listen and vowel checks added."
+  },
+  "2026-11-30T13:12:42": {
+    "short": "Live-site test in 3 languages",
+    "did": "Tested the live site in English, Hindi and Urdu on every screen; fixed the reminder prompt and the deploy script.",
+    "before": "Hindi and Urdu screens were reported as partly translated.",
+    "now": "0 errors on all 81 screen checks (27 screens × 3 languages); reminders ask again when the prompt was closed."
+  },
+  "2026-12-01T04:17:31": {
+    "short": "Checked last update; found 4 bugs",
+    "did": "Ran every test and a code review on the 30 Nov update; found one clear bug and three likely ones. Nothing changed."
+  },
+  "2026-12-01T04:59:11": {
+    "short": "Fixed the 4 bugs",
+    "did": "Fixed the four bugs: double save on Pause then Stop, listening stopping after another app, two recognisers holding the mic, calendar \"In 1 days\"."
+  },
+  "2026-12-01T06:34:42": {
+    "short": "Showed all changes",
+    "did": "Showed every change file by file (6 files, +134 −29)."
+  },
+  "2026-12-01T06:38:14": {
+    "short": "Pushed the bug fixes",
+    "did": "Committed and pushed the four fixes.",
+    "before": "A paused-then-stopped khutbah was saved twice; listening could stop silently after switching apps.",
+    "now": "One save; restarts go through one guarded schedule with back-off; \"Tomorrow\" / \"Today\" in the calendar."
+  },
+  "2026-12-01T06:54:04": {
+    "short": "Master plan; Phase 0 research",
+    "did": "Received the master project instructions (phases 0–7). Did Phase 0: app audit, competitor study (Tarjam and others), personas, technology comparison."
+  },
+  "2026-12-01T07:21:01": {
+    "short": "Phase 1: mosque broadcast",
+    "did": "Built Phase 1: imam console, live broadcast to listeners, TV page, poster, masjid directory, dashboard, library, credits."
+  },
+  "2026-12-01T10:53:13": {
+    "short": "Phase 1 + Phase 2 committed",
+    "did": "Committed Phase 1 and built Phase 2: Postgres backend, masjid accounts and roles, sign-in by code, review queue, transcript search, backups, CI.",
+    "before": "Each phone listened on its own; the demo server kept data in SQLite with no accounts.",
+    "now": "A masjid broadcasts from one console to every phone; Postgres (or PGlite) with accounts, roles, audit log, search and GitHub Actions CI."
+  },
+  "2026-12-02T07:08:27": {
+    "short": "Checked and validated everything",
+    "did": "Re-ran the checks; nothing had changed since the last report."
+  },
+  "2026-12-02T08:46:32": {
+    "short": "Free translation model",
+    "did": "Measured translation and added a free open model (Gemma-4-E4B via llama.cpp) on this computer for the imam's own sentences, plus a translation benchmark.",
+    "before": "Without a paid key, the imam's own sentences were not translated (score 0).",
+    "now": "Free translation: chrF++ English 56, Urdu 48, Hindi 41, Roman Urdu 44 on 40 real khutbah sentences."
+  },
+  "2026-12-02T16:19:24": {
+    "short": "(\"live\")",
+    "did": "Asked for the app to be live; continued in the next prompt."
+  },
+  "2026-12-02T16:20:04": {
+    "short": "Gave local test links",
+    "did": "Started the app and server on this PC with free translation on, and gave Wi-Fi-only links to test the console and a phone."
+  },
+  "2026-12-02T16:33:29": {
+    "short": "Pushed translation + CI fixes",
+    "did": "Committed and pushed the free translation, the benchmark and server crash fixes; then fixed CI (annotations, waits) and read aloud in browsers with no voices.",
+    "before": "Three inputs could crash the server; CI failed with no readable reason; read aloud waited forever with no voices.",
+    "now": "Server survives bad WebSocket input; CI shows each failure; read aloud falls back to the default voice after 3 s."
+  },
+  "2026-12-02T18:16:16": {
+    "short": "Confirmed it is on GitHub",
+    "did": "Confirmed everything is on GitHub main; listed the last six commits."
+  },
+  "2026-12-02T18:19:43": {
+    "short": "Fixed 12 review findings",
+    "did": "Fixed all 12 open code-review findings (security, broadcasts, restore). 25/25 server tests."
+  },
+  "2026-12-02T19:22:51": {
+    "short": "Pushed the 12 fixes",
+    "did": "Committed and pushed the 12 fixes.",
+    "before": "Rate limits could be bypassed with a fake address header; a stranger could lock an imam out of sign-in; broadcasts could lose a sentence on a failed write.",
+    "now": "Proxy address trusted correctly, per-network code caps, codes used once, sentences acknowledged only after they are stored, safe restore."
+  },
+  "2026-12-03T07:49:57": {
+    "short": "3 design directions to compare",
+    "did": "Studied Tarjam and other premium apps and built a page comparing three design directions on real khutbah content (artifact)."
+  },
+  "2026-12-03T12:54:44": {
+    "short": "Clickable prototype of the app",
+    "did": "Built a working prototype of the whole app (living sky, prayer countdown, live khutbah motion, Qur'an reader) as an artifact."
+  },
+  "2026-12-03T13:41:58": {
+    "short": "Prototype: richer animation",
+    "did": "Added richer animation and sound to the prototype (Maghrib arriving, call to prayer moment)."
+  },
+  "2026-12-03T14:06:34": {
+    "short": "Prototype v3: logo, moments",
+    "did": "Prototype version 3: five emotional moments and a placeholder logo mark (the app had only Expo's default icon)."
+  },
+  "2026-12-03T15:24:40": {
+    "short": "Prototype published at /demo/",
+    "did": "Published the prototype as a static page in the GitHub Pages build.",
+    "before": "The prototype existed only as a private artifact.",
+    "now": "haseebmansuri.github.io/khutbah/demo/ shows the clickable prototype."
+  },
+  "2026-12-03T15:26:42": {
+    "short": "Gave the demo link",
+    "did": "Gave the demo link."
+  },
+  "2026-12-03T16:17:13": {
+    "short": "Prototype corrections (heart, Qur'an)",
+    "did": "Updated the prototype: \"How is your heart today?\" with 14 feelings, Qur'an and tasbih corrections. Not pushed (no \"push\")."
+  },
+  "2026-12-03T18:01:15": {
+    "short": "Said the real app wasn't updated yet",
+    "did": "Explained the new design was only in the demo page, not yet in the real app."
+  },
+  "2026-12-03T18:42:05": {
+    "short": "Demo features into the real app",
+    "did": "Brought the prototype's features into the real app: heart check-in, dhikr library with any count, Qur'an reading options.",
+    "before": "The real app had none of the demo's heart, dhikr or Qur'an features.",
+    "now": "Home has the heart check-in and Friday checklist; Tasbih has 17 dhikr with any count; Qur'an has Juz, Saved and an Aa panel."
+  },
+  "2026-12-03T19:39:18": {
+    "short": "The demo's look everywhere",
+    "did": "Gave the whole app the demo's look: floating tab bar, time-of-day sky, night palette, Today, Dhikr and You screens.",
+    "before": "The old app layout with Duas and Learn as tabs.",
+    "now": "Tabs Today, Live, Qur'an, Dhikr, You; colours follow the real sky; You screen with khutbahs heard and notes."
+  },
+  "2026-12-04T03:23:26": {
+    "short": "Validated all app data",
+    "did": "Checked all app data and fixed what the check found (Qur'an search text, Uthmani alignment, Muslim hadith sections)."
+  },
+  "2026-12-04T03:38:03": {
+    "short": "Jumu'ah: Listen in the demo design",
+    "did": "For Jumu'ah, put the demo's Live design on the Listen screens. Found the local database folder damaged and tested on a fresh one."
+  },
+  "2026-12-04T04:15:42": {
+    "short": "Gave the phone link (laptop IP)",
+    "did": "Gave the laptop's network link for phones on the same Wi-Fi."
+  },
+  "2026-12-04T04:23:14": {
+    "short": "Real-recording test with translation",
+    "did": "Re-ran the real-recording test with translation."
+  },
+  "2026-12-04T04:46:17": {
+    "short": "Tested Listen in a loop",
+    "did": "Tested and validated Listen in a loop: demo design, light/dark button, faster loading, live translation. Warned about the Windows firewall."
+  },
+  "2026-12-04T05:24:01": {
+    "short": "Explained Vercel limits",
+    "did": "Explained that Vercel can host the pages but not the live server."
+  },
+  "2026-12-04T05:25:26": {
+    "short": "Phones in the masjid: http blocks mic",
+    "did": "Explained phones work, but the laptop's http link blocks the phone microphone; https is needed."
+  },
+  "2026-12-04T05:30:40": {
+    "short": "Compared GitHub with today's work",
+    "did": "Compared GitHub with the local work; nothing pushed yet."
+  },
+  "2026-12-04T05:33:14": {
+    "short": "(lost to a network error)",
+    "did": "Asked whether it was exactly like the demo; the reply failed with a network error."
+  },
+  "2026-12-04T06:19:53": {
+    "short": "Data fixes + demo Live screen pushed",
+    "did": "Committed the data validation fixes and the demo's Live screen for Jumu'ah, with the theme button and a translation fix.",
+    "before": "Listen used the old layout; a slow translation reply switched translation off for 15 s.",
+    "now": "Listen uses the prototype's Live screen (language tabs, verified-verse card); translation keeps working when the imam speaks fast."
+  },
+  "2026-12-04T06:23:44": {
+    "short": "Re-ran real recording: clean",
+    "did": "Re-ran on the new build: 635 words, 4 verses, auto-stop, translation to the end."
+  },
+  "2026-12-04T06:38:46": {
+    "short": "Checked full app against the design",
+    "did": "Ran the full checks and took screenshots against the new design."
+  },
+  "2026-12-04T06:43:53": {
+    "short": "Compared with the demo page",
+    "did": "Read the demo page and listed the differences to fix."
+  },
+  "2026-12-04T06:58:24": {
+    "short": "Closer to the demo; pushed",
+    "did": "Made Today, Qur'an, Dhikr and You closer to the prototype and pushed.",
+    "before": "Gold tab highlight, intro paragraph on Qur'an, different gold shades.",
+    "now": "Green pill tab highlight, plain surah rows, the prototype's exact colours."
+  },
+  "2026-12-04T07:03:34": {
+    "short": "Published build passed tests",
+    "did": "Focused on the khutbah page; the published build passed Listen 36/36, navigation 36/36, well-being 54/54."
+  },
+  "2026-12-04T07:16:49": {
+    "short": "Checked accuracy vs the first model",
+    "did": "Checked accuracy against the first version; fixed the end-to-end test to read the translation after the khutbah."
+  },
+  "2026-12-04T09:54:35": {
+    "short": "Paragraphs again; free translator",
+    "did": "Brought back the two paragraphs inside the new design and added a free public translator so translation works on the published app without the laptop.",
+    "before": "The new design showed a new line per sentence, and the published app had no translation without the laptop.",
+    "now": "Two paragraphs while the khutbah runs; free translator answers in under a second in English, Urdu, Hindi and Roman Urdu."
+  },
+  "2026-12-04T10:48:02": {
+    "short": "Confirmed design + accuracy back",
+    "did": "Confirmed the design is updated and the old accuracy is back on this computer; not yet on the phone link until \"push\"."
+  },
+  "2026-12-04T10:48:42": {
+    "short": "Pushed; GitHub Pages rebuilt",
+    "did": "Pushed and rebuilt the GitHub Pages site."
+  },
+  "2026-12-04T11:25:53": {
+    "short": "Production layouts; fast-then-best",
+    "did": "Made phone, laptop and TV layouts production-ready; translated the imam's words around verses; TV page shows only the khutbah; \"fast, then best\" translation.",
+    "before": "Laptop layout misaligned, TV page had panels and QR, sentences mostly verse showed only the verse translation.",
+    "now": "TV page is only the khutbah; full-screen mode; the free translator's line shows at once and the model's better line replaces it."
+  },
+  "2026-12-04T14:42:17": {
+    "short": "Fixed 8 review bugs",
+    "did": "Ran a review and fixed 8 bugs plus Hindi and salutation wording.",
+    "before": "Saved khutbahs lost the verse translation; Roman Urdu read by the wrong voice; ﷺ after every prophet.",
+    "now": "Saved copy keeps verified translations and gets later better lines; Urdu voice for Roman Urdu; ﷺ only for the Prophet Muhammad."
+  },
+  "2026-12-05T05:31:11": {
+    "short": "Public data decision; collector",
+    "did": "Recorded decision D-1 (any public data, no YouTube); found Chrome gives only one Arabic guess; built a khutbah collector."
+  },
+  "2026-12-05T05:39:11": {
+    "short": "Which accounts would help",
+    "did": "Recommended two free accounts: Hugging Face and Kaggle."
+  },
+  "2026-12-05T05:39:55": {
+    "short": "Data research committed",
+    "did": "Committed the data research: 7,590 public khutbahs collected (not in git), word correction model, UAE pairs (not used).",
+    "before": "No khutbah text corpus.",
+    "now": "Collectors and a corpus on this computer; small word-correction gain; UAE examples tested and rejected."
+  },
+  "2026-12-05T10:55:27": {
+    "short": "Steps for a Kaggle key",
+    "did": "Gave the steps to get a Kaggle key."
+  },
+  "2026-12-05T11:00:58": {
+    "short": "Kaggle connected",
+    "did": "Saved the Kaggle token outside the project and checked it works."
+  },
+  "2026-12-05T11:34:41": {
+    "short": "Hugging Face token saved",
+    "did": "Saved the Hugging Face token in app/.env (git-ignored); the model still needed its terms accepted."
+  },
+  "2026-12-05T11:37:21": {
+    "short": "Kaggle notebook uploaded",
+    "did": "Uploaded the audio clips and a private test notebook to Kaggle; explained attaching the token as a Kaggle secret."
+  },
+  "2026-12-05T11:46:38": {
+    "short": "Scoring script ready",
+    "did": "Wrote the scoring script; waited for Kaggle."
+  },
+  "2026-12-05T13:37:22": {
+    "short": "Update: Kaggle queued",
+    "did": "Reported Kaggle still waiting for a free GPU."
+  },
+  "2026-12-05T13:43:16": {
+    "short": "Accuracy now; no model trained",
+    "did": "Explained no model was trained yet; Chrome about 80–84% of words right, Whisper 89–95%."
+  },
+  "2026-12-05T13:45:39": {
+    "short": "Explained what is captured",
+    "did": "Explained the app captures everything, with verses most reliable."
+  },
+  "2026-12-05T13:48:30": {
+    "short": "Explained language support",
+    "did": "Explained one spoken language at a time: Arabic, Urdu, Hindi, English; no automatic detection."
+  },
+  "2026-12-05T13:51:03": {
+    "short": "Kaggle failed; how to fix",
+    "did": "Kaggle could not read the token from a pushed run; explained starting it from Kaggle's site."
+  },
+  "2026-12-05T14:01:29": {
+    "short": "Explained the Kaggle error",
+    "did": "Explained the error in the screenshot (old code open in the editor)."
+  },
+  "2026-12-05T14:04:33": {
+    "short": "One-word dtype fix",
+    "did": "Gave a one-word fix for the dtype line."
+  },
+  "2026-12-05T14:06:35": {
+    "short": "Fixed pasted line",
+    "did": "Gave a simpler line to replace the broken one."
+  },
+  "2026-12-05T14:07:43": {
+    "short": "Gave full code to paste",
+    "did": "Gave the whole notebook code to paste."
+  },
+  "2026-12-05T14:11:32": {
+    "short": "Kaggle test running",
+    "did": "Confirmed the Cohere test was running on Kaggle."
+  },
+  "2026-12-05T14:26:10": {
+    "short": "Collecting UAE audio+text",
+    "did": "Started downloading audio for 129 UAE khutbahs that have their Arabic text, for testing and training."
+  },
+  "2026-12-05T14:33:21": {
+    "short": "Cohere benchmark committed",
+    "did": "Committed the Cohere Transcribe Arabic results and the UAE audio collector.",
+    "before": "Chrome was the only live option, about 16–20% of words wrong.",
+    "now": "Measured: Cohere 5–11% wrong vs Whisper 5–11% and Chrome 16–20%; too slow for live on CPU."
+  },
+  "2026-12-05T14:55:11": {
+    "short": "Two masjid recordings uploaded",
+    "did": "The reply failed with a network error; the recordings were used in the next prompt."
+  },
+  "2026-12-05T17:20:13": {
+    "short": "Ran Cohere on masjid audio",
+    "did": "Ran Cohere locally on the two masjid loudspeaker recordings."
+  },
+  "2026-12-06T06:54:20": {
+    "short": "Masjid loudspeaker benchmark",
+    "did": "Committed the masjid loudspeaker results: Cohere heard far more words than Whisper or Chrome, but ran 13× slower than real time on this CPU.",
+    "before": "No measurements on real masjid loudspeaker audio.",
+    "now": "Cohere 134/322 words heard, Whisper 8/321, Chrome 18/156."
+  },
+  "2026-12-06T07:52:17": {
+    "short": "Free or cheap: Cohere on Modal",
+    "did": "Recommended Cohere on a GPU switched on only during the khutbah (Modal free credit)."
+  },
+  "2026-12-06T07:57:55": {
+    "short": "Free CPU options tested",
+    "did": "Researched and tested free CPU options: Cohere int8 runs 2× faster than real time; Nemotron and community exports unusable.",
+    "before": "Cohere was too slow on this CPU.",
+    "now": "Cohere int8 (official weights) is usable on CPU with 25 s pieces."
+  },
+  "2026-12-06T10:57:11": {
+    "short": "Reported the last commit",
+    "did": "Reported the last commit (fb32a23, free CPU candidates)."
+  },
+  "2026-12-06T10:58:23": {
+    "short": "Explained the last step",
+    "did": "Explained the last work: Cohere on the laptop CPU."
+  },
+  "2026-12-06T11:01:01": {
+    "short": "Accurate words on the console",
+    "did": "Built accurate words: the console sends 22–30 s pieces to a free Cohere int8 recogniser on the server; listeners see the draft at once and the accurate words about half a minute later.",
+    "before": "Listeners got only Chrome's words.",
+    "now": "Chrome's draft first, replaced by Cohere's accurate words; masjid2 errors 0.22 → 0.115."
+  },
+  "2026-12-06T13:05:09": {
+    "short": "Nothing to push",
+    "did": "Nothing to push; GitHub already had everything."
+  },
+  "2026-12-07T06:46:47": {
+    "short": "On GitHub, not on Vercel",
+    "did": "Confirmed GitHub is up to date; Vercel had no khutbah project yet."
+  },
+  "2026-12-07T06:50:35": {
+    "short": "Vercel 404: wrong folder",
+    "did": "Found the Vercel deploy returned 404 because it built from the top folder."
+  },
+  "2026-12-07T06:53:23": {
+    "short": "Steps to fix Vercel",
+    "did": "Gave the steps to fix Vercel."
+  },
+  "2026-12-07T06:54:30": {
+    "short": "Fixed Vercel; site live",
+    "did": "Added vercel.json to build from app/ and send every link to the app; pushed.",
+    "before": "khutbah-green.vercel.app returned 404.",
+    "now": "khutbah-green.vercel.app loads; /console and /live/CODE open the app."
+  },
+  "2026-12-07T07:05:53": {
+    "short": "All tests pass; not masjid-tested",
+    "did": "Re-ran the tests (27/27 server, 8/8 live run); said it was not yet tried in a real masjid and live did not work on Vercel."
+  },
+  "2026-12-07T07:16:02": {
+    "short": "Why live fails on Vercel",
+    "did": "Explained the live server and recogniser ran only on the laptop."
+  },
+  "2026-12-07T07:18:53": {
+    "short": "Free live: laptop + tunnel",
+    "did": "Proposed running live from the laptop with a free public tunnel."
+  },
+  "2026-12-07T07:22:21": {
+    "short": "One-click live start",
+    "did": "Researched the best free option and added a one-click start script (recogniser, server, public tunnel).",
+    "before": "Starting live needed several commands.",
+    "now": "start-live.ps1 starts the recogniser, the server and a tunnel together."
+  },
+  "2026-12-07T07:33:35": {
+    "short": "Plan without the laptop",
+    "did": "Laid out a no-laptop plan: Render, Neon, Vercel, accurate words on a GPU service."
+  },
+  "2026-12-07T07:37:27": {
+    "short": "Plan: accurate + live + free",
+    "did": "Planned all four (accurate, no laptop, live, free) with free services."
+  },
+  "2026-12-07T14:13:54": {
+    "short": "Detailed setup steps",
+    "did": "Gave detailed steps for Neon, Render and Hugging Face."
+  },
+  "2026-12-09T07:16:24": {
+    "short": "Greyed-out Authorize button",
+    "did": "Explained why GitHub's Authorize button was greyed out on all four sites and what to try."
+  },
+  "2026-12-09T08:32:16": {
+    "short": "Latest updates; CI failing",
+    "did": "Reported the last updates: CI failing since 4 Dec and the newest commit not pushed."
+  },
+  "2026-12-09T08:39:18": {
+    "short": "Approaches to run live",
+    "did": "Compared the ways to run a live khutbah (laptop + tunnel, free cloud, paid)."
+  },
+  "2026-12-09T08:58:36": {
+    "short": "Plan: online, free, no laptop",
+    "did": "Explained running online with a phone as the console, and that no recogniser is 100% accurate; proposed the prepared-text approach."
+  },
+  "2026-12-12T19:28:47": {
+    "short": "Backup; prepared text; deploy prep",
+    "did": "Made the backup tag backup-2026-12-13-before-live-online, then built: the prepared-text follower (exact words of a pasted khutbah), sign-in codes by email (Brevo API and SMTP), Docker and Railway/Render config, Neon-safe database pool, keep-awake workflow, DEPLOY.md, a CI fix, and an end-to-end check.",
+    "before": "Live needed the laptop; listeners got recogniser words with 16–20% wrong; sign-in codes could not be emailed; CI failed since 4 Dec.",
+    "now": "Paste the khutbah and listeners get its exact sentences as the imam reaches them (16/16 eval, 12/12 browser check); the server runs on any free Docker host; codes go by email; CI green."
+  },
+  "2026-12-12T20:25:17": {
+    "short": "Gave every setup step",
+    "did": "Listed every step needed from the user: passwords, Neon, Brevo, Railway, Vercel variable."
+  },
+  "2026-12-12T20:27:54": {
+    "short": "Pushed; CI green; Vercel updated",
+    "did": "Pushed the 11 commits. CI passed for the first time since 4 Dec; Vercel published the new web app."
+  },
+  "2026-12-12T21:06:52": {
+    "short": "Neon + Railway + Brevo configured",
+    "did": "With the keys provided, set up the Neon database (pgvector), the Railway server and its variables, and Brevo email; pointed Vercel at the server; made the end-to-end check take its token from the environment and ran it on the live site (12/12).",
+    "before": "The website had no server; live khutbahs did not work online.",
+    "now": "khutbah-server-production.up.railway.app is live with Neon and Brevo; the Vercel site broadcasts without the laptop."
+  },
+  "2026-12-12T21:22:35": {
+    "short": "Brevo IP fix; email works",
+    "did": "After Authorized IPs were turned off in Brevo, the live server emailed a sign-in code."
+  },
+  "2026-12-12T21:25:34": {
+    "short": "Who can use it",
+    "did": "Explained anyone on any device can follow and pick a translation; only masjid admins can broadcast."
+  },
+  "2026-12-12T21:34:47": {
+    "short": "Accuracy, speed and noise",
+    "did": "Gave measured accuracy (prepared text 97–100% on clean audio), speed, and that hall noise is the weak point; a mixer cable is best."
+  },
+  "2026-12-12T21:35:48": {
+    "short": "Load test: 500 phones",
+    "did": "Wrote a load test and ran it on the live server.",
+    "before": "No idea how many phones the free server could take.",
+    "now": "200 phones: 4000/4000 Arabic and translations delivered; 500 phones: 5000/5000, Arabic p95 0.3 s, 0 dropped."
+  },
+  "2026-12-13T10:29:03": {
+    "short": "Links to share",
+    "did": "Gave the links: khutbah-green.vercel.app and /join."
+  },
+  "2026-12-13T10:31:33": {
+    "short": "Limits and how it works",
+    "did": "Explained how it works end to end and the free plans' limits."
+  },
+  "2026-12-14T06:20:31": {
+    "short": "Research: free + production-ready",
+    "did": "Researched free, accurate, fast and unlimited options; explained no free option is unlimited and guaranteed."
+  },
+  "2026-12-14T06:32:32": {
+    "short": "Low-budget plan (~₹560/month)",
+    "did": "Researched a small-budget plan: Railway Hobby, Neon free, Cloudflare Pages, Cohere Transcribe 2, Soniox backup, Claude Haiku or Gemini translation; about ₹560/month for one masjid. Waiting for approval."
+  },
+  "2026-12-15T06:30:50": {
+    "short": "This prompt log",
+    "did": "Made this file and the script that builds it from the conversations and git.",
+    "before": "No record of the prompts and what each changed.",
+    "now": "PROMPT_LOG.md lists every prompt with time, result, before/now and commits; rebuilt with node scripts/prompt-log/build.mjs."
+  },
+  "2026-12-16T12:30:35": {
+    "short": "What is left to run it for 50 people at once",
+    "did": "Answered with a checklist. No code changed. 50 phones at once is already covered: the live server took 200 and 500 phones in load tests with nothing lost. What is left is reliability on Friday: push the slow-server fix, keep the server and database awake, rotate the leaked keys, a real masjid test with the mixer cable, and a rehearsal with real phones.",
+    "before": "Load-tested to 500 phones; slow-server fix only on this computer.",
+    "now": "Same; checklist given, waiting for the user."
+  },
+  "2026-12-16T14:12:09": {
+    "short": "Can I share it with friends and use it on Friday",
+    "did": "Yes, after three things: push the slow-server fix (the live server took 7 s to wake up when checked), change the leaked keys, and set up the keep-awake job. Listeners only need the /join link and the 6-letter code.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-16T17:37:23": {
+    "short": "How to run it",
+    "did": "Step-by-step guide: the imam console at /console (sign in, choose the masjid, title and languages, paste the khutbah text, Start live khutbah, the code and QR appear, End khutbah). Listeners scan the QR or type the code at /join.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-16T17:38:50": {
+    "short": "The console will run on a phone in the masjid, not a laptop",
+    "did": "It works from a phone, but no real phone has been tested yet. Advice: Android with Chrome, keep the console screen open, Do Not Disturb on, the phone on a stand 1-2 m from a loudspeaker, a power bank, always paste the prepared text. The Accurate words option is not on the live server yet. Practise with friends first.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-16T17:42:11": {
+    "short": "The imam reads from a khutbah book that repeats every year",
+    "did": "No book was found on this computer. Asked the user for the name of the book and photos or a PDF of it. Plan: put the whole book in the app so the console picks this Friday’s khutbah by itself (by the Hijri date, then by matching the first sentences), with translations prepared in advance and checked once, then used every year.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-17T07:20:08": {
+    "short": "Which khutbah book Indian imams use",
+    "did": "Looked it up. The most common one in Deobandi masjids (most of Gujarat) is Maulana Ashraf Ali Thanwi’s Khutbat al-Ahkam li Jumu‘at al-‘Am: 50 Arabic Friday khutbahs plus Eid, istisqa and nikah, read again every year. Barelvi masjids use other books. The Arabic text is free to use (Thanwi died in 1943); edited versions with footnotes or translations are not. No free PDF found online yet. No code changed.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-17T08:15:26": {
+    "short": "Does it detect every surah and dua in Arabic",
+    "did": "Answered: all 6,236 Qur’an verses (exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Other duas and the imam’s own words come out as heard: about 80% right on a clear voice, only pieces through a loudspeaker. Urdu and Gujarati are not recognised.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-17T08:19:40": {
+    "short": "Will it work for anything recited in Arabic, by the imam or by us",
+    "did": "Answered: it covers the Qur’an (all 6,236 verses, shown in the exact printed text), 39 fixed khutbah phrases, and anything in the prepared text. Anything else comes out as the phone hears it: about 80% of words right on a clear close voice, only pieces through a loudspeaker. Getting anything recited right needs a better recogniser on the server, with the phone only sending sound. Plan after Friday: test Deepgram ($200 free credit) and Speechmatics ($100 free credit) on the masjid recordings, then build it.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-17T08:13:28": {
+    "short": "Is everything ready to use from a phone tomorrow",
+    "did": "Not yet. Three things today: the text of tomorrow’s khutbah (photos of the book pages; through a loudspeaker the phone alone only catches pieces), push the slow-server fix, and one practice run on a real phone.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-17T11:14:17": {
+    "short": "push",
+    "did": "Pushed the slow-server phone fix and the prompt log to GitHub. Vercel built it in about 2 minutes. The live phone test with a server slowed by 4 s passed 12/12 (36 of 39 sentences word for word); before the fix the same test got 0 of 39.",
+    "before": "The fix was only on this computer; live phones could get stuck on “No live khutbah” when the server was slow.",
+    "now": "Live at https://khutbah-green.vercel.app: phones keep retrying every 2 s until the khutbah is reached."
+  },
+  "2026-12-17T13:43:39": {
+    "short": "Check and test",
+    "did": "Tested the live site again, now with the imam console running as an Android phone in Chrome (new CONSOLE_PHONE=1 option in chrome/script-check.mjs). Live phone console: 12/12, 36 of 39 sentences word for word. Live with a 4 s slow server: 12/12. Live load test with 60 phones: Arabic 1200/1200 (p95 0.3 s), translations in 4 languages 1200/1200 (p95 4.8 s, slower than on 16 Dec), 0 dropped. Server tests 32/32, typecheck clean, prepared-text check 16/16 (masjid recording 22 of 22 sentences).",
+    "before": "The live test ran the console only as a desktop browser.",
+    "now": "It can also run the console as an Android phone; both pass on the live site."
+  },
+  "2026-12-18T06:13:47": {
+    "short": "Is everything ready, give me the link",
+    "did": "Checked the live site on Friday morning: server and database up (it took 5 s to wake up), console and join pages up, live phone-console test 12/12. Gave the links: /console for the imam phone, /join for listeners.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-18T06:21:43": {
+    "short": "Make it ready for 1:15 to 2 pm today",
+    "did": "Started a keep-awake job on this laptop (C:/dev/keep-awake.sh, log C:/dev/keep-awake.log): it checks the server and database every 3 minutes from 12:45 to 14:15 IST so they do not fall asleep during the khutbah. The live phone-console test had passed 12/12 that morning.",
+    "before": "The free database falls asleep when unused; the first phones waited about 5 s.",
+    "now": "Kept awake from 12:45 to 14:15 on 18 Dec, as long as this laptop stays on and online."
+  },
+  "2026-12-18T06:34:39": {
+    "short": "Can I just start Listen, is it good and accurate",
+    "did": "Explained Listen (only your own phone hears and shows the words) versus the console (one phone hears, every friend who joins with the code sees the same words). Honest accuracy: verses and fixed phrases exact, about 80% of other words on a clear voice, pieces through a loudspeaker unless the text is pasted in the console.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-18T06:36:25": {
+    "short": "So friends’ phones don’t listen, only one phone?",
+    "did": "Explained both ways: console = only your phone listens, friends read from anywhere; Listen = every phone listens on its own in the masjid.",
+    "before": "No code changed.",
+    "now": "No code changed."
+  },
+  "2026-12-18T06:37:00": {
+    "short": "Every phone listens and works (Listen mode)",
+    "did": "Tested Listen on the live site as a phone with the 6.5-minute Jumu‘ah recording. The first try failed only because the test could not feed its audio to an https site; fixed the test (e2e-listen.mjs serves the audio through the browser when APP_URL is the live site). Result: 50 sentences, 635 Arabic words, 2 Qur’an verses shown in the exact text, English translation of every sentence, stopped by itself at the end, 0 errors, no reconnects.",
+    "before": "The Listen test only ran on this computer’s copy of the app.",
+    "now": "It also runs against the live site."
+  },
+  "2026-12-18T11:38:49": {
+    "short": "Screenshot from the masjid test (iPhone, Listen)",
+    "did": "Checked the screenshot: Listen worked on an iPhone in Safari through the masjid loudspeaker, but it caught only parts of the closing duas, split one verse (2:201) so it was not shown as Qur’an, and the translation got some words wrong. Found a display bug: ﷺ in the translation drawn about three lines tall on iPhone. Started a fix (ﷺ in the Amiri font at 0.85 size; measured: as tall as a capital letter), not committed or pushed.",
+    "before": "No change.",
+    "now": "Fix only on this computer, not committed."
+  },
+  "2026-12-18T12:25:04": {
+    "short": "Make it work properly and accurately: rethink and find the best fit",
+    "did": "Rethought the design. The weak link is each phone’s own recogniser through a loudspeaker. Proposed: one phone near the imam’s mic or on a cable from the mixer sends the sound to the server; a recogniser made for Arabic writes it out (choose by testing Speechmatics: 8 free hours a month; Soniox: about $0.12 an hour; Deepgram Nova-3 Arabic: $200 free credit; Gemini 3.5 Transcribe; against Cohere, on the masjid and UAE recordings); then the Qur’an, phrase and khutbah-book corrections and translation go to every listener. Listen per phone stays only as a fallback. Waiting for the user’s yes and sign-ups.",
+    "before": "No change.",
+    "now": "No change."
+  },
+  "2026-12-18T12:30:39": {
+    "short": "Hear fast and accurately, translate every word, work on everything now",
+    "did": "Built live recognition on the server. When the server has a recogniser key (Soniox, Speechmatics or Deepgram), the imam console on any phone streams its microphone to the server (/asr/CODE), the cloud Arabic recogniser sends the words back as they are spoken, and every listener gets them with the verse, phrase, prepared-text and translation steps unchanged. Also fixed ﷺ drawn three lines tall on iPhone. Tests: server 34/34; new chrome/server-asr-check.mjs with a fake recogniser: the console on an Android phone streamed 15 s without stopping, the listener phone showed every word in order with translations, 0 errors. Not pushed; needs a recogniser key to measure real accuracy.",
+    "before": "The console used the phone’s own recogniser: pieces only through a loudspeaker, stops after pauses.",
+    "now": "With a key on the server the console streams to a real Arabic recogniser; without one it works as before."
+  },
+  "2026-12-18T13:46:16": {
+    "short": "Did you test with a microphone in a crowd?",
+    "did": "Answered honestly: the server recogniser had only been tested with a fake recogniser; the real masjid recordings had been tested with Cohere, and the Friday iPhone test was the only real crowd test. Planned a crowd test (masjid recordings plus crowd sounds at three distances) once a recogniser key was added.",
+    "before": "No crowd test of the new server recognition.",
+    "now": "Plan agreed; waiting for a key."
+  },
+  "2026-12-19T12:03:56": {
+    "short": "Gave a Speechmatics key (hidden here)",
+    "did": "Checked the key against Speechmatics (works) and saved it in app/.env on this computer only (git-ignored). Fixed the prompt log so 20+ character keys are hidden. Built noise-bench.mjs: 3 Friday khutbah clips with hall noise (fans, AC, murmur) or people talking, at 3 distances, against the phone recogniser and Speechmatics. Found Speechmatics writes quiet background speech in the imam's pauses; its volume filter (3.4) fixes that: words right 84->92% next to the loudspeaker, 80->96% mid-hall, 73->92% with people talking, 97% clean unchanged; the phone recogniser got 60%, 53%, 42%. On the real masjid recordings Speechmatics caught 323 and 131 words where the phone caught 156 and 18. Then, asked to work in a loop until production ready: added an automatic fallback (if the server recogniser fails the console switches to the device's own, says so, retries every minute), a hang watchdog, a clear \"broadcast over\" message, server closes failed streams and logs minutes used, a Speechmatics test against a stand-in server. End to end through the app: masjid2 341 words with Al-Baqarah 2:2-5 exact; people talking near the phone 94% words right; fallback test passed. Server tests 35/35, tsc clean, prepared-text checks 12/12. A forced stop damaged the local test database (laptop only); tests used an in-memory one.",
+    "before": "Server recognition tested only with a fake recogniser; no fallback if it failed; background speech written as words.",
+    "now": "Speechmatics measured and tuned; fallback built and tested. Committed a1c737b on this computer, not pushed: needs \"push\" and the key in Railway Variables."
+  },
+  "2026-12-19T13:49:14": {
+    "short": "push",
+    "did": "Pushed a1c737b and 971932c to GitHub. Railway rebuilt the server by itself (about 1 minute) and Vercel the web app (about 2 minutes); the live app contains the fallback code and the live server answers /healthz on Postgres. Live recognition stays off until SPEECHMATICS_API_KEY is added in Railway Variables. The live console test could not sign in: the admin token on this computer no longer matches Railway.",
+    "before": "Crowd-tested server recognition and fallback only on this computer.",
+    "now": "Live on Railway and Vercel; waiting for the Speechmatics key in Railway Variables."
+  },
+  "2026-12-19T13:59:52": {
+    "short": "Why is this needed?",
+    "did": "Explained: the listening runs on the Railway server, which needs the Speechmatics key; the key on this computer is only for tests; the admin token was only for live console tests.",
+    "before": "-",
+    "now": "-"
+  },
+  "2026-12-19T14:00:43": {
+    "short": "Give me the link and steps",
+    "did": "Gave the Railway dashboard link and step-by-step instructions for adding SPEECHMATICS_API_KEY in Variables.",
+    "before": "-",
+    "now": "-"
+  },
+  "2026-12-19T14:02:21": {
+    "short": "Do it yourself",
+    "did": "Installed the Railway command-line tool; the user approved its sign-in once in the browser. Linked project spectacular-insight / khutbah-server and set SPEECHMATICS_API_KEY from app/.env (never printed); Railway redeployed by itself in under a minute and /api/capabilities shows asrStream true. Copied the current ADMIN_TOKEN from Railway into app/.env (not printed). Live end-to-end test on khutbah-green.vercel.app: console on an Android phone streamed the masjid2 loudspeaker recording, listener phone got 343 words in 252 s with Al-Baqarah 2:2-5 in the exact text; all checks passed.",
+    "before": "Live server without a recogniser key; the console used the phone's own recogniser.",
+    "now": "Live: the console streams to the server and Speechmatics writes the Arabic for every listener; falls back to the phone's recogniser by itself if it fails."
+  },
+  "2026-12-19T14:35:21": {
+    "short": "push",
+    "did": "Pushed the prompt log commit cd6464f (no app change).",
+    "before": "-",
+    "now": "-"
+  },
+  "2026-12-19T14:39:38": {
+    "short": "Test everything: is starting on one phone enough?",
+    "did": "Full live test on khutbah-green.vercel.app with the real Speechmatics recogniser. (1) Whole Friday khutbah (6.5 min) from a phone console with the prepared text pasted: 594 words, 36 of 39 prepared sentences shown word for word, 869 English words of translation, clean end, 0 errors. (2) Crowd clip (people talking near the phone): 81 words where the imam said 86, background talk filtered out, verse 68:4 exact, translations, notes saved at the end. (3) 50 phones at once on the live server during a live stream: Arabic 1000/1000 in 0.3 s, translations in 4 languages 1000/1000 within 2.2 s, 0 dropped. (4) A friend joining by code at /join on an iPhone-sized screen mid-khutbah: live Arabic plus English, 0 errors. server-asr-check gained SCRIPT= (prepared text) and a translation check. Not testable here: a real iPhone Safari microphone as the console.",
+    "before": "Live recognition tested once (masjid recording).",
+    "now": "Everything passes live; one real-phone rehearsal at home recommended before Friday."
+  },
+  "2026-12-20T05:48:12": {
+    "short": "Try to make it (the real-phone test)",
+    "did": "Tried to run the console as an iPhone: installed WebKit (Safari's engine) for the test browser, but its Windows build has no microphone or audio at all, so an iPhone microphone cannot be emulated here. Reviewed the microphone code for iPhone Safari behaviour instead and found two real gaps: iOS pauses the audio for a call, Siri or another app's sound and the app never resumed it, and when the screen locks iOS ends the microphone and the stream kept sending silence. Fixed both (resume after an interruption or when the page is back; a microphone that ends reconnects at once, or when the page is visible again). New test INTERRUPT=1 in server-asr-check simulates both mid-khutbah: with the fix words keep coming (127→142 after the call, 151→181 after the lock); on the live site's old code the words stopped for about 50 s after the call. Server tests 35/35, tsc clean, regular end-to-end check passes (one run crashed the test browser when the laptop had under 1 GB free memory; the rerun passed).",
+    "before": "On an iPhone console a phone call or locking the screen could stop the words for up to a minute.",
+    "now": "Fixed and tested on this computer; not pushed."
+  },
+  "2026-12-20T13:00:15": {
+    "short": "Push the iPhone fix",
+    "did": "Pushed the iPhone console fix (keeps listening after a call, Siri or a screen lock) and the prompt log to GitHub; Vercel and Railway rebuild the live site from it."
+  }
 }
