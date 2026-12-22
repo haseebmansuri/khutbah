@@ -215,7 +215,8 @@ commits it produced.
 | [150](#p150) | 2026-12-19 20:09 | test everything so i jsut need to start in a phone and everything work… | Test everything: is starting on one phone enough? | 1 |
 | [151](#p151) | 2026-12-20 11:18 | try to make it | Try to make it (the real-phone test) | 1 |
 | [152](#p152) | 2026-12-20 18:30 | push | Push the iPhone fix | 1 |
-| [153](#p153) | 2026-12-20 19:18 | its not working | It is not working (and: find the best way, we will do everything) |  |
+| [153](#p153) | 2026-12-20 19:18 | its not working | It is not working (and: find the best way, we will do everything) | 1 |
+| [154](#p154) | 2026-12-22 14:01 | also if there is another way to do it so di it like not on vercel if v… | Move off Vercel if Vercel is the problem |  |
 
 ## Saturday, 28 November 2026
 
@@ -2427,4 +2428,22 @@ commits it produced.
 > its not working
 
 **What it did:** Read the live server logs and the app diagnostics: the phone had opened the home page and tapped the gold "Listen with my phone" button, which uses the phone's own recogniser (engine web-speech), the one that misses most words in a masjid. The accurate server recogniser only runs from the console. Made the right path the obvious one: the home page now has "Join my mosque" as the main button, "Start the khutbah" (opens the console) beside it, a line saying one phone near the loudspeaker starts and everyone else joins with its code, and "Listen with my phone · less accurate" as a small link. /listen now shows a notice at the top with a link to start the khutbah on the console. Checked the live database: the owner account exists with full admin rights, so it can start a khutbah from the console. Type check passes; checked both screens at iPhone size.
+
+**Commits:**
+
+- `aed74d0` 2026-12-20 19:35: Home and Listen point to the console's accurate recogniser (5 files, +44 −7)
+  - `PROMPT_LOG.md` +15 −1
+  - `app/src/app/(tabs)/index.tsx` +12 −6
+  - `app/src/app/listen.tsx` +10 −0
+  - `app/src/lib/i18n.ts` +3 −0
+  - `scripts/prompt-log/notes.json` +4 −0
+
+## Tuesday, 22 December 2026
+
+<a id="p154"></a>
+### 154. 2026-12-22 14:01 IST
+
+> also if there is another way to do it so di it like not on vercel if vercel is the problem and killing our effectiveness
+
+**What it did:** Explained that Vercel is not the cause: it only serves the page files. The words come from the Railway server and Speechmatics, and the failed try was the phone-recogniser screen (/listen), which the logs show. Moving hosts would not change accuracy and would add risk three days before Friday, so nothing was moved. The home-page fix (main buttons point to the console) is still waiting for a push.
 
