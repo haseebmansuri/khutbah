@@ -216,7 +216,8 @@ commits it produced.
 | [151](#p151) | 2026-12-20 11:18 | try to make it | Try to make it (the real-phone test) | 1 |
 | [152](#p152) | 2026-12-20 18:30 | push | Push the iPhone fix | 1 |
 | [153](#p153) | 2026-12-20 19:18 | its not working | It is not working (and: find the best way, we will do everything) | 1 |
-| [154](#p154) | 2026-12-22 14:01 | also if there is another way to do it so di it like not on vercel if v… | Move off Vercel if Vercel is the problem |  |
+| [154](#p154) | 2026-12-22 14:01 | also if there is another way to do it so di it like not on vercel if v… | Move off Vercel if Vercel is the problem | 1 |
+| [155](#p155) | 2026-12-22 15:45 | check what we can do to make it | Check what we can do to make it work fast, accurate and production-ready |  |
 
 ## Saturday, 28 November 2026
 
@@ -2446,4 +2447,17 @@ commits it produced.
 > also if there is another way to do it so di it like not on vercel if vercel is the problem and killing our effectiveness
 
 **What it did:** Explained that Vercel is not the cause: it only serves the page files. The words come from the Railway server and Speechmatics, and the failed try was the phone-recogniser screen (/listen), which the logs show. Moving hosts would not change accuracy and would add risk three days before Friday, so nothing was moved. The home-page fix (main buttons point to the console) is still waiting for a push.
+
+**Commits:**
+
+- `191cb92` 2026-12-22 14:02: Prompt log: Vercel is not the cause (2 files, +24 −1)
+  - `PROMPT_LOG.md` +20 −1
+  - `scripts/prompt-log/notes.json` +4 −0
+
+<a id="p155"></a>
+### 155. 2026-12-22 15:45 IST
+
+> check what we can do to make it
+
+**What it did:** No new tries since 20 Dec. Ran the full live check on khutbah-green.vercel.app: a real masjid recording through the console, Speechmatics on the server and a listener phone: 110 Arabic words in 90 s, 186 English words, words kept coming through a simulated call and screen lock, all checks passed. Checked what could stop Friday: Brevo sign-in email active (verified sender, 300 a day, earlier codes delivered); Railway trial 21 days and $4.68 credit left (about 3 cents a day). The push of the home-page fix was held for the user's OK.
 
